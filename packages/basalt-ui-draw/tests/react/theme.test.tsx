@@ -72,6 +72,11 @@ describe('storesLook', () => {
     expect(storesLook({ elements: [], appState: {} })).toBe(false)
   })
 
+  test('a deferred file is not seen, so the palette never overwrites it', () => {
+    expect(storesLook(() => ({ elements: [] }))).toBe(true)
+    expect(storesLook(Promise.resolve({ elements: [] }))).toBe(true)
+  })
+
   test("a saved file's appState is its own look, page colour or not", () => {
     expect(storesLook({ elements: [], appState: { viewBackgroundColor: '#e7f5ff' } })).toBe(true)
   })

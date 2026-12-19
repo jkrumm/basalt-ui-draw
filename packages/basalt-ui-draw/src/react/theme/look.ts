@@ -24,10 +24,14 @@ export const look: Persisted<Look> = persisted<Look>('draw:look', {
 
 /**
  * Whether a file stores its own page look. The editor saves an `appState` with every drawing, a new file has none; a
- * file with its own look keeps its colours on open, and the palette fills only a new file.
+ * file with its own look keeps its colours on open, and the palette fills only a new file. A deferred source (a
+ * function or a promise) is not read here, so it counts as a file with its own look: the palette never overwrites
+ * a file it cannot see.
  */
 export function storesLook(initialData: unknown): boolean {
-  if (typeof initialData !== 'object' || initialData === null) return false
+  if (initialData === undefined || initialData === null) return false
+  if (typeof initialData === 'function' || initialData instanceof Promise) return true
+  if (typeof initialData !== 'object') return false
   const appState: unknown = 'appState' in initialData ? initialData.appState : undefined
   return typeof appState === 'object' && appState !== null && Object.keys(appState).length > 0
 }
