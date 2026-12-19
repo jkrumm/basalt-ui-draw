@@ -219,32 +219,48 @@ describe('previews', () => {
   test('a PUT then GET round trip, and a missing one is 404', async () => {
     const { call } = setup()
 
-    const put = await call('PUT', '/preview?id=a/b.excalidraw&scene=00ab12', svg, {
+    const put = await call('PUT', '/preview?id=a/b.excalidraw&scene=00ab12cd34ef56', svg, {
       'content-type': 'image/svg+xml',
     })
     expect(put.status).toBe(204)
-    const got = await call('GET', '/preview?id=a/b.excalidraw&scene=00ab12')
+    const got = await call('GET', '/preview?id=a/b.excalidraw&scene=00ab12cd34ef56')
     expect(got.status).toBe(200)
     expect(got.headers.get('content-type')).toBe('image/svg+xml')
     expect(got.headers.get('x-content-type-options')).toBe('nosniff')
     expect(got.headers.get('content-security-policy')).toContain('sandbox')
     expect(await got.text()).toBe(svg)
 
-    const missing = await call('GET', '/preview?id=a/b.excalidraw&scene=ffff')
+    const missing = await call('GET', '/preview?id=a/b.excalidraw&scene=ffffffffffffff')
     expect(missing.status).toBe(404)
     expect((await problemOf(missing))['type']).toBe('not_found')
+  })
+
+  test('a scene that is not the 14-character hash is 400, before the store', async () => {
+    const { call } = setup()
+
+    const response = await call('PUT', '/preview?id=a.excalidraw&scene=00ab12cd34ef5600ab12', 'x', {
+      'content-type': 'image/svg+xml',
+    })
+
+    expect(response.status).toBe(400)
+    expect((await problemOf(response))['type']).toBe('bad_request')
   })
 
   test('another type is 415 and an image over 2 MB is 413', async () => {
     const { call } = setup()
 
-    const text = await call('PUT', '/preview?id=a.excalidraw&scene=01', 'x', {
+    const text = await call('PUT', '/preview?id=a.excalidraw&scene=01000000000000', 'x', {
       'content-type': 'text/plain',
     })
     expect(text.status).toBe(415)
-    const big = await call('PUT', '/preview?id=a.excalidraw&scene=01', new Uint8Array(2_097_153), {
-      'content-type': 'image/png',
-    })
+    const big = await call(
+      'PUT',
+      '/preview?id=a.excalidraw&scene=01000000000000',
+      new Uint8Array(2_097_153),
+      {
+        'content-type': 'image/png',
+      },
+    )
     expect(big.status).toBe(413)
   })
 
@@ -252,7 +268,9 @@ describe('previews', () => {
     const workspace = createMemoryWorkspace()
     const app = new Elysia().use(drawRoutes({ workspaceFor: () => workspace }))
 
-    const response = await app.handle(new Request(`${BASE}/preview?id=a.excalidraw&scene=01`))
+    const response = await app.handle(
+      new Request(`${BASE}/preview?id=a.excalidraw&scene=01000000000000`),
+    )
 
     expect(response.status).toBe(404)
   })

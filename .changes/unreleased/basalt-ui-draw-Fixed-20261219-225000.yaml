@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: A `PUT /preview` whose scene is not the 14-character scene hash answers 400 on every preview store. A 20-character scene used to reach the file store and answer 500.
+time: 2026-12-19T22:50:00.000000+01:00

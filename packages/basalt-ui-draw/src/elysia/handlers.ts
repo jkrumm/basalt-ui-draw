@@ -36,7 +36,8 @@ export const MAX_BODY_BYTES: number = MAX_DRAWING_BYTES
 export const MAX_PREVIEW_BYTES = 2_097_152
 /** The largest JSON body of the small POST routes. */
 const MAX_COMMAND_BYTES = 65_536
-const SCENE_RE = /^[0-9a-f]{1,64}$/
+/** A scene is the 14-character hash `sceneHash` makes; the file store keeps no other length. */
+const SCENE_RE = /^[0-9a-f]{14}$/
 /** A served preview loads nothing, runs nothing and is sandboxed; an SVG's own inline styles still apply. */
 const PREVIEW_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
@@ -232,7 +233,8 @@ export const readRevision: Handler = guarded(async ({ workspace, url }) => {
 function previewKey(url: URL): { id: string; scene: string } {
   const id = drawingId(url)
   const scene = param(url, 'scene')
-  if (!SCENE_RE.test(scene)) throw refuse(400, 'bad_request', 'scene is a lowercase hex hash')
+  if (!SCENE_RE.test(scene))
+    throw refuse(400, 'bad_request', 'scene is a 14-character lowercase hex hash')
   return { id, scene }
 }
 
