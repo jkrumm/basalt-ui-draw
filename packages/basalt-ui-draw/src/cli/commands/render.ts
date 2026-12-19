@@ -3,7 +3,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { WorkspaceError, parseDrawing, sceneHash, serialiseDrawing } from '../../core/index.js'
 import type { DrawingFile, DrawingId, Workspace } from '../../core/index.js'
 import { RenderError, renderDrawing } from '../../node/render.js'
@@ -53,7 +53,9 @@ function requestOf(flags: Invocation['flags']): RenderRequest {
 }
 
 function previewPath(doc: DrawingFile): string {
-  const cache = process.env['XDG_CACHE_HOME'] || join(homedir(), '.cache')
+  // The XDG spec says to ignore a relative value.
+  const given = process.env['XDG_CACHE_HOME']
+  const cache = given && isAbsolute(given) ? given : join(homedir(), '.cache')
   return join(cache, 'basalt-ui-draw', 'previews', `${sceneHash(doc)}.svg`)
 }
 
@@ -63,7 +65,7 @@ async function rendered(id: DrawingId, doc: DrawingFile, options: RenderOptions)
   } catch (error) {
     if (!(error instanceof RenderError)) throw error
     const next = {
-      'no-browser': `${NO_BROWSER}, then run basalt-ui-draw render ${id}`,
+      'no-browser': `${NO_BROWSER}${error.message.replace(/^[^(]*/, ' ').trimEnd()}, then run basalt-ui-draw render ${id}`,
       'missing-peer': `${error.message}: run npm i playwright-core @excalidraw/excalidraw`,
       'not-built': `${error.message}: run bun run build`,
       failed: `cannot render ${id}, ${error.message}: run basalt-ui-draw render --help`,

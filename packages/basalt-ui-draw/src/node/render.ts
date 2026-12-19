@@ -50,6 +50,7 @@ export class RenderError extends Error {
 
 const ORIGIN = 'http://basalt-ui-draw.invalid'
 const TIMEOUT = 60_000
+const NOT_THERE = /is not found at|executable doesn't exist|Cannot find Firefox installation/
 /** The same from dist/node and src/node: both are two levels below the package. */
 const EXPORT_DIR = fileURLToPath(new URL('../../dist/export/', import.meta.url))
 
@@ -132,14 +133,18 @@ async function launch(browserPath: string | undefined): Promise<Browser> {
               ? firefoxOf(browserPath)
               : chromiumOf(chromium, { executablePath: browserPath }),
         ]
+  let broken: string | undefined
   for (const attempt of attempts) {
     try {
       return await attempt()
-    } catch {
-      // the next browser
+    } catch (error) {
+      // A browser that is not there is the next one's turn; one that is there and fails is worth naming.
+      const [first = ''] = (error instanceof Error ? error.message : String(error)).split('\n')
+      if (!NOT_THERE.test(first)) broken ??= first
     }
   }
-  throw new RenderError('no-browser', 'a Chrome, Edge or Firefox is needed')
+  const why = broken === undefined ? '' : ` (one did not start: ${broken})`
+  throw new RenderError('no-browser', `a Chrome, Edge or Firefox is needed${why}`)
 }
 
 export async function renderDrawing(
