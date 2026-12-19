@@ -11,7 +11,7 @@ import { deleteAll, drawingsOf, previewsOf } from './keys.ts'
 import type { ObjectStore } from './object-store.ts'
 
 export const MAX_DRAWINGS = 200
-/** Folder rows made by `mkdir` or a move; a folder that holds a drawing needs no row and is not counted. */
+/** Folder rows an account keeps: `mkdir` and a move into a folder write one; a folder a drawing was saved into needs none. */
 export const MAX_FOLDERS = 500
 export const MAX_ACCOUNT_BYTES = 100 * 1024 * 1024
 export const MAX_DRAWING_BYTES = 5 * 1024 * 1024
@@ -76,7 +76,9 @@ export async function assertFolderRoom(db: Querier, accountId: string): Promise<
     .where(eq(folder.accountId, accountId))
   const folders = row?.folders ?? 0
   if (folders >= MAX_FOLDERS) {
-    throw over(`an account keeps at most ${MAX_FOLDERS} empty folders: it has ${folders}`)
+    throw over(
+      `an account keeps at most ${MAX_FOLDERS} folder rows (made by mkdir or a move): it has ${folders}`,
+    )
   }
 }
 
