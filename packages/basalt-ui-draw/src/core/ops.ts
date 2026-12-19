@@ -146,6 +146,8 @@ const MAX_INT = 2147483647
 const ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'
 const ID_LENGTH = 21
 const MAX_ID_TRIES = 1000
+/** The digits of a fractional index in sort order: the editor's base-62 keys, which compare as plain strings. */
+const INDEX_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -494,6 +496,8 @@ class OpFailure extends Error {
 
 interface Run {
   elements: DrawingElement[]
+  /** The greatest index the drawing holds, deleted elements included: a new element sorts after it. */
+  latest: string | undefined
   byId: Map<string, DrawingElement>
   /** Every id an operation added or changed, in the order first touched. */
   changed: Set<string>
@@ -556,7 +560,55 @@ function assign(run: Run, element: DrawingElement, fields: Fields): boolean {
   return dirty
 }
 
+/**
+ * The integer part of a positive fractional index: its head `a`..`z` gives its length (`a` is two characters,
+ * `b` three) and its digits follow. Undefined for any other key.
+ */
+function integerPart(index: string): string | undefined {
+  const length = index.charCodeAt(0) - 'a'.charCodeAt(0) + 2
+  if (length < 2 || length > 27 || index.length < length) return undefined
+  const digits = index.slice(1, length)
+  return [...digits].every((digit) => INDEX_DIGITS.includes(digit))
+    ? index.slice(0, length)
+    : undefined
+}
+
+/** The next integer: its last digit goes up one step, and a carry past the last digit adds one to the head. */
+function nextInteger(integer: string): string {
+  const digits = integer.slice(1).split('')
+  for (let at = digits.length - 1; at >= 0; at -= 1) {
+    const digit = INDEX_DIGITS.indexOf(digits[at] ?? '')
+    if (digit < INDEX_DIGITS.length - 1) {
+      digits[at] = INDEX_DIGITS.charAt(digit + 1)
+      return integer.charAt(0) + digits.join('')
+    }
+    digits[at] = '0'
+  }
+  return String.fromCharCode(integer.charCodeAt(0) + 1) + '0'.repeat(digits.length + 1)
+}
+
+/** The index after `latest`: an integer sorts above every fraction of the integer it grows from. */
+function indexAfter(latest: string | undefined): string {
+  const integer = latest === undefined ? undefined : integerPart(latest)
+  return integer === undefined ? 'a0' : nextInteger(integer)
+}
+
+/** The greatest well-formed index of a drawing, or undefined when it has none. */
+function latestIndex(elements: readonly DrawingElement[]): string | undefined {
+  let latest: string | undefined
+  for (const element of elements) {
+    const index = element['index']
+    if (typeof index !== 'string' || integerPart(index) === undefined) continue
+    if (latest === undefined || index > latest) latest = index
+  }
+  return latest
+}
+
+/** Keeps an element in the run, with the index the editor sorts it by: after every index already there. */
 function register(run: Run, element: DrawingElement): DrawingElement {
+  const index = indexAfter(run.latest)
+  element['index'] = index
+  run.latest = index
   run.elements.push(element)
   run.byId.set(element.id, element)
   run.touched.add(element.id)
@@ -1074,6 +1126,7 @@ export function applyOps(
   const random = options.random ?? Math.random
   const run: Run = {
     elements: copy.elements,
+    latest: latestIndex(copy.elements),
     byId: new Map(copy.elements.map((element) => [element.id, element])),
     changed: new Set(),
     touched: new Set(),

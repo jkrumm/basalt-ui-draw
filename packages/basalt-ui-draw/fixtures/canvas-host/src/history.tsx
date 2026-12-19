@@ -26,9 +26,7 @@ async function addAll(rects: readonly { id: string; x: number }[], base: string 
     })),
   )
   if (!result.ok) throw new Error('seed failed')
-  // the order key the editor would otherwise add on load, with a save of its own
-  const elements = result.doc.elements.map((element, i) => ({ ...element, index: `a${i}` }))
-  const saved = await workspace.save(ID, { ...result.doc, elements }, base)
+  const saved = await workspace.save(ID, result.doc, base)
   if (!saved.ok) throw new Error('seed failed')
   return saved.rev
 }

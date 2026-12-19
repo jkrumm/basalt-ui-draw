@@ -63,7 +63,7 @@ describe('add', () => {
     expect(rect['boundElements']).toEqual([{ id: label.id, type: 'text' }])
   })
 
-  test('a new element carries the defaults, a seed, a nonce and index null', () => {
+  test('a new element carries the defaults, a seed, a nonce and an index after the last', () => {
     const doc = run(empty(), [{ op: 'add', type: 'ellipse', id: 'E', x: 0, y: 0 }])
     const e = find(doc, 'E')
     expect(e).toMatchObject({
@@ -77,7 +77,6 @@ describe('add', () => {
       opacity: 100,
       groupIds: [],
       frameId: null,
-      index: null,
       link: null,
       locked: false,
       isDeleted: false,
@@ -86,6 +85,45 @@ describe('add', () => {
     expect(Number.isInteger(e['seed'])).toBe(true)
     expect(e.versionNonce).toBeGreaterThanOrEqual(1)
     expect(e.versionNonce).toBeLessThanOrEqual(2147483647)
+    expect(e['index']).toBe('a0')
+  })
+
+  test('a new element sorts after the last index of the drawing, deleted ones included', () => {
+    const seeded = run(empty(), [
+      { op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 },
+      { op: 'add', type: 'rectangle', id: 'B', x: 200, y: 0 },
+    ])
+    const indexed: DrawingFile = {
+      ...seeded,
+      elements: seeded.elements.map((e) => ({
+        ...e,
+        index: e.id === 'A' ? 'a5' : 'a9',
+        isDeleted: e.id === 'B',
+      })),
+    }
+    const doc = run(indexed, [
+      { op: 'add', type: 'rectangle', id: 'C', x: 400, y: 0 },
+      { op: 'add', type: 'rectangle', id: 'D', x: 600, y: 0 },
+    ])
+    expect(find(doc, 'C')['index']).toBe('aA')
+    expect(find(doc, 'D')['index']).toBe('aB')
+  })
+
+  test('the next index steps past a fraction, and carries into a longer integer after z', () => {
+    const one = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
+    const next = (index: string): unknown => {
+      const indexed: DrawingFile = {
+        ...one,
+        elements: one.elements.map((e) => ({ ...e, index })),
+      }
+      return find(run(indexed, [{ op: 'add', type: 'rectangle', id: 'C', x: 9, y: 0 }]), 'C')[
+        'index'
+      ]
+    }
+    expect(next('a0V')).toBe('a1')
+    expect(next('a0')).toBe('a1')
+    expect(next('aZ')).toBe('aa')
+    expect(next('az')).toBe('b00')
   })
 
   test('a text element is sized from its longest line and line count', () => {
