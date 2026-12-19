@@ -1,0 +1,144 @@
+import '../setup/dom'
+import { afterEach, describe, expect, test } from 'bun:test'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import type { DrawingElement, DrawingFile } from '../../src/core/index.js'
+import { DrawProvider, RevisionPanel, restoreDoc } from '../../src/react/index.js'
+import { diffCounts, formatCounts } from '../../src/react/history/diff-counts.js'
+import { createAutosaver } from '../../src/react/save/use-autosave.js'
+import { ID, ManualClock, docOf, el, fakeApi, fakeEngine, seeded } from './save-support.js'
+import { spied, storage } from './support.js'
+
+afterEach(cleanup)
+
+const byId = (doc: DrawingFile): Map<string, DrawingElement> =>
+  new Map(doc.elements.map((element) => [element.id, element]))
+
+const shown = (doc: DrawingFile): string[] =>
+  doc.elements.filter((element) => !element.isDeleted).map((element) => element.id)
+
+const old = docOf(el('kept', { version: 2 }), el('edited', { version: 3 }), el('gone'))
+const current = docOf(el('kept', { version: 2 }), el('edited', { version: 7 }), el('new'))
+
+describe('restoreDoc', () => {
+  const restored = restoreDoc(current, old)
+
+  test('gives every element a version above both inputs', () => {
+    for (const element of restored.elements) {
+      const before = Math.max(
+        byId(old).get(element.id)?.version ?? 0,
+        byId(current).get(element.id)?.version ?? 0,
+      )
+      expect(element.version).toBeGreaterThan(before)
+    }
+    expect(restored.elements.map((element) => element.id).toSorted()).toEqual([
+      'edited',
+      'gone',
+      'kept',
+      'new',
+    ])
+  })
+
+  test('deletes what only the current drawing holds', () => {
+    expect(byId(restored).get('new')?.isDeleted).toBe(true)
+    expect(shown(restored)).toEqual(['kept', 'edited', 'gone'])
+  })
+
+  test('keeps the files of both, and a deletion the revision held', () => {
+    const file = (id: string) => ({ id, dataURL: 'data:,', mimeType: 'image/png', created: 0 })
+    const result = restoreDoc(
+      { ...docOf(), files: { now: file('now') } },
+      { ...docOf(el('dead', { isDeleted: true })), files: { earlier: file('earlier') } },
+    )
+
+    expect(Object.keys(result.files ?? {}).toSorted()).toEqual(['earlier', 'now'])
+    expect(byId(result).get('dead')?.isDeleted).toBe(true)
+  })
+})
+
+describe('diffCounts', () => {
+  test('counts by id and version from the revision to the drawing now', () => {
+    expect(formatCounts(diffCounts(old, current))).toBe('+1 added, ~1 changed, -1 removed')
+  })
+
+  test('a deleted element is absent', () => {
+    const counts = diffCounts(docOf(el('a')), docOf(el('a', { isDeleted: true, version: 2 })))
+
+    expect(counts).toEqual({ added: 0, changed: 0, removed: 1 })
+  })
+})
+
+describe('an open canvas', () => {
+  test('takes back an element whose deletion it saved, although its tombstone is newer', async () => {
+    const { inner, rev, doc } = await seeded(docOf(el('a'), el('b')))
+    const clock = new ManualClock()
+    const { engine } = fakeEngine()
+    const editor = fakeApi(doc.elements)
+    const saver = createAutosaver({
+      workspace: inner,
+      id: ID,
+      initial: { doc, rev },
+      clock,
+      engine: async () => engine,
+    })
+    saver.attach(editor.api)
+    editor.edit([el('a'), el('b', { isDeleted: true, version: 9 })])
+    await saver.flush()
+    const saved = await inner.read(ID)
+    await inner.save(ID, restoreDoc(saved.doc, doc), saved.rev)
+
+    await saver.pull()
+
+    expect(editor.elements().filter((element) => !element.isDeleted)).toHaveLength(2)
+  })
+})
+
+const ui = () => within(document.body)
+
+describe('RevisionPanel', () => {
+  async function mount() {
+    const { inner, rev } = await seeded(docOf(el('a')))
+    await inner.save(ID, docOf(el('a'), el('b'), el('c')), rev)
+    const ws = spied(inner)
+    render(
+      <DrawProvider workspace={ws.workspace} storage={storage}>
+        <RevisionPanel id={ID} engine={async () => fakeEngine().engine} />
+      </DrawProvider>,
+    )
+    const list = await ui().findByRole('list', { name: 'Revisions' })
+    return { ws, rows: within(list).getAllByRole('button') }
+  }
+
+  test('lists the revisions under the title History', async () => {
+    const { rows } = await mount()
+
+    expect(ui().getByRole('complementary', { name: 'History' })).toBeTruthy()
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0] as HTMLElement).getByText('Current')).toBeTruthy()
+  })
+
+  test('a picked revision shows its picture and what changed since', async () => {
+    const { rows } = await mount()
+
+    fireEvent.click(rows[1] as HTMLElement)
+
+    await ui().findByText('+2 added, ~0 changed, -0 removed')
+    await ui().findByRole('img', { name: 'The drawing at this revision' })
+  })
+
+  test('a confirmed restore is one save against the current rev', async () => {
+    const { ws, rows } = await mount()
+    fireEvent.click(rows[1] as HTMLElement)
+    fireEvent.click(ui().getByRole('button', { name: 'Restore' }))
+    const dialog = await ui().findByRole('alertdialog')
+    ws.calls.length = 0
+
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+    })
+
+    await waitFor(() => expect(ws.calls.some((call) => call.startsWith('save('))).toBe(true))
+    expect(ws.calls.filter((call) => call.startsWith('save('))).toHaveLength(1)
+    expect(shown((await ws.workspace.read(ID)).doc)).toEqual(['a'])
+    await waitFor(() => expect(ui().queryAllByText('Current')).toHaveLength(1))
+  })
+})

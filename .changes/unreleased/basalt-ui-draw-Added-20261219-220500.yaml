@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A revision panel (RevisionPanel, in the page's aside) lists the saved revisions of a drawing, shows the selected one as a picture with what was added, changed and removed since, and restores it after a confirm. The restore is an ordinary save under new versions (restoreDoc), so an open canvas shows it and the state before it stays in the history. It needs basalt-ui 3.36.
+time: 2026-12-19T22:05:00.000000+01:00

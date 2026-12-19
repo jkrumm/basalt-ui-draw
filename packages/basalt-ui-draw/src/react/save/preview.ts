@@ -16,7 +16,11 @@ export const PREVIEW_SIZE = 640
 export type PreviewEngine = Pick<Engine, 'exportScene'>
 
 /** A PNG of the scene after the registered export transforms: light, with the scene's own background. */
-export async function renderPreview(scene: ExportScene, engine: PreviewEngine): Promise<Blob> {
+export async function renderPreview(
+  scene: ExportScene,
+  engine: PreviewEngine,
+  size: number = PREVIEW_SIZE,
+): Promise<Blob> {
   const { elements, appState, files } = runExportTransforms(scene)
   const visible = elements.filter((element: ExcalidrawElement) => !element.isDeleted)
   return engine.exportScene({
@@ -27,7 +31,7 @@ export async function renderPreview(scene: ExportScene, engine: PreviewEngine): 
       files,
     },
     // light, and the background of appState.viewBackgroundColor: the export draws it when none is overridden
-    config: { maxWidthOrHeight: PREVIEW_SIZE, theme: 'light' },
+    config: { maxWidthOrHeight: size, theme: 'light' },
   })
 }
 

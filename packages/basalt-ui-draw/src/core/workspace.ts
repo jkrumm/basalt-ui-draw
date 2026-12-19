@@ -35,6 +35,9 @@ export interface RevisionEntry {
   /** ISO time the revision was saved. */
   at: string
   size: number
+  /** Who saved it and why, where the source of history knows. */
+  author?: string
+  message?: string
 }
 
 /** `rev: null` means the drawing is gone (trashed, moved away). */

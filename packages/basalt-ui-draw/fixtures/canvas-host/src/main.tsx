@@ -8,6 +8,7 @@ type View = 'home' | 'canvas'
 
 const Document = lazy(() => import('./document.tsx'))
 const Files = lazy(() => import('./files.tsx'))
+const History = lazy(() => import('./history.tsx'))
 
 const Library = lazy(() => import('./library.tsx'))
 
@@ -86,6 +87,16 @@ function Root() {
     return (
       <Suspense>
         <Library />
+      </Suspense>
+    )
+  }
+  if (params.has('history')) {
+    return (
+      <Suspense>
+        <History />
+      </Suspense>
+    )
+  }
       </Suspense>
     )
   }
