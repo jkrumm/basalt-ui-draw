@@ -1,0 +1,20 @@
+{
+  "name": "@basalt-ui-draw/infra",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "alchemy": "alchemy",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@types/bun": "1.4.5",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0",
+    "typescript": "7.0.2"
+  }
+}

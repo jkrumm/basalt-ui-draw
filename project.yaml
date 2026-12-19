@@ -2,7 +2,9 @@
 apiVersion: factory/v2
 name: basalt-ui-draw
 deploy:
-  mode: none # no instance yet: draw-host-web adds `deploy` and `verify`
+  mode: make # CI deploys the web app on a push to master; `make verify` proves it is live
+  targets:
+    - { name: draw, verify: make verify }
 ship:
   - { via: push } # a published package, shipped by push like the notes reader; a release is `make release`, never a merge
 signals:

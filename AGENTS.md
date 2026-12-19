@@ -64,6 +64,19 @@ Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http
 `src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`. The editor's fonts are copied into the ignored `public/draw-assets` by
 `bun run fonts`, which `build` and `dev` run.
 
+## Deploy and verify
+
+The web app is live at https://draw.basalt-ui.com on a Cloudflare Worker (`infra/`, Alchemy, stack `draw`, stage `prod`
+only). A push to master that touches `apps/web`, `packages/basalt-ui-draw`, `infra` or `bun.lock` deploys it through
+`.github/workflows/deploy-web.yml`; `make deploy` runs nothing, and nobody deploys by hand. `infra/worker.ts` runs first
+only for `/api/*` and answers 404 with `x-draw-api: off` until the repository variable `API_ORIGIN` is set. Topology,
+secrets and rollback: [docs/hosting.md](docs/hosting.md).
+
+`make version` prints the command that reads `/commit.txt`, the commit the live app was built from. `make verify`
+(`scripts/verify-web.sh`) needs `/`, a deep link and `/commit.txt` to answer, the served commit to be an ancestor of
+`origin/master` with no web path changed since, and `/api/health` to be 200 or `x-draw-api: off`. It runs after the
+deploy finishes, so right after a merge it fails until the workflow is green.
+
 ## Release
 
 The npm package ships by `make release PKG=basalt-ui-draw`, never by a merge: [docs/release.md](docs/release.md). Nobody

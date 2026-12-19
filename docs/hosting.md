@@ -1,0 +1,33 @@
+# Hosting the web app
+
+One origin, `draw.basalt-ui.com`: a Cloudflare Worker (`draw-web`) serves `apps/web/dist` as static assets with an SPA
+fallback and runs its own code first only for `/api/*`. That code proxies `/api/*` to the server (`API_ORIGIN`) with
+`x-draw-edge` set to `EDGE_SECRET` and `x-client-ip` set from `cf-connecting-ip`, so a session cookie is same-site and
+server-sent events stream through. With `API_ORIGIN` empty the Worker answers 404 `application/problem+json` with
+`x-draw-api: off`.
+
+## Deploy
+
+`.github/workflows/deploy-web.yml` runs `bun run alchemy deploy infra/alchemy.run.ts --stage prod --force --yes` on a push
+to master that touches the app, the package, `infra`, `bun.lock` or the workflow, and on dispatch. Stage `prod` only: no
+previews. Alchemy's state is in the account's Secrets Store (`alchemy state bootstrap --config infra/alchemy.run.ts`,
+once per account).
+
+| Name | Kind | Holds |
+|-|-|-|
+| `CLOUDFLARE_API_TOKEN` | secret | the deploy token (1Password `common/cloudflare`, `DEPLOY_API_TOKEN`), with Secrets Store edit |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | the account id |
+| `EDGE_SECRET` | secret | the value the server expects in `x-draw-edge`; unset until draw-host-server |
+| `API_ORIGIN` | repository variable | the server's origin; empty switches the API off |
+
+## Domain
+
+The hostname is attached once, not by the stack: `PUT /accounts/{account_id}/workers/domains` with hostname
+`draw.basalt-ui.com`, service `draw-web`, environment `production` and the zone id of `basalt-ui.com`. A custom domain needs
+a hostname with no DNS record. The deploy token has no DNS permission; use the cloudflare skill's manage token.
+
+## Roll back
+
+Run `gh workflow run deploy-web.yml --ref <previous commit sha>`. A workflow dispatch needs a branch or tag, so first push a
+branch at that commit (`git push origin <sha>:refs/heads/rollback`), dispatch with `--ref rollback`, then delete the
+branch. Then fix forward on master.

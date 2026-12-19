@@ -1,4 +1,4 @@
-.PHONY: help typegen check image release release-dry
+.PHONY: help typegen check image release release-dry deploy verify version
 .DEFAULT_GOAL := help
 
 help: ## Show targets
@@ -16,6 +16,18 @@ check: typegen ## Run all local validation: typegen, then fmt check, lint, typec
 
 image: ## Build the server's container image as basalt-ui-draw:local
 	docker build -f apps/server/Dockerfile -t basalt-ui-draw:local --build-arg GIT_SHA=$$(git rev-parse HEAD) .
+
+# The public instance: CI deploys the web app on a push to master that touches it (docs/hosting.md).
+SITE := https://draw.basalt-ui.com
+
+deploy: ## Nothing to run by hand: CI deploys the web app on a push to master
+	@echo 'deployed by CI on push'
+
+version: ## Print the command that reads the commit the live web app was built from
+	@echo 'curl -fsS $(SITE)/commit.txt'
+
+verify: ## Check the live web app: / and a deep link answer, the served commit is current for the web paths, /api is off or up
+	@bash scripts/verify-web.sh "$(SITE)"
 
 # PKG has no default: a release names its package (docs/release.md).
 release-dry: ## Preview the next release of PKG=<package> from origin/master; changes nothing

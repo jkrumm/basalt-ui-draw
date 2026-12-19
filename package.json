@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "infra"
   ],
   "type": "module",
   "scripts": {
@@ -12,6 +13,7 @@
     "format": "bun run fmt",
     "lint": "basalt-ui lint",
     "lint:basalt": "oxlint . && basalt-ui lint && basalt-ui doctor && basalt-ui sync --check",
+    "alchemy": "infra/node_modules/.bin/alchemy",
     "typecheck": "bun --filter '*' typecheck",
     "test": "bun test",
     "build": "bun --filter basalt-ui-draw build",
