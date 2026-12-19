@@ -32,6 +32,8 @@ function run(root: string, args: string[]): Promise<string | null> {
  */
 export function gitHistorySource(root: string): HistorySource {
   const pathOf = (id: DrawingId): string => `./${id}`
+  /** `git log` reads a pathspec as a glob; an id may hold `*`, `?` or `[`. */
+  const literal = (id: DrawingId): string => `:(literal)${pathOf(id)}`
 
   return {
     async list(id, limit): Promise<RevisionEntry[]> {
@@ -41,7 +43,7 @@ export function gitHistorySource(root: string): HistorySource {
         `--max-count=${Math.floor(limit)}`,
         '--format=%H%x09%cI',
         '--',
-        pathOf(id),
+        literal(id),
       ])
       if (log === null) return []
       const commits = log

@@ -174,6 +174,23 @@ describe('the commits of a drawing in a git folder', () => {
     expect((await source.list('a.excalidraw', 50)).map((entry) => entry.rev)).toEqual([sha])
   })
 
+  test('an id with a glob character does not list the commits of its siblings', async () => {
+    const root = await repository()
+    const source = gitHistorySource(root)
+    const text = serialiseDrawing(drawing('one'))
+    await writeFile(join(root, 'd*.excalidraw'), text)
+    git(root, null, 'add', '-A')
+    git(root, null, 'commit', '--quiet', '-m', 'glob')
+    const globSha = git(root, null, 'rev-parse', 'HEAD').trim()
+    for (const index of [1, 2]) {
+      await writeFile(join(root, 'd1.excalidraw'), serialiseDrawing(drawing(`sibling ${index}`)))
+      git(root, null, 'add', '-A')
+      git(root, null, 'commit', '--quiet', '-m', `sibling ${index}`)
+    }
+
+    expect((await source.list('d*.excalidraw', 1)).map((entry) => entry.rev)).toEqual([globSha])
+  })
+
   test('a folder below the repository top reads its own commits', async () => {
     const top = await repository()
     const root = join(top, 'notes')
