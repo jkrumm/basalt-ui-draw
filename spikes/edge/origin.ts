@@ -1,5 +1,5 @@
 // The spike's stand-in for the API container: the same cookie, header and stream behaviour as the real one.
-// Run: bun origin.ts [port]. Expose it with a quick tunnel (cloudflared tunnel --url http://localhost:<port>).
+// Run: bun origin.ts [port]. Expose it through a tunnel that streams: a quick tunnel (cloudflared tunnel --url) buffers SSE.
 const port = Number(process.argv[2] ?? 8799)
 
 const cookieOf = (request: Request, name: string): string | undefined => {
@@ -42,10 +42,13 @@ Bun.serve({
 
     if (pathname === '/api/events') {
       const encoder = new TextEncoder()
+      // ?pad=<bytes>: a comment of that size first, to tell a size threshold from a time threshold in a proxy.
+      const pad = Number(new URL(request.url).searchParams.get('pad') ?? 0)
       let timer: ReturnType<typeof setInterval> | undefined
       let sent = 0
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
+          if (pad > 0) controller.enqueue(encoder.encode(`: ${'x'.repeat(pad)}\n\n`))
           const send = () => {
             controller.enqueue(encoder.encode(`data: ${Date.now()}\n\n`))
             sent += 1

@@ -16,6 +16,8 @@ export default {
       const headers = new Headers(request.headers)
       headers.delete('host')
       const ip = request.headers.get('cf-connecting-ip')
+      // Never pass on an x-client-ip the client sent itself.
+      headers.delete('x-client-ip')
       if (ip !== null) headers.set('x-client-ip', ip)
       const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
       const upstream = await fetch(new URL(url.pathname + url.search, env.ORIGIN), {

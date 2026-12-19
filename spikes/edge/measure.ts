@@ -74,8 +74,9 @@ const stream = await page.evaluate(async () => {
   return { status: response.status, contentType: response.headers.get('content-type'), arrivals }
 })
 const gaps = stream.arrivals.slice(1).map((at, i) => Math.round(at - stream.arrivals[i]!))
-const apart = gaps.filter((gap) => gap >= 700).length + (stream.arrivals.length > 0 ? 1 : 0)
+const apart = gaps.filter((gap) => gap >= 700).length
 const firstMs = Math.round(stream.arrivals[0] ?? Number.POSITIVE_INFINITY)
+// 10 events have 9 gaps; the row's "8 of 10 events 700 ms or more apart" is read as 8 of the 9 gaps.
 const streamOk = stream.arrivals.length === 10 && firstMs <= 3000 && apart >= 8
 const events = { status: stream.status, contentType: stream.contentType, count: stream.arrivals.length, firstMs, gaps, apart }
 
