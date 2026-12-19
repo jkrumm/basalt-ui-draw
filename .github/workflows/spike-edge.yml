@@ -1,0 +1,49 @@
+# Temporary: runs the edge spike (docs/spikes/edge.md); deleted in the commit that adds the doc.
+name: spike-edge
+
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Address of the origin the Worker proxies /api/* to
+        required: false
+        default: ''
+      destroy:
+        description: Destroy the stage instead of deploying it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: spikes/edge
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DO_NOT_TRACK: '1'
+      SPIKE_ORIGIN: ${{ inputs.origin }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: E2 plan the Vite website stack
+        if: ${{ !inputs.destroy }}
+        run: bun run alchemy plan infra/vite-probe.run.ts --stage spike-edge
+      - name: Deploy
+        if: ${{ !inputs.destroy }}
+        run: bun run alchemy deploy infra/alchemy.run.ts --stage spike-edge --yes --force
+      - name: Destroy
+        if: ${{ inputs.destroy }}
+        run: |
+          bun run alchemy destroy infra/alchemy.run.ts --stage spike-edge --yes
+          bun run alchemy state ls --config infra/alchemy.run.ts
