@@ -1,3 +1,4 @@
+import { startTestDatabase } from 'basalt-server/test'
 import { afterAll, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -72,6 +73,33 @@ test('boots on a folder, keeps a quiet watch stream open and exits 0 on SIGTERM 
   expect(await child.exited).toBe(0)
   expect(performance.now() - began).toBeLessThan(20_000)
   await drained
+}, 60_000)
+
+test('boots hosted mode on an empty database, answers its probe and exits 0 on SIGTERM', async () => {
+  const database = await startTestDatabase()
+  cleanups.push(() => database.stop())
+  const child = spawn({
+    PORT: '0',
+    GIT_SHA: 'smoke',
+    DRAW_MODE: 'hosted',
+    DATABASE_URL: database.url,
+    BETTER_AUTH_URL: 'https://draw.example.com',
+    BETTER_AUTH_SECRET: 'test-secret-of-enough-length-0123456789',
+    GITHUB_CLIENT_ID: 'client',
+    GITHUB_CLIENT_SECRET: 'client-secret',
+  })
+  const line = await read(child.stdout.getReader(), /listening on (http:\S+) \(dev, smoke\)/)
+  const base = line[1] ?? ''
+
+  expect((await fetch(`${base}/api/health`)).status).toBe(200)
+  expect(await (await fetch(`${base}/api/config`)).json()).toHaveProperty('hosted', true)
+  expect((await fetch(`${base}/api/me`)).status).toBe(401)
+  // A GET of Better Auth reaches it, past the web build's catch-all.
+  expect(await (await fetch(`${base}/api/auth/get-session`)).json()).toBeNull()
+
+  child.kill('SIGTERM')
+  expect(await child.exited).toBe(0)
+  expect(await new Response(child.stderr).text()).toContain('SIGNUP_ALLOWLIST is empty')
 }, 60_000)
 
 test('local mode refuses to bind beyond loopback without DRAW_TRUST_NETWORK', async () => {

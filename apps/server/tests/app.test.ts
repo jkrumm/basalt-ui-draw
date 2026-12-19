@@ -6,7 +6,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createApp } from '../src/http/app.ts'
+import type { Auth } from '../src/auth/service.ts'
+import { createApp, createHostedApp } from '../src/http/app.ts'
 import { OPENAPI_INFO } from '../src/http/openapi.ts'
 
 const COMMITTED = fileURLToPath(new URL('../openapi.json', import.meta.url))
@@ -112,10 +113,24 @@ test('a write from a foreign Origin is refused, one from this origin is not', as
   expect((await post('http://localhost:3000')).status).toBe(204)
 })
 
+// Hosted mode's routes hold local mode's, so the committed document is its. Nothing here signs a user in.
+const hosted = () =>
+  createHostedApp({
+    health: createHealth('test'),
+    webDir: join(dir, 'web'),
+    report: () => {},
+    auth: {} as Auth,
+    isAllowed: () => false,
+    origin: 'https://draw.example.com',
+    signup: 'allowlist',
+    workspaceFor: () => createMemoryWorkspace(),
+  })
+
 test('openapi: /api/openapi.json equals the committed document', async () => {
   const write = process.env['WRITE_OPENAPI'] === '1'
-  expect(await checkContract({ app, ...OPENAPI_INFO, file: COMMITTED, write })).toEqual([])
-  const served = await (await call('/api/openapi.json')).json()
+  const full = hosted()
+  expect(await checkContract({ app: full, ...OPENAPI_INFO, file: COMMITTED, write })).toEqual([])
+  const served = await (await full.handle(new Request('http://localhost/api/openapi.json'))).json()
   expect(served).toEqual(await Bun.file(COMMITTED).json())
   // The generator drops a schema it cannot read without a word, so the two non-JSON answers are named.
   const answer = (type: string) => ({ responses: { 200: { content: { [type]: {} } } } })

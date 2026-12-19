@@ -22,6 +22,25 @@ export type Env = {
   /** The OTLP base URL; absent sends no telemetry */
   readonly otlpEndpoint: string | undefined
   readonly otlpHeaders: Readonly<Record<string, string>>
+  /** Set in hosted mode only */
+  readonly hosted: HostedEnv | undefined
+}
+
+export type HostedEnv = {
+  readonly databaseUrl: string
+  readonly databasePoolMax: number
+  /** The public origin, as the browser sees it */
+  readonly authUrl: string
+  readonly authSecret: string
+  readonly githubClientId: string
+  readonly githubClientSecret: string
+  readonly signupMode: 'allowlist' | 'open'
+  /** GitHub logins admitted in allowlist mode; empty admits nobody */
+  readonly signupAllowlist: readonly string[]
+  /** Request headers that carry the client's address, set by a proxy in front; empty reads none */
+  readonly trustedProxyHeaders: readonly string[]
+  /** CIDR ranges of the proxies a forwarded chain passed through */
+  readonly trustedProxies: readonly string[]
 }
 
 const LOOPBACK_BINDS = ['127.0.0.1', '::1', 'localhost']
@@ -36,6 +55,27 @@ const headers = z.string().transform((value, context) => {
   }
 })
 
+/** A comma list, without blanks. */
+const list = (value: string) =>
+  value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+
+const HOSTED_REQUIRED = [
+  'DATABASE_URL',
+  'BETTER_AUTH_URL',
+  'BETTER_AUTH_SECRET',
+  'GITHUB_CLIENT_ID',
+  'GITHUB_CLIENT_SECRET',
+] as const
+
+/** An origin and nothing else: a path would move Better Auth's routes. */
+const isOrigin = (value: string) =>
+  URL.canParse(value) &&
+  /^https?:$/.test(new URL(value).protocol) &&
+  new URL(value).origin === value.replace(/\/$/, '').toLowerCase()
+
 const schema = z
   .object({
     PORT: z.coerce.number().int().min(0).max(65_535).default(3000),
@@ -49,9 +89,38 @@ const schema = z
     DRAW_ALLOWED_HOSTS: z.string().default(''),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
     OTEL_EXPORTER_OTLP_HEADERS: headers.optional(),
+    DATABASE_URL: z.string().optional(),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(5),
+    BETTER_AUTH_URL: z.string().optional(),
+    BETTER_AUTH_SECRET: z.string().optional(),
+    GITHUB_CLIENT_ID: z.string().optional(),
+    GITHUB_CLIENT_SECRET: z.string().optional(),
+    SIGNUP_MODE: z.enum(['allowlist', 'open']).default('allowlist'),
+    SIGNUP_ALLOWLIST: z.string().default(''),
+    TRUSTED_PROXY_HEADERS: z.string().default(''),
+    TRUSTED_PROXIES: z.string().default(''),
   })
   .superRefine((env, context) => {
-    if (env.DRAW_MODE !== 'local') return
+    const issue = (path: string, message: string) =>
+      context.addIssue({ code: 'custom', path: [path], message })
+    if (env.DRAW_MODE === 'hosted') {
+      for (const name of HOSTED_REQUIRED) {
+        if (env[name] === undefined) issue(name, 'hosted mode needs it')
+      }
+      const url = env.BETTER_AUTH_URL
+      if (url !== undefined && !isOrigin(url)) {
+        issue('BETTER_AUTH_URL', 'an http or https origin, without a path')
+      } else if (url !== undefined && env.APP_ENV === 'prod' && !url.startsWith('https:')) {
+        issue('BETTER_AUTH_URL', 'https in prod')
+      }
+      const secret = env.BETTER_AUTH_SECRET
+      if (secret !== undefined && secret.length < 32) {
+        issue('BETTER_AUTH_SECRET', 'at least 32 characters')
+      } else if (env.APP_ENV === 'prod' && secret?.startsWith('dev-only')) {
+        issue('BETTER_AUTH_SECRET', 'a dev-only secret is refused in prod')
+      }
+      return
+    }
     if (env.DRAW_DIR === undefined) {
       context.addIssue({ code: 'custom', message: 'local mode needs DRAW_DIR' })
     }
@@ -76,10 +145,23 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
     drawDir: env.DRAW_DIR ?? '',
     webDir: env.WEB_DIR,
     trustNetwork: env.DRAW_TRUST_NETWORK === '1',
-    allowedHosts: env.DRAW_ALLOWED_HOSTS.split(',')
-      .map((name) => name.trim().toLowerCase())
-      .filter((name) => name !== ''),
+    allowedHosts: list(env.DRAW_ALLOWED_HOSTS.toLowerCase()),
     otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
     otlpHeaders: env.OTEL_EXPORTER_OTLP_HEADERS ?? {},
+    hosted:
+      env.DRAW_MODE === 'hosted'
+        ? {
+            databaseUrl: env.DATABASE_URL ?? '',
+            databasePoolMax: env.DATABASE_POOL_MAX,
+            authUrl: new URL(env.BETTER_AUTH_URL ?? '').origin,
+            authSecret: env.BETTER_AUTH_SECRET ?? '',
+            githubClientId: env.GITHUB_CLIENT_ID ?? '',
+            githubClientSecret: env.GITHUB_CLIENT_SECRET ?? '',
+            signupMode: env.SIGNUP_MODE,
+            signupAllowlist: list(env.SIGNUP_ALLOWLIST),
+            trustedProxyHeaders: list(env.TRUSTED_PROXY_HEADERS),
+            trustedProxies: list(env.TRUSTED_PROXIES),
+          }
+        : undefined,
   }
 }

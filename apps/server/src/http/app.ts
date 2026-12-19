@@ -1,34 +1,65 @@
-/** The Elysia root: the span, the error answer, the guard, the routes. Everything arrives as an argument. */
+/**
+ * The Elysia root: the span, the error answer, the guard, the routes. Everything arrives as an argument. Local and
+ * hosted mode differ in the guard, in whose drawings a request sees, and in the account routes.
+ */
 import { problemFromError, requestSpan } from 'basalt-server/elysia'
 import type { Health } from 'basalt-server/lifecycle'
 import type { PreviewStore, Workspace } from 'basalt-ui-draw/core'
 import { drawRoutes } from 'basalt-ui-draw/elysia'
+import type { DrawRoutesOptions } from 'basalt-ui-draw/elysia'
 import { Elysia } from 'elysia'
+import { sessionGuard } from '../auth/guard.ts'
+import type { SessionGuardOptions } from '../auth/guard.ts'
+import { authRoutes } from '../auth/index.ts'
+import type { SignupMode } from '../auth/service.ts'
 import { localGuard } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
 import { HEALTH_PATHS, healthRoutes } from './health.ts'
 import { openApiRoutes } from './openapi.ts'
 import { webRoutes } from './web.ts'
 
-export type AppDeps = GuardOptions & {
+type CommonDeps = {
   readonly health: Health
-  readonly workspace: Workspace
-  readonly previews: PreviewStore
   readonly webDir: string
   /** where an unexpected error is told; the answer says nothing about it */
   readonly report: (error: unknown) => void
 }
 
-export function createApp(deps: AppDeps) {
-  const app = new Elysia()
-    // First: the span wraps the whole request. Health is probed every few seconds and traced never.
+export type AppDeps = CommonDeps &
+  GuardOptions & {
+    readonly workspace: Workspace
+    readonly previews: PreviewStore
+  }
+
+export type HostedAppDeps = CommonDeps &
+  SessionGuardOptions &
+  Pick<DrawRoutesOptions, 'workspaceFor' | 'previewsFor'> & {
+    readonly signup: SignupMode
+  }
+
+// First: the span wraps the whole request. Health is probed every few seconds and traced never.
+const root = (report: CommonDeps['report']) =>
+  new Elysia()
     .use(requestSpan({ ignorePaths: HEALTH_PATHS }))
-    .onError(({ error }) => problemFromError(error, deps.report))
+    .onError(({ error }) => problemFromError(error, report))
+
+export function createApp(deps: AppDeps) {
+  const app = root(deps.report)
     .use(localGuard(deps))
     .use(healthRoutes(deps.health))
     .use(drawRoutes({ workspaceFor: () => deps.workspace, previewsFor: () => deps.previews }))
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }
 
-/** What a same-repo TypeScript caller builds its Eden client from. */
-export type App = ReturnType<typeof createApp>
+export function createHostedApp(deps: HostedAppDeps) {
+  const { workspaceFor, previewsFor } = deps
+  const app = root(deps.report)
+    .use(sessionGuard(deps))
+    .use(healthRoutes(deps.health))
+    .use(authRoutes(deps))
+    .use(drawRoutes({ workspaceFor, ...(previewsFor && { previewsFor }) }))
+  return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
+}
+
+/** What a same-repo TypeScript caller builds its Eden client from: hosted mode's routes hold local mode's. */
+export type App = ReturnType<typeof createHostedApp>

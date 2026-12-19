@@ -207,6 +207,151 @@
         "operationId": "getApiHealth"
       }
     },
+    "/api/config": {
+      "get": {
+        "summary": "How this server signs a user in",
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hosted": {
+                      "type": "boolean"
+                    },
+                    "signup": {
+                      "type": "string",
+                      "enum": [
+                        "allowlist",
+                        "open"
+                      ]
+                    },
+                    "signin": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "const": "github"
+                      }
+                    }
+                  },
+                  "required": [
+                    "hosted",
+                    "signup",
+                    "signin"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiConfig"
+      }
+    },
+    "/api/me": {
+      "get": {
+        "summary": "The signed-in user",
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "image": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "login",
+                    "name",
+                    "image"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "title": "Problem",
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "title": "Problem",
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiMe"
+      }
+    },
     "/api/drawings": {
       "get": {
         "tags": [

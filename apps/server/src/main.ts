@@ -1,6 +1,7 @@
 /**
- * The process: the only place that reads `process.env`. Boot is env, telemetry, workspace, listen. The drain is the
- * listener (it waits, bounded, for open requests and watch streams), the workspace, then the telemetry flush.
+ * The process: the only place that reads `process.env`. Boot is env, telemetry, the mode (a folder, or the database
+ * and its migrations), listen. The drain is the listener (it waits, bounded, for open requests and watch streams),
+ * the folder or the database, then the telemetry flush.
  * Signals, the deadline and the exit are `basalt-server/lifecycle`'s.
  */
 import { createLifecycle, drainListener } from 'basalt-server/lifecycle'
@@ -8,7 +9,9 @@ import { createLog } from 'basalt-server/telemetry'
 import { createMemoryPreviewStore } from 'basalt-ui-draw/core'
 import { MAX_BODY_BYTES } from 'basalt-ui-draw/elysia'
 import { parseEnv } from './core/env.ts'
-import { createApp } from './http/app.ts'
+import type { HostedEnv } from './core/env.ts'
+import { withoutParameters } from './db/client.ts'
+import { createApp, createHostedApp } from './http/app.ts'
 import { bootHosted } from './modes/hosted.ts'
 import { bootLocal } from './modes/local.ts'
 import { startAppTelemetry } from './telemetry.ts'
@@ -21,26 +24,37 @@ const telemetry = await lifecycle.boot('telemetry', () => startAppTelemetry(env)
 lifecycle.onDrain('telemetry', () => telemetry.shutdown(), { last: true })
 
 let stopListener: (() => Promise<void>) | undefined
-let closeMode: (() => void) | undefined
-// In drain order: the listener first, as its requests use the workspace.
+let closeMode: (() => void | Promise<void>) | undefined
+// In drain order: the listener first, as its requests use the folder or the database.
 lifecycle.onDrain('listener', () => stopListener?.())
-lifecycle.onDrain('workspace', () => closeMode?.())
-
-const mode = await lifecycle.boot('workspace', () =>
-  env.mode === 'local' ? bootLocal(env.drawDir) : bootHosted(),
-)
-closeMode = () => mode.close()
+lifecycle.onDrain(env.mode === 'local' ? 'workspace' : 'database', () => closeMode?.())
 
 let listeningPort: number | null = null
-const app = createApp({
+const shared = {
   health: lifecycle.health,
-  workspace: mode.workspace,
-  previews: createMemoryPreviewStore(),
   webDir: env.webDir,
-  allowedHosts: env.allowedHosts,
-  port: () => (env.trustNetwork ? null : listeningPort),
-  report: (error) => log.error('failed', { error }),
-})
+  report: (error: unknown) => log.error('failed', { error: withoutParameters(error) }),
+}
+
+async function hostedApp(hosted: HostedEnv) {
+  const mode = await bootHosted(hosted, lifecycle, log)
+  closeMode = () => mode.close()
+  return createHostedApp({ ...shared, ...mode })
+}
+
+async function localApp() {
+  const mode = await lifecycle.boot('workspace', () => bootLocal(env.drawDir))
+  closeMode = () => mode.close()
+  return createApp({
+    ...shared,
+    workspace: mode.workspace,
+    previews: createMemoryPreviewStore(),
+    allowedHosts: env.allowedHosts,
+    port: () => (env.trustNetwork ? null : listeningPort),
+  })
+}
+
+const app = env.hosted ? await hostedApp(env.hosted) : await localApp()
 
 const server = await lifecycle.boot('listen', () => {
   const listening = app.listen({

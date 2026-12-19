@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The server and the web build over a folder. Build from the repo root: make image
+# The server and the web build over a folder, or (DRAW_MODE=hosted) over Postgres. Build from the repo root: make image
 
 FROM oven/bun:1.4.3-alpine AS base
 WORKDIR /app
@@ -39,6 +39,7 @@ COPY --from=manifests /manifests/apps/server/package.json apps/server/
 COPY --from=build /app/packages/basalt-ui-draw/dist packages/basalt-ui-draw/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY --from=source /app/apps/server/src apps/server/src
+COPY --from=source /app/apps/server/drizzle apps/server/drizzle
 RUN mkdir /data && chown bun:bun /data
 USER bun
 EXPOSE 3000

@@ -7,6 +7,12 @@
         "no-console": "off",
         "unicorn/consistent-function-scoping": "off"
       }
+    },
+    {
+      "files": ["src/auth/guard.ts", "src/auth/index.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
     }
   ]
 }
