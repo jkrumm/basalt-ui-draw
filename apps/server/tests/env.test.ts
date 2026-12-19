@@ -10,6 +10,11 @@ const hosted = {
   BETTER_AUTH_SECRET: 'x'.repeat(32),
   GITHUB_CLIENT_ID: 'id',
   GITHUB_CLIENT_SECRET: 'secret',
+  S3_ENDPOINT: 'https://s3.example.com',
+  S3_REGION: 'region',
+  S3_BUCKET: 'bucket',
+  S3_KEY_ID: 'key-id',
+  S3_APP_KEY: 'app-key',
 }
 
 test('hosted mode admits nobody and trusts no header by default', () => {
@@ -25,8 +30,14 @@ test('hosted mode admits nobody and trusts no header by default', () => {
 
 test('hosted mode names every missing variable', () => {
   expect(() => parseEnv({ DRAW_MODE: 'hosted' })).toThrow(
-    /DATABASE_URL.*BETTER_AUTH_URL.*BETTER_AUTH_SECRET.*GITHUB_CLIENT_ID.*GITHUB_CLIENT_SECRET/,
+    /DATABASE_URL.*BETTER_AUTH_URL.*BETTER_AUTH_SECRET.*GITHUB_CLIENT_ID.*GITHUB_CLIENT_SECRET.*S3_ENDPOINT.*S3_REGION.*S3_BUCKET.*S3_KEY_ID.*S3_APP_KEY/,
   )
+})
+
+test('the object prefix is draw/prod/ by default and always ends in a slash', () => {
+  expect(parseEnv(hosted).hosted?.s3.prefix).toBe('draw/prod/')
+  expect(parseEnv({ ...hosted, S3_PREFIX: 'draw/test' }).hosted?.s3.prefix).toBe('draw/test/')
+  expect(() => parseEnv({ ...hosted, S3_ENDPOINT: 's3.example.com' })).toThrow('S3_ENDPOINT')
 })
 
 test('a DATABASE_URL that does not parse is refused without being quoted', () => {

@@ -1,21 +1,41 @@
 /**
- * Hosted mode: GitHub accounts in Postgres. The store of the drawings is a later step of the plan; until then the
- * drawing routes answer a signed-in user with 501.
+ * Hosted mode: GitHub accounts and the rows of their drawings in Postgres, the scenes and previews in the bucket, and
+ * the daily sweep.
  */
 import { problemResponse } from 'basalt-server/elysia'
 import type { Lifecycle } from 'basalt-server/lifecycle'
 import type { Log } from 'basalt-server/telemetry'
-import { purgeAccount } from '../account/purge.ts'
+import { purgeAccount, registerPurger } from '../account/purge.ts'
+import { userOf } from '../auth/guard.ts'
 import { createAllowlist, createAuth } from '../auth/service.ts'
 import type { HostedEnv } from '../core/env.ts'
 import { createDatabase } from '../db/client.ts'
 import type { HostedAppDeps } from '../http/app.ts'
+import { createS3ObjectStore } from '../store/object-store.ts'
+import { createServerPreviews } from '../store/previews.ts'
+import { purgeAccount as purgeStore } from '../store/quota.ts'
+import { createServerWorkspace } from '../store/server-workspace.ts'
+import { startSweep } from '../store/sweep.ts'
 
 export type HostedMode = Pick<
   HostedAppDeps,
-  'auth' | 'isAllowed' | 'origin' | 'signup' | 'workspaceFor'
+  'auth' | 'isAllowed' | 'origin' | 'signup' | 'workspaceFor' | 'previewsFor'
 > & {
+  /** Waits for a run under way; before `close` in the drain */
+  stopSchedules(): Promise<void>
   close(): Promise<void>
+}
+
+/** Whose drawings a request sees. The guard lets no request to a drawing route through without a user. */
+function accountOf(request: Request): string {
+  const user = userOf(request)
+  if (user !== undefined) return user.id
+  throw problemResponse({
+    status: 401,
+    type: 'unauthorized',
+    title: 'Unauthorized',
+    detail: 'Sign in with GitHub.',
+  })
 }
 
 export async function bootHosted(
@@ -28,6 +48,9 @@ export async function bootHosted(
   if (env.signupMode === 'allowlist' && env.signupAllowlist.length === 0) {
     log.warn('SIGNUP_ALLOWLIST is empty: nobody can sign in')
   }
+  const objects = createS3ObjectStore(env.s3)
+  const store = { db: database.db, objects }
+  registerPurger((accountId) => purgeStore(store, accountId))
   const isAllowed = createAllowlist(env.signupMode, env.signupAllowlist)
   const auth = createAuth({
     db: database.db,
@@ -43,19 +66,18 @@ export async function bootHosted(
   })
   // A wrong option fails the boot, not the first sign-in.
   await lifecycle.boot('auth', () => auth.$context)
+  const sweeping = await lifecycle.boot('schedules', () =>
+    startSweep({ ...store, clock: Date.now }, log),
+  )
   return {
     auth,
     isAllowed,
     origin: env.authUrl,
     signup: env.signupMode,
-    workspaceFor: () => {
-      throw problemResponse({
-        status: 501,
-        type: 'not_implemented',
-        title: 'Not Implemented',
-        detail: 'Hosted drawings are not stored yet.',
-      })
-    },
+    workspaceFor: (request) =>
+      createServerWorkspace({ ...store, accountId: accountOf(request), clock: Date.now }),
+    previewsFor: (request) => createServerPreviews({ objects, accountId: accountOf(request) }),
+    stopSchedules: () => sweeping.stop(),
     close: () => database.close(),
   }
 }

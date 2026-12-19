@@ -29,7 +29,16 @@ the trash go to `<folder>/.draw`. `src/core/env.ts` lists every variable; `src/m
 
 **Hosted mode** (`DRAW_MODE=hosted`) is Better Auth over Postgres, schema `basalt_ui_draw`: GitHub sign-in only, no
 password and no mail. `src/auth/guard.ts` requires a session on every `/api` path except `/api/auth/*`, `/api/config`,
-`/api/health` and `/api/openapi.json`. The drawing routes answer 501 until the store exists.
+`/api/health` and `/api/openapi.json`. `src/store` keeps an account's drawings: a row per drawing and per revision
+in Postgres, and each revision's scene as an immutable object in an S3-compatible bucket, under `S3_PREFIX`.
+
+- A save is decided by one compare-and-set on the row's rev. The object goes in first, under a fresh key, and is
+  deleted again only when the transaction is known not to have committed; everything else left over is the sweep's
+  (03:10 UTC, objects older than a day that no revision names).
+- `ObjectStore` holds the prefix, and `createFakeObjectStore` is its test double. Nothing hands out a bucket address.
+- A preview is stored under the rev or the scene hash it was put with, and is removed when no kept revision has it.
+- Quotas are in `src/store/quota.ts`, checked under a per-account advisory lock; a breach is `WorkspaceError('quota')`.
+- `watch` is per process: a second instance during a rollout does not see the first's writes.
 
 - `githubLogin` decides who may come in, and Better Auth keeps a mapped profile value only for a writable field: its
   client routes are closed in `disabledPaths` instead. A new route that writes a user belongs there.

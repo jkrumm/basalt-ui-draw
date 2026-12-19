@@ -34,6 +34,16 @@ export type HostedEnv = {
   readonly authSecret: string
   readonly githubClientId: string
   readonly githubClientSecret: string
+  /** The bucket the drawings and previews are in, reached by the server only */
+  readonly s3: {
+    readonly endpoint: string
+    readonly region: string
+    readonly bucket: string
+    readonly keyId: string
+    readonly appKey: string
+    /** Before every object key; empty or ending in `/` */
+    readonly prefix: string
+  }
   readonly signupMode: 'allowlist' | 'open'
   /** GitHub logins admitted in allowlist mode; empty admits nobody */
   readonly signupAllowlist: readonly string[]
@@ -68,6 +78,11 @@ const HOSTED_REQUIRED = [
   'BETTER_AUTH_SECRET',
   'GITHUB_CLIENT_ID',
   'GITHUB_CLIENT_SECRET',
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_KEY_ID',
+  'S3_APP_KEY',
 ] as const
 
 /** postgres.js throws with the whole URL, password included, so a bad one is refused here, unquoted. */
@@ -77,11 +92,12 @@ const isPostgresUrl = (value: string) =>
   // It takes the host from after the first `@`, so a raw one would put the password's end in the host name.
   (value.split(/[/?#]/)[2]?.split('@').length ?? 0) <= 2
 
+const isHttpUrl = (value: string) =>
+  URL.canParse(value) && /^https?:$/.test(new URL(value).protocol)
+
 /** An origin and nothing else: a path would move Better Auth's routes. */
 const isOrigin = (value: string) =>
-  URL.canParse(value) &&
-  /^https?:$/.test(new URL(value).protocol) &&
-  new URL(value).origin === value.replace(/\/$/, '').toLowerCase()
+  isHttpUrl(value) && new URL(value).origin === value.replace(/\/$/, '').toLowerCase()
 
 const schema = z
   .object({
@@ -102,6 +118,12 @@ const schema = z
     BETTER_AUTH_SECRET: z.string().optional(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
+    S3_ENDPOINT: z.string().optional(),
+    S3_REGION: z.string().optional(),
+    S3_BUCKET: z.string().optional(),
+    S3_KEY_ID: z.string().optional(),
+    S3_APP_KEY: z.string().optional(),
+    S3_PREFIX: z.string().default('draw/prod/'),
     SIGNUP_MODE: z.enum(['allowlist', 'open']).default('allowlist'),
     SIGNUP_ALLOWLIST: z.string().default(''),
     TRUSTED_PROXY_HEADERS: z.string().default(''),
@@ -116,6 +138,9 @@ const schema = z
       }
       if (env.DATABASE_URL !== undefined && !isPostgresUrl(env.DATABASE_URL)) {
         issue('DATABASE_URL', 'a postgres:// URL; percent-encode the password')
+      }
+      if (env.S3_ENDPOINT !== undefined && !isHttpUrl(env.S3_ENDPOINT)) {
+        issue('S3_ENDPOINT', 'an http or https URL')
       }
       const url = env.BETTER_AUTH_URL
       if (url !== undefined && !isOrigin(url)) {
@@ -167,6 +192,14 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
             authSecret: env.BETTER_AUTH_SECRET ?? '',
             githubClientId: env.GITHUB_CLIENT_ID ?? '',
             githubClientSecret: env.GITHUB_CLIENT_SECRET ?? '',
+            s3: {
+              endpoint: env.S3_ENDPOINT ?? '',
+              region: env.S3_REGION ?? '',
+              bucket: env.S3_BUCKET ?? '',
+              keyId: env.S3_KEY_ID ?? '',
+              appKey: env.S3_APP_KEY ?? '',
+              prefix: env.S3_PREFIX.replace(/[^/]$/, '$&/'),
+            },
             signupMode: env.SIGNUP_MODE,
             signupAllowlist: list(env.SIGNUP_ALLOWLIST),
             trustedProxyHeaders: list(env.TRUSTED_PROXY_HEADERS),

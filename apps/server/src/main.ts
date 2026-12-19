@@ -1,7 +1,7 @@
 /**
  * The process: the only place that reads `process.env`. Boot is env, telemetry, the mode (a folder, or the database
  * and its migrations), listen. The drain is the listener (it waits, bounded, for open requests and watch streams),
- * the folder or the database, then the telemetry flush.
+ * the schedules (a run under way ends first), the folder or the database, then the telemetry flush.
  * Signals, the deadline and the exit are `basalt-server/lifecycle`'s.
  */
 import { createLifecycle, drainListener } from 'basalt-server/lifecycle'
@@ -25,8 +25,10 @@ lifecycle.onDrain('telemetry', () => telemetry.shutdown(), { last: true })
 
 let stopListener: (() => Promise<void>) | undefined
 let closeMode: (() => void | Promise<void>) | undefined
+let stopSchedules: (() => Promise<void>) | undefined
 // In drain order: the listener first, as its requests use the folder or the database.
 lifecycle.onDrain('listener', () => stopListener?.())
+lifecycle.onDrain('schedules', () => stopSchedules?.())
 lifecycle.onDrain(env.mode === 'local' ? 'workspace' : 'database', () => closeMode?.())
 
 let listeningPort: number | null = null
@@ -39,6 +41,7 @@ const shared = {
 async function hostedApp(hosted: HostedEnv) {
   const mode = await bootHosted(hosted, lifecycle, log)
   closeMode = () => mode.close()
+  stopSchedules = () => mode.stopSchedules()
   return createHostedApp({ ...shared, ...mode })
 }
 

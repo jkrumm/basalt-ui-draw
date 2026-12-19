@@ -87,6 +87,12 @@ test('boots hosted mode on an empty database, answers its probe and exits 0 on S
     BETTER_AUTH_SECRET: 'test-secret-of-enough-length-0123456789',
     GITHUB_CLIENT_ID: 'client',
     GITHUB_CLIENT_SECRET: 'client-secret',
+    // Nothing reaches the bucket at boot: the sweep runs at 03:10 UTC.
+    S3_ENDPOINT: 'http://127.0.0.1:1',
+    S3_REGION: 'test-region',
+    S3_BUCKET: 'bucket',
+    S3_KEY_ID: 'key-id',
+    S3_APP_KEY: 'app-key',
   })
   const line = await read(child.stdout.getReader(), /listening on (http:\S+) \(dev, smoke\)/)
   const base = line[1] ?? ''
