@@ -71,6 +71,7 @@
     "basalt-config": "1.1.2",
     "elysia": "2.0.0-rc.5",
     "fake-indexeddb": "6.2.9",
+    "lucide-react": "1.93.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "postcss-html": "2.0.1",
@@ -79,6 +80,7 @@
   "peerDependencies": {
     "basalt-ui": "^3.35.0",
     "elysia": "2.0.0-rc.5",
+    "lucide-react": "^1.93.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5"
@@ -88,6 +90,9 @@
       "optional": true
     },
     "elysia": {
+      "optional": true
+    },
+    "lucide-react": {
       "optional": true
     },
     "react": {

@@ -304,8 +304,13 @@ export interface DrawList {
   sessionFolders: ReadonlySet<string>
   /** The last failed `list()`; the listing before it stays. */
   error: unknown
+  /** The clock (epoch ms) when `listing` was last read, at most a minute behind: what a "days left" counts from. */
+  readAt: number
   refresh(): void
 }
+
+/** How old `readAt` may grow while the listing stays the same. */
+const READ_AT_MAX_AGE_MS = 60_000
 
 function sameListing(a: Listing | null, b: Listing): boolean {
   if (a === null) return false
@@ -314,7 +319,10 @@ function sameListing(a: Listing | null, b: Listing): boolean {
     a.folders.every((folder, i) => folder === b.folders[i]) &&
     a.drawings.length === b.drawings.length &&
     a.drawings.every(
-      (entry, i) => entry.id === b.drawings[i]?.id && entry.rev === b.drawings[i]?.rev,
+      (entry, i) =>
+        entry.id === b.drawings[i]?.id &&
+        entry.rev === b.drawings[i]?.rev &&
+        entry.trashedAt === b.drawings[i]?.trashedAt,
     )
   )
 }
@@ -324,11 +332,13 @@ function sameListing(a: Listing | null, b: Listing): boolean {
  * the page becomes visible, and every 10 s while it is visible (`watch` is per drawing, so this is how a
  * file an agent created shows).
  */
-export function useDrawList(): DrawList {
+export function useDrawList(options: { trash?: boolean } = {}): DrawList {
+  const { trash = false } = options
   const { workspace, session } = useDraw()
-  const [state, setState] = useState<{ listing: Listing | null; error: unknown }>({
+  const [state, setState] = useState<{ listing: Listing | null; error: unknown; readAt: number }>({
     listing: null,
     error: null,
+    readAt: 0,
   })
   const sessionFolders = useSyncExternalStore(
     session.folders.subscribe,
@@ -343,16 +353,17 @@ export function useDrawList(): DrawList {
       latest += 1
       const mine = latest
       try {
-        const listing = await workspace.list()
+        const listing = await workspace.list(trash ? { trash: true } : undefined)
         // An older answer that arrives late never replaces a newer one.
         if (!live || mine !== latest) return
-        // The same files keep the same object, so a tick that changed nothing renders nothing.
+        // The same files keep the same object, so a tick that changed nothing renders nothing (but `readAt`, once a minute).
+        const readAt = Date.now()
         setState((old) =>
           sameListing(old.listing, listing)
-            ? old.error === null
+            ? old.error === null && readAt - old.readAt < READ_AT_MAX_AGE_MS
               ? old
-              : { ...old, error: null }
-            : { listing, error: null },
+              : { ...old, error: null, readAt }
+            : { listing, error: null, readAt },
         )
       } catch (error) {
         if (live && mine === latest) setState((old) => ({ ...old, error }))
@@ -374,7 +385,7 @@ export function useDrawList(): DrawList {
       document.removeEventListener('visibilitychange', tick)
       clearInterval(timer)
     }
-  }, [workspace, session])
+  }, [workspace, session, trash])
 
   return { ...state, sessionFolders, refresh: session.listStale.emit }
 }

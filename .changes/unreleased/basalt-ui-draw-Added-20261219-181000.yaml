@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A search box (DrawSearch, useDrawSearch) finds drawings by name and by the text inside them, with the match marked in a snippet; its index is built on the first query, rebuilt only for drawings whose rev changed, and shared with drawPaletteSource, the one source that lets basalt-ui's command palette search drawings. TrashView lists removed drawings with the days left of the 30 they are kept and restores them; it has no delete for good.
+time: 2026-12-19T18:10:00.000000+01:00
