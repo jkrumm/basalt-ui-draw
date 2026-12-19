@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: '`basalt-ui-draw skill` prints the agent skill the package ships and `skill --install [--dir <skills-dir>]` places it in a project (default .claude/skills), so an agent learns to read, patch, lint and render a drawing; a SKILL.md the command does not manage is left alone unless --force is given.'
+time: 2026-12-19T21:34:00.000000+01:00

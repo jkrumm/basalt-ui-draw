@@ -66,6 +66,8 @@ bumps the minor.
   - The root export (`src/index.ts`) re-exports core only.
 - **The CLI** (`src/cli`) is published to run under Node 22, so it uses no `Bun.` API. A content write goes through
   `saveDrawing`, and every error is one line that ends with the next command to run.
+- **The shipped skill** (`packages/basalt-ui-draw/skill/SKILL.md`) is what an agent knows of the CLI: a change to a verb's
+  behaviour or to a patch operation is written there too. `tests/cli/skill.test.ts` holds the verbs it quotes and its budgets.
 - **Render, check, mermaid** (the choices are `docs/spikes/render.md`): `renderDrawing` (`src/node/render.ts`) drives
   `export-page/`, bundled by `scripts/build-export-page.mjs` into `dist/export`, so a run from source needs a build. The
   page is served from memory and every other request is refused; its fonts come from the installed editor, and

@@ -6,6 +6,7 @@ import { fileCommands } from './files.js'
 import { importCommands } from './import.js'
 import { readCommands } from './read.js'
 import { renderCommands } from './render.js'
+import { skillCommands } from './skill.js'
 
 export const COMMANDS: readonly Command[] = [
   ...fileCommands,
@@ -13,4 +14,5 @@ export const COMMANDS: readonly Command[] = [
   ...applyCommands,
   ...importCommands,
   ...renderCommands,
+  ...skillCommands,
 ]
