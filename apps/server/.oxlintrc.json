@@ -1,0 +1,12 @@
+{
+  "extends": ["../../.oxlintrc.json", "./node_modules/basalt-server/oxlint-strict.json"],
+  "overrides": [
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "no-console": "off",
+        "unicorn/consistent-function-scoping": "off"
+      }
+    }
+  ]
+}

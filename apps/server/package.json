@@ -1,0 +1,45 @@
+{
+  "name": "basalt-ui-draw-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "doctor": "basalt-server doctor . --entry src/main.ts",
+    "spec": "WRITE_OPENAPI=1 bun test tests/app.test.ts -t openapi"
+  },
+  "dependencies": {
+    "@elysia/openapi": "2.0.0-rc.1",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.2",
+    "@opentelemetry/core": "3.1.2",
+    "@opentelemetry/exporter-logs-otlp-proto": "0.302.0",
+    "@opentelemetry/exporter-metrics-otlp-proto": "0.302.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-logs": "3.1.2",
+    "@opentelemetry/sdk-metrics": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2",
+    "basalt-server": "3.4.1",
+    "basalt-ui-draw": "workspace:*",
+    "elysia": "2.0.0-rc.5",
+    "exact-mirror": "1.2.8",
+    "openapi-types": "12.1.3",
+    "typebox": "1.4.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "basalt-config": "1.1.2",
+    "typescript": "7.0.2"
+  },
+  "basaltServer": {
+    "strict": true,
+    "doctor": {
+      "allow": {
+        "strict:effect": "no Effect code: the Workspace seam is promise-based so the browser, folder and server adapters share one test suite"
+      }
+    }
+  }
+}

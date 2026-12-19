@@ -24,6 +24,35 @@
         "typescript": "7.0.2",
       },
     },
+    "apps/server": {
+      "name": "basalt-ui-draw-server",
+      "version": "0.0.0",
+      "dependencies": {
+        "@elysia/openapi": "2.0.0-rc.1",
+        "@opentelemetry/api": "1.10.0",
+        "@opentelemetry/context-async-hooks": "3.1.2",
+        "@opentelemetry/core": "3.1.2",
+        "@opentelemetry/exporter-logs-otlp-proto": "0.302.0",
+        "@opentelemetry/exporter-metrics-otlp-proto": "0.302.0",
+        "@opentelemetry/exporter-trace-otlp-proto": "0.302.0",
+        "@opentelemetry/resources": "3.1.2",
+        "@opentelemetry/sdk-logs": "3.1.2",
+        "@opentelemetry/sdk-metrics": "3.1.2",
+        "@opentelemetry/sdk-trace": "3.1.2",
+        "basalt-server": "3.4.1",
+        "basalt-ui-draw": "workspace:*",
+        "elysia": "2.0.0-rc.5",
+        "exact-mirror": "1.2.8",
+        "openapi-types": "12.1.3",
+        "typebox": "1.4.7",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.5",
+        "basalt-config": "1.1.2",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/basalt-ui-draw": {
       "name": "basalt-ui-draw",
       "version": "0.0.0",
@@ -55,6 +84,7 @@
         "vite": "8.4.4",
       },
       "peerDependencies": {
+        "@excalidraw/excalidraw": "0.18.0-0d9da45",
         "basalt-ui": "^3.35.0",
         "elysia": "2.0.0-rc.5",
         "lucide-react": "^1.93.0",
@@ -63,6 +93,7 @@
         "tailwindcss": "^4.3.5",
       },
       "optionalPeers": [
+        "@excalidraw/excalidraw",
         "basalt-ui",
         "elysia",
         "lucide-react",
@@ -252,6 +283,34 @@
     "@napi-rs/canvas-win32-arm64-msvc": ["@napi-rs/canvas-win32-arm64-msvc@1.2.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-COZrzxhGGpWwP+3xMtppDz3J7ycLKsIZfClKxAmJRZFR5sVmiujy+ShnMyzmQtzTzpFInxkzQ35maAxYjR88kA=="],
 
     "@napi-rs/canvas-win32-x64-msvc": ["@napi-rs/canvas-win32-x64-msvc@1.2.1", "", { "os": "win32", "cpu": "x64" }, "sha512-oPzPLrFlox/NAcqVVT8mHaXF0FsQ2XXX3nWy/l5yV/NksxBf9V/nnCes+O5fz+xzzwDNVjL5EOk7+siz5HmfCA=="],
+
+    "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
+
+    "@opentelemetry/context-async-hooks": ["@opentelemetry/context-async-hooks@3.1.2", "", { "peerDependencies": { "@opentelemetry/api": ">=1.0.0 <1.11.0" } }, "sha512-2TDXgwntFgi+A3/7eu7IBhBuxtyFSKiId+piSBGv6+MYxx1qMMYRslf2iwl8CiT0hOHnzo8XU9WeDI4xOxkgeg=="],
+
+    "@opentelemetry/core": ["@opentelemetry/core@3.1.2", "", { "dependencies": { "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-Vbur9GXZq8dev/3urTac9519yJjQohCOyWBl1F2wF8oLvBmHo13QYL5VmBJUaU2GVyoGzYwv/tupCv/34s79OQ=="],
+
+    "@opentelemetry/exporter-logs-otlp-proto": ["@opentelemetry/exporter-logs-otlp-proto@0.302.0", "", { "dependencies": { "@opentelemetry/otlp-exporter-base": "0.302.0", "@opentelemetry/otlp-transformer": "0.302.0", "@opentelemetry/sdk-logs": "3.1.2" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-gvdGBpr6rIa8JdWHcVihjDlmZ+sUYr1+yaMCo/9mHhTjYr7IonXg9uweytdna3BKDV59nvO6QEETmtK7LANCVg=="],
+
+    "@opentelemetry/exporter-metrics-otlp-http": ["@opentelemetry/exporter-metrics-otlp-http@0.302.0", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/otlp-exporter-base": "0.302.0", "@opentelemetry/otlp-transformer": "0.302.0", "@opentelemetry/sdk-metrics": "3.1.2" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-S8nvqhgAz01pMvpVEAiRnA71ca6Q+jLEtURBRIJ65QfAHylK1cFatpKxeCUleyaG9aYUkCMNDmyI2vqB5jb9oA=="],
+
+    "@opentelemetry/exporter-metrics-otlp-proto": ["@opentelemetry/exporter-metrics-otlp-proto@0.302.0", "", { "dependencies": { "@opentelemetry/exporter-metrics-otlp-http": "0.302.0", "@opentelemetry/otlp-exporter-base": "0.302.0", "@opentelemetry/otlp-transformer": "0.302.0" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-VGQFQXef0XSt/PDv1sW96g8o7GQVZVQW8STqvzRe4AJNZnw9FvNpDb6SXCItGH+uH1NajWSPOGUzs2WffGjxUg=="],
+
+    "@opentelemetry/exporter-trace-otlp-proto": ["@opentelemetry/exporter-trace-otlp-proto@0.302.0", "", { "dependencies": { "@opentelemetry/otlp-exporter-base": "0.302.0", "@opentelemetry/otlp-transformer": "0.302.0", "@opentelemetry/sdk-trace": "3.1.2" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-/FYekXR/DNP1N+JN4xeZWND/fIbtlgRBwCgdYllmfgM4kBB9gJ94T7cLo//hYOEdh4r1cvFqRhthoIIGsPY0cQ=="],
+
+    "@opentelemetry/otlp-exporter-base": ["@opentelemetry/otlp-exporter-base@0.302.0", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/otlp-transformer": "0.302.0" }, "peerDependencies": { "@opentelemetry/api": "^1.10.0" } }, "sha512-gZhzzeTkN5wc1yPclYCoRcPkqN9ro9ZBP/2GzfVSX3OR5LqmqurnfGCOPLiaPEPxQc3RkMlBQ8vhgDmhVT9SHA=="],
+
+    "@opentelemetry/otlp-transformer": ["@opentelemetry/otlp-transformer@0.302.0", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/resources": "3.1.2", "@opentelemetry/sdk-logs": "3.1.2", "@opentelemetry/sdk-metrics": "3.1.2", "@opentelemetry/sdk-trace": "3.1.2" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-xla6PaPPlqqAGeHWv7c+J1Rk94fgaXynBTbDLnahzoVknyJO12wZ3Kd31+9qHkhefv+bZxjuwOwUFVFutfUPKw=="],
+
+    "@opentelemetry/resources": ["@opentelemetry/resources@3.1.2", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-/ac9vd4ociBgZmFSJp/p6E5FR3FAf2/q0wHpybVZnw7o6Xm4HVNh83HUxvq8LzDftqREtMO8bkyl3bou6Hayiw=="],
+
+    "@opentelemetry/sdk-logs": ["@opentelemetry/sdk-logs@3.1.2", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/resources": "3.1.2", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-7v4vYf/zjc/FH42IhkDoc+cEkAGkkH+40TqOwPoA7zmWxYHFTXe4ForjdiI4jHT84SKoeIOhHLOh2HRVMhs2Ug=="],
+
+    "@opentelemetry/sdk-metrics": ["@opentelemetry/sdk-metrics@3.1.2", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/resources": "3.1.2" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-YtvERiB1MNAU3KXe0f5MEW1ShaVZz4avY8ugM0Tp2BQQ1H1MCMLy4cPmCig48mCsArrsxDxKkASZAw+vTHkGxQ=="],
+
+    "@opentelemetry/sdk-trace": ["@opentelemetry/sdk-trace@3.1.2", "", { "dependencies": { "@opentelemetry/core": "3.1.2", "@opentelemetry/resources": "3.1.2", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-zRZ9ECT3aZnBlVW9cuvnHJzs1Vl6nMT3PeeJLzRapCrOJ/Y/MPkkSV0FYu/P3mXSmtf8MSWTxUiwLPppCiJscg=="],
+
+    "@opentelemetry/semantic-conventions": ["@opentelemetry/semantic-conventions@1.45.0", "", {}, "sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw=="],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.148.0", "", { "os": "android", "cpu": "arm" }, "sha512-pHASv9g5pASxb7akHERZNSkrEqPhFaUix98o7d9hbTpolnnFWl7UiRrcMhCsV1+iVO4/cJwKsbKRJTFNs2tdBQ=="],
 
@@ -759,9 +818,13 @@
 
     "basalt-config": ["basalt-config@1.1.2", "", {}, "sha512-SOgZ8aC2Z2Xz+UcDrgkPbe6NFfP4i/jUVvpO9zyv8Ip7LutCU3zxmACge77NR+n/wGovsgKolqnRxH6XPbHTFg=="],
 
+    "basalt-server": ["basalt-server@3.4.1", "", { "dependencies": { "@opentelemetry/api": "1.10.0" }, "peerDependencies": { "@effect/opentelemetry": "4.2.0", "@effect/sql-pg": "4.2.0", "@elysia/openapi": "2.0.0-rc.1", "@opentelemetry/context-async-hooks": "3.1.2", "@opentelemetry/core": "3.1.2", "@opentelemetry/exporter-logs-otlp-proto": "0.302.0", "@opentelemetry/exporter-metrics-otlp-proto": "0.302.0", "@opentelemetry/exporter-trace-otlp-proto": "0.302.0", "@opentelemetry/resources": "3.1.2", "@opentelemetry/sdk-logs": "3.1.2", "@opentelemetry/sdk-metrics": "3.1.2", "@opentelemetry/sdk-trace": "3.1.2", "basalt-config": "^1.1.1", "drizzle-orm": "1.0.0-rc.6", "effect": "4.2.0", "elysia": "2.0.0-rc.5", "typebox": "1.4.7" }, "optionalPeers": ["@effect/opentelemetry", "@effect/sql-pg", "@elysia/openapi", "@opentelemetry/context-async-hooks", "@opentelemetry/core", "@opentelemetry/exporter-logs-otlp-proto", "@opentelemetry/exporter-metrics-otlp-proto", "@opentelemetry/exporter-trace-otlp-proto", "@opentelemetry/resources", "@opentelemetry/sdk-logs", "@opentelemetry/sdk-metrics", "@opentelemetry/sdk-trace", "drizzle-orm", "effect", "elysia", "typebox"], "bin": { "basalt-server": "src/cli.ts" } }, "sha512-2XYh1TWYJ6R512ly2LGxfcn+Tv00sAo+rBqt05nL6S6mTasCNCk7UxvKGB0KHloQUYbnS3HtNJoCB2FHNNnklg=="],
+
     "basalt-ui": ["basalt-ui@3.35.0", "", { "dependencies": { "@atlaskit/pragmatic-drag-and-drop": "^4.0.0", "@base-ui/react": "~1.9.0", "@headless-tree/core": "~1.8.1", "@shikijs/langs": "^4.5.0", "@shikijs/themes": "^4.5.0", "@shikijs/transformers": "^4.5.0", "@tanstack/charts": "~1.5.0", "@tanstack/react-hotkeys": "0.29.1", "@tanstack/react-table": "~9.3.1", "@tanstack/react-virtual": ">=3.14.0 <4", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "d3-hierarchy": "3.1.2", "d3-scale": "^4.0.2", "eventsource-parser": "^4.1.3", "pdfjs-dist": "^6.5.438", "pele": "^1.13.0", "react-day-picker": "^10.0.2", "react-markdown": "^10.1.0", "react-resizable-panels": "^4.22.1", "rehype-sanitize": "^6.0.0", "remark-gfm": "^4.0.1", "remend": "^1.4.0", "shiki": "^4.5.0", "yaml": "^2.9.1" }, "peerDependencies": { "@astrojs/react": "^7.0.1", "@axe-core/playwright": "^4.14.0", "@resvg/resvg-js": "^2.6.2", "@shadcn/lint": "0.2.5", "@tailwindcss/vite": "^4.3.5", "@tanstack/react-form": "^1.33.0", "@tanstack/react-query": "^5.104.0", "@tanstack/react-router": "^1.170.19", "ai": "^7.0.137", "astro": "^7.5.0", "basalt-config": "^1.1.1", "motion": "^14.1.0", "oxlint": "1.96.0", "pagefind": ">=1.6.0", "postcss-html": "^2.0.0", "react": "^19.3.0", "react-dom": "^19.3.0", "satori": ">=0.63.2 <1", "stylelint": "^18.0.0", "tailwindcss": "^4.3.5", "vite": "^8", "vite-plugin-pwa": "^1.3.0 || ^2.0.0" }, "optionalPeers": ["@astrojs/react", "@axe-core/playwright", "@resvg/resvg-js", "@shadcn/lint", "@tailwindcss/vite", "@tanstack/react-form", "@tanstack/react-query", "@tanstack/react-router", "ai", "astro", "basalt-config", "motion", "oxlint", "pagefind", "postcss-html", "react", "react-dom", "satori", "stylelint", "tailwindcss", "vite", "vite-plugin-pwa"], "bin": { "basalt-ui": "bin/basalt-ui.mjs" } }, "sha512-+AVypn55mL07apKfZ0Ys/824ihHvF/XYBZUVySbCh+8AUvuNq3r846KKPmtD7cB0QMZE5S2WavqLNYA+z/PgWw=="],
 
     "basalt-ui-draw": ["basalt-ui-draw@workspace:packages/basalt-ui-draw"],
+
+    "basalt-ui-draw-server": ["basalt-ui-draw-server@workspace:apps/server"],
 
     "binary-extensions": ["binary-extensions@2.3.0", "", {}, "sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw=="],
 
@@ -1464,6 +1527,8 @@
     "yargs": ["yargs@16.2.2", "", { "dependencies": { "cliui": "^7.0.2", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "require-directory": "^2.1.1", "string-width": "^4.2.0", "y18n": "^5.0.5", "yargs-parser": "^20.2.2" } }, "sha512-Nt9ZJjXTv5R8MHbqby/wXQ6Gi0Bb3TcYZkR1bzuL4yB2OxWPkXknz513gEF0GoA6tn00UpbPvERW8rzCuWCA6w=="],
 
     "yargs-parser": ["yargs-parser@20.2.9", "", {}, "sha512-y11nGElTIV+CT3Zv9t7VKl+Q3hTQoT9a1Qzezhhl6Rp21gJ/IVTW7Z3y9EWXhuUBC2Shnf+DX0antecpAwSP8w=="],
+
+    "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "zustand": ["zustand@4.5.7", "", { "dependencies": { "use-sync-external-store": "^1.2.2" }, "peerDependencies": { "@types/react": ">=16.8", "immer": ">=9.0.6", "react": ">=16.8" }, "optionalPeers": ["@types/react", "immer", "react"] }, "sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw=="],
 

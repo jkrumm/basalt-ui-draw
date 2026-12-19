@@ -1,7 +1,7 @@
 # basalt-ui-draw — Agent Instructions
 
 A file-first drawing workspace around Excalidraw: one published package (`packages/basalt-ui-draw`) of seven areas, plus
-apps that use it (`apps/`, added by later plan rows).
+apps that use it (`apps/server`; `apps/web` comes with a later plan row).
 
 ## Design system — read DESIGN.md
 
@@ -14,8 +14,23 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 `make check` runs `make typegen` (`bun install --frozen-lockfile`, `bun run build`), then `bun run pre`: `fmt:check`
 (oxfmt), `lint:basalt` (`oxlint .` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
 `basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`tsc --noEmit` per workspace, and the core alone
-with no DOM and no Node types) and `test` (`bun test`). CI's `check.yml` runs `make check` and nothing else.
+with no DOM and no Node types) and `test` (`bun test`), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
 `make typegen` emits the gitignored `dist/` the typecheck of later apps resolves. Spikes are outside `make check`.
+
+## Server (`apps/server`)
+
+A basalt-server app that serves the package's routes and the web build (`WEB_DIR`, default `apps/web/dist`; without one
+it answers the API alone). Local mode (the default) is a folder, `DRAW_DIR`, with **no sign-in**: `src/http/guard.ts`
+refuses a `Host` that is not a loopback name or in `DRAW_ALLOWED_HOSTS`, and a write from another `Origin`; a bind
+beyond loopback needs `DRAW_TRUST_NETWORK=1`, which the image sets (publish its port on `127.0.0.1` only) and which also
+drops the port half of the `Host` check. `src/core/env.ts` lists every variable; `src/main.ts` alone reads
+`process.env`. Hosted mode is a stub. No Effect code (the Workspace seam is promise-based), so it declares no `effect`.
+
+- `openapi.json` is committed and a test fails on drift: `bun run --cwd apps/server spec` rewrites it.
+- A route with a `response` map takes its whole answer list from it: `@elysia/openapi` drops `detail.responses`. A
+  200 that is no JSON is a titled `t.Unknown` that `src/http/openapi.ts` maps to its content type.
+- `make image` builds `basalt-ui-draw:local` (not part of `make check`). Its install omits peers and hoists, so a new
+  runtime dependency of the package goes in `dependencies`.
 
 ## Release
 

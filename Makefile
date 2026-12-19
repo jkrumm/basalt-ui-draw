@@ -1,4 +1,4 @@
-.PHONY: help typegen check release release-dry
+.PHONY: help typegen check image release release-dry
 .DEFAULT_GOAL := help
 
 help: ## Show targets
@@ -8,8 +8,12 @@ typegen: ## Install from the lockfile and emit the gitignored artifacts typechec
 	bun install --frozen-lockfile
 	bun run build
 
-check: typegen ## Run all local validation: typegen, then fmt check, lint, typecheck and tests (bun run pre). Non-zero on failure
+check: typegen ## Run all local validation: typegen, then fmt check, lint, typecheck and tests (bun run pre) and the server's doctor. Non-zero on failure
 	bun run pre
+	bun run --cwd apps/server doctor
+
+image: ## Build the server's container image as basalt-ui-draw:local
+	docker build -f apps/server/Dockerfile -t basalt-ui-draw:local --build-arg GIT_SHA=$$(git rev-parse HEAD) .
 
 # PKG has no default: a release names its package (docs/release.md).
 release-dry: ## Preview the next release of PKG=<package> from origin/master; changes nothing

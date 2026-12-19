@@ -1,0 +1,10 @@
+# The build context of apps/server/Dockerfile is the repo root: keep the host's installs, builds and agent files out.
+**/node_modules
+**/dist
+**/*.log
+**/.env*
+**/.DS_Store
+.git
+.claude
+.basalt/shots
+spikes

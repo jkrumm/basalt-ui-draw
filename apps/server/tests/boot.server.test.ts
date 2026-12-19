@@ -1,0 +1,83 @@
+import { afterAll, expect, test } from 'bun:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ENTRY = fileURLToPath(new URL('../src/main.ts', import.meta.url))
+const cleanups: (() => unknown)[] = []
+
+afterAll(async () => {
+  for (const cleanup of cleanups) await cleanup()
+})
+
+/** Only what is listed reaches the process: no variable of the host's, no `.env` file. */
+function spawn(env: Record<string, string>) {
+  const child = Bun.spawn([process.execPath, '--no-env-file', ENTRY], {
+    env,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  cleanups.push(() => child.kill('SIGKILL'))
+  return child
+}
+
+type Reader = { read(): Promise<{ done: boolean; value?: Uint8Array | undefined }> }
+
+/** The first match of `pattern` on the stream. */
+async function read(stream: Reader, pattern: RegExp) {
+  const decoder = new TextDecoder()
+  let text = ''
+  for (;;) {
+    const found = pattern.exec(text)
+    if (found) return found
+    const { value, done } = await stream.read()
+    if (done) throw new Error(`the stream ended without ${pattern}: ${text}`)
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+test('boots on a folder, keeps a quiet watch stream open and exits 0 on SIGTERM with it open', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'draw-boot-'))
+  cleanups.push(() => rm(dir, { recursive: true, force: true }))
+  const child = spawn({ PORT: '0', DRAW_DIR: join(dir, 'drawings'), GIT_SHA: 'smoke' })
+  const line = await read(child.stdout.getReader(), /listening on (http:\S+) \(dev, smoke\)/)
+  const base = line[1] ?? ''
+
+  const health = await fetch(`${base}/health`)
+  expect([health.status, await health.json()]).toEqual([
+    200,
+    { status: 'ok', version: 'smoke', reasons: [] },
+  ])
+
+  const watch = await fetch(`${base}/api/watch?id=a.excalidraw`)
+  const stream = watch.body?.getReader()
+  if (!stream) throw new Error('the watch has no body')
+  await read(stream, /^event: ready/)
+  // Bun closes a connection that is quiet for 10 s: only the heartbeat keeps this one.
+  let ended = false
+  const drained = (async () => {
+    try {
+      while (!(await stream.read()).done) continue
+    } catch {
+      // A forced close at the end of the drain is an end too.
+    }
+    ended = true
+  })()
+  await Bun.sleep(11_000)
+  expect(ended).toBe(false)
+
+  const began = performance.now()
+  child.kill('SIGTERM')
+  expect(await child.exited).toBe(0)
+  expect(performance.now() - began).toBeLessThan(20_000)
+  await drained
+}, 60_000)
+
+test('local mode refuses to bind beyond loopback without DRAW_TRUST_NETWORK', async () => {
+  const child = spawn({ PORT: '0', HOST: '0.0.0.0', DRAW_DIR: join(tmpdir(), 'draw-unused') })
+  expect(await child.exited).not.toBe(0)
+  expect((await new Response(child.stderr).text()).trim()).toBe(
+    'boot failed at "env": local mode serves without sign-in: bind 127.0.0.1, or set DRAW_TRUST_NETWORK=1 when a container publishes the port on loopback only',
+  )
+}, 30_000)
