@@ -23,8 +23,6 @@ const palette = drawPalette()
 const [blue, orange, red, turquoise, green] = palette.series
 const ink = palette.stroke
 
-/** The digits of a fractional index, in their sort order: enough for 62 elements. */
-const INDEX_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 /** Where a template starts, clear of the editor's menu and toolbar when it opens unscrolled. */
 const MARGIN = { x: 160, y: 140 }
 
@@ -55,13 +53,9 @@ function build(prefix: string, seed: number, ops: readonly DrawingOp[]): Drawing
       `${prefix}: ${result.errors.map((e) => `op ${e.index}: ${e.message}`).join('; ')}`,
     )
   }
-  // Without an `index` the editor gives an element one on restore and a random versionNonce with it, and its library
-  // then takes the same shipped item for a new one.
-  return result.doc.elements.map((element, position) => ({
-    ...element,
-    index: `a${INDEX_DIGITS.charAt(position)}`,
-    version: 1,
-  }))
+  // applyOps gives each element its index: without one the editor adds it on restore, with a random versionNonce,
+  // and its library then takes the same shipped item for a new one.
+  return result.doc.elements.map((element) => ({ ...element, version: 1 }))
 }
 
 type Style = Record<string, unknown>
