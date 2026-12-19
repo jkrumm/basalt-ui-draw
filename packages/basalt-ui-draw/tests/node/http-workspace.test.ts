@@ -125,7 +125,7 @@ describe('requests', () => {
     const { fetch, requests } = server()
     const client = createHttpWorkspace({ baseUrl: BASE_URL, fetch })
 
-    expect(client.read('../x.excalidraw')).rejects.toMatchObject({ code: 'invalid-id' })
+    await expect(client.read('../x.excalidraw')).rejects.toMatchObject({ code: 'invalid-id' })
     expect(() => client.watch('x.txt', () => undefined)).toThrow(WorkspaceError)
     expect(requests).toHaveLength(0)
   })
@@ -176,7 +176,7 @@ describe('requests', () => {
       },
     })
 
-    expect(client.list()).rejects.toThrow('offline')
+    await expect(client.list()).rejects.toThrow('offline')
   })
 
   test('a server doc that is no drawing is an invalid-file', async () => {
@@ -185,7 +185,7 @@ describe('requests', () => {
       fetch: async () => Response.json({ doc: { type: 'nope' }, rev: 'x' }),
     })
 
-    expect(client.read('a.excalidraw')).rejects.toMatchObject({ code: 'invalid-file' })
+    await expect(client.read('a.excalidraw')).rejects.toMatchObject({ code: 'invalid-file' })
   })
 
   test('cookies: true sets the credentials mode to include', async () => {
@@ -268,7 +268,7 @@ describe('openEventStream', () => {
       onEvent: () => undefined,
     })
 
-    expect(promise).rejects.toThrow('401')
+    await expect(promise).rejects.toThrow('401')
   })
 })
 
@@ -325,6 +325,72 @@ describe('watch', () => {
     } finally {
       timers.restore()
     }
+  })
+
+  test('a failed catch-up read drops the connection so the next one reads again', async () => {
+    const timers = manualTimers()
+    try {
+      const { workspace, fetch } = server()
+      const first = await workspace.save('a.excalidraw', MINIMAL, null)
+      if (!first.ok) throw new Error('create failed')
+      const dead = manualStream()
+      let watches = 0
+      let reads = 0
+      const client = createHttpWorkspace({
+        baseUrl: BASE_URL,
+        fetch: (input, init) => {
+          if (input.includes('/watch')) {
+            return watches++ === 0 ? Promise.resolve(dead.response) : fetch(input, init)
+          }
+          return reads++ === 0
+            ? Promise.resolve(new Response('boom', { status: 500 }))
+            : fetch(input, init)
+        },
+      })
+      const seen: Change[] = []
+      client.watch('a.excalidraw', (change) => seen.push(change))
+      await until(() => watches === 1, 'the first stream')
+      dead.end()
+      await until(() => timers.pending() === 1, 'the first reconnect timer')
+      const second = await workspace.save('a.excalidraw', variant(1), first.rev)
+      if (!second.ok) throw new Error('update failed')
+
+      timers.fire()
+      await until(() => timers.pending() === 1, 'the retry after the failed read')
+      expect(seen).toEqual([])
+      timers.fire()
+      await until(() => seen.length === 1, 'the second catch-up')
+
+      expect(seen).toEqual([{ id: 'a.excalidraw', rev: second.rev }])
+      expect(reads).toBe(2)
+      client.close()
+    } finally {
+      timers.restore()
+    }
+  })
+
+  test('an unsubscribe while the headers are pending makes no request', async () => {
+    let release: (() => void) | undefined
+    let requests = 0
+    const client = createHttpWorkspace({
+      baseUrl: BASE_URL,
+      fetch: async () => {
+        requests++
+        return new Response(null, { status: 500 })
+      },
+      headers: () =>
+        new Promise((resolve) => {
+          release = () => resolve({})
+        }),
+    })
+    const stop = client.watch('a.excalidraw', () => undefined)
+    await until(() => release !== undefined, 'the headers call')
+
+    stop()
+    release?.()
+    await Bun.sleep(20)
+
+    expect(requests).toBe(0)
   })
 
   test('a gone drawing is reported as rev null after a reconnect', async () => {

@@ -228,11 +228,18 @@ export function createHttpWorkspace(options: HttpWorkspaceOptions): HttpWorkspac
       }
     }
 
-    const catchUp = async (): Promise<void> => {
+    const catchUp = async (connection: AbortController): Promise<void> => {
       const seen = changes
       const rev = await currentRev(id, signal)
+      if (signal.aborted) return
+      if (rev === undefined) {
+        // The gap is not closed: drop this connection so the next one reads again.
+        lost = true
+        connection.abort()
+        return
+      }
       // A change since the read began is newer than the read.
-      if (signal.aborted || rev === undefined || changes !== seen || rev === last) return
+      if (changes !== seen || rev === last) return
       report(rev)
     }
 
@@ -254,21 +261,27 @@ export function createHttpWorkspace(options: HttpWorkspaceOptions): HttpWorkspac
 
     const connect = async (): Promise<void> => {
       timer = undefined
+      const connection = new AbortController()
+      const end = (): void => connection.abort()
+      signal.addEventListener('abort', end, { once: true })
       try {
+        const headers = await headersOf()
+        if (signal.aborted) return
         await openEventStream(`${base}/watch${query({ id })}`, {
           fetch: send,
-          headers: await headersOf(),
-          signal,
+          headers,
+          signal: connection.signal,
           ...(credentials === undefined ? {} : { credentials }),
           onEvent,
           onOpen: () => {
-            if (lost) void catchUp()
+            if (lost) void catchUp(connection)
             lost = false
           },
         })
       } catch {
         // A refused or broken connection is retried like an ended one.
       }
+      signal.removeEventListener('abort', end)
       if (signal.aborted) return
       lost = true
       timer = setTimeout(() => void connect(), wait)

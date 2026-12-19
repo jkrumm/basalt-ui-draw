@@ -67,6 +67,7 @@ function frameParser(emit: (event: SseEvent) => void): (text: string) => void {
 /** Resolves when the stream ends or `signal` aborts; rejects on a network error or a non-2xx answer. */
 export async function openEventStream(url: string, options: OpenEventStreamOptions): Promise<void> {
   const { signal } = options
+  if (signal.aborted) return
   const headers = new Headers(options.headers)
   headers.set('accept', 'text/event-stream')
   try {
