@@ -2,9 +2,9 @@
 apiVersion: factory/v2
 name: basalt-ui-draw
 deploy:
-  mode: none # nothing is deployed yet
+  mode: none # no instance yet: draw-host-web adds `deploy` and `verify`
 ship:
-  - { via: push }
+  - { via: push } # a published package, shipped by push like the notes reader; a release is `make release`, never a merge
 signals:
   github:
     author: jkrumm

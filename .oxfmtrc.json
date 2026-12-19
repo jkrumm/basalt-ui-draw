@@ -1,0 +1,17 @@
+{
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "semi": false,
+  "ignorePatterns": [
+    ".basalt/**",
+    ".claude/**",
+    "spikes/**",
+    ".oxlintrc.basalt.json",
+    ".stylelintrc.basalt.json",
+    "packages/basalt-ui-draw/src/tokens.css",
+    "packages/basalt-ui-draw/src/basalt.tokens.css"
+  ]
+}

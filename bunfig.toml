@@ -1,0 +1,3 @@
+[install]
+# The owner's own packages install without the 3-day hold; every other package keeps the global cooldown.
+minimumReleaseAgeExcludes = ["basalt-ui", "basalt-config", "basalt-server"]

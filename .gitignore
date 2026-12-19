@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.turbo/
+coverage/
+.design-parity/
+.basalt/shots/
+shots-*/
+.basalt/last-shot.json
+spikes/*/node_modules
+spikes/*/dist
+spikes/*/shots

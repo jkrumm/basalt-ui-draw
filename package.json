@@ -1,0 +1,40 @@
+{
+  "name": "basalt-ui-draw-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "fmt": "oxfmt --ignore-path=.gitignore packages apps *.json *.md",
+    "fmt:check": "oxfmt --check --ignore-path=.gitignore packages apps *.json *.md",
+    "format": "bun run fmt",
+    "lint": "basalt-ui lint",
+    "lint:basalt": "oxlint . && basalt-ui lint && basalt-ui doctor && basalt-ui sync --check",
+    "typecheck": "bun --filter '*' typecheck",
+    "test": "bun test",
+    "build": "bun --filter basalt-ui-draw build",
+    "pre": "bun run fmt:check && bun run lint:basalt && bun run typecheck && bun run test",
+    "check": "bun run pre"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@shadcn/lint": "0.2.5",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "basalt-config": "^1.1.2",
+    "basalt-ui": "3.35.0",
+    "changie": "1.26.0",
+    "happy-dom": "21.0.4",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "publint": "0.3.25",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsup": "9.0.0",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "bun@1.4.3"
+}
