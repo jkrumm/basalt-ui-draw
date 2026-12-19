@@ -123,7 +123,7 @@ const schema = z
     S3_BUCKET: z.string().optional(),
     S3_KEY_ID: z.string().optional(),
     S3_APP_KEY: z.string().optional(),
-    S3_PREFIX: z.string().default('draw/prod/'),
+    S3_PREFIX: z.string().optional(),
     SIGNUP_MODE: z.enum(['allowlist', 'open']).default('allowlist'),
     SIGNUP_ALLOWLIST: z.string().default(''),
     TRUSTED_PROXY_HEADERS: z.string().default(''),
@@ -141,6 +141,10 @@ const schema = z
       }
       if (env.S3_ENDPOINT !== undefined && !isHttpUrl(env.S3_ENDPOINT)) {
         issue('S3_ENDPOINT', 'an http or https URL')
+      }
+      // The sweep deletes what its database does not name: only prod may fall on the prod objects by default.
+      if (env.APP_ENV !== 'prod' && env.S3_PREFIX === undefined) {
+        issue('S3_PREFIX', 'set it outside prod')
       }
       const url = env.BETTER_AUTH_URL
       if (url !== undefined && !isOrigin(url)) {
@@ -198,7 +202,7 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
               bucket: env.S3_BUCKET ?? '',
               keyId: env.S3_KEY_ID ?? '',
               appKey: env.S3_APP_KEY ?? '',
-              prefix: env.S3_PREFIX.replace(/[^/]$/, '$&/'),
+              prefix: (env.S3_PREFIX ?? 'draw/prod/').replace(/[^/]$/, '$&/'),
             },
             signupMode: env.SIGNUP_MODE,
             signupAllowlist: list(env.SIGNUP_ALLOWLIST),

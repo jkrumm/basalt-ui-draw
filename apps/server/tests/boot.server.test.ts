@@ -93,6 +93,7 @@ test('boots hosted mode on an empty database, answers its probe and exits 0 on S
     S3_BUCKET: 'bucket',
     S3_KEY_ID: 'key-id',
     S3_APP_KEY: 'app-key',
+    S3_PREFIX: 'draw/test/',
   })
   const line = await read(child.stdout.getReader(), /listening on (http:\S+) \(dev, smoke\)/)
   const base = line[1] ?? ''

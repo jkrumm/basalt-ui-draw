@@ -34,7 +34,9 @@ test('hosted mode names every missing variable', () => {
   )
 })
 
-test('the object prefix is draw/prod/ by default and always ends in a slash', () => {
+test('the object prefix is draw/prod/ by default in prod only, and always ends in a slash', () => {
+  const dev = { ...hosted, APP_ENV: 'dev', BETTER_AUTH_URL: 'http://localhost:3000' }
+  expect(() => parseEnv(dev)).toThrow('S3_PREFIX: set it outside prod')
   expect(parseEnv(hosted).hosted?.s3.prefix).toBe('draw/prod/')
   expect(parseEnv({ ...hosted, S3_PREFIX: 'draw/test' }).hosted?.s3.prefix).toBe('draw/test/')
   expect(() => parseEnv({ ...hosted, S3_ENDPOINT: 's3.example.com' })).toThrow('S3_ENDPOINT')
@@ -56,6 +58,11 @@ test('prod refuses a public address that is not https, a path on it, and a weak 
   expect(refusal({ BETTER_AUTH_SECRET: 'short' })).toThrow('at least 32')
   expect(refusal({ BETTER_AUTH_SECRET: `dev-only-${'x'.repeat(32)}` })).toThrow('dev-only')
   expect(
-    parseEnv({ ...hosted, APP_ENV: 'dev', BETTER_AUTH_URL: 'http://localhost:3000' }).hosted,
+    parseEnv({
+      ...hosted,
+      APP_ENV: 'dev',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      S3_PREFIX: 'draw/dev/',
+    }).hosted,
   ).toMatchObject({ authUrl: 'http://localhost:3000' })
 })
