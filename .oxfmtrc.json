@@ -15,6 +15,9 @@
     ".oxlintrc.basalt.json",
     ".stylelintrc.basalt.json",
     "packages/basalt-ui-draw/src/tokens.css",
-    "packages/basalt-ui-draw/src/basalt.tokens.css"
+    "packages/basalt-ui-draw/src/basalt.tokens.css",
+    "apps/web/src/tokens.css",
+    "apps/web/src/basalt.tokens.css",
+    "apps/web/src/routeTree.gen.ts"
   ]
 }

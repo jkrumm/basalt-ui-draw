@@ -1,7 +1,7 @@
 # basalt-ui-draw — Agent Instructions
 
 A file-first drawing workspace around Excalidraw: one published package (`packages/basalt-ui-draw`) of seven areas, plus
-apps that use it (`apps/server`; `apps/web` comes with a later plan row).
+apps that use it (`apps/server`, `apps/web`).
 
 ## Design system — read DESIGN.md
 
@@ -55,6 +55,11 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
   `src/http/openapi.ts` maps to its content type.
 - `make image` builds `basalt-ui-draw:local` (not part of `make check`). Its install omits peers and hoists, so a new
   runtime dependency of the package goes in `dependencies`.
+
+## Web app (`apps/web`)
+
+Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http,elysia,node}`. Vite aliases the package to its
+`src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`.
 
 ## Release
 
@@ -139,7 +144,7 @@ bumps the minor.
 
 ## basalt-ui (managed — do not hand-edit)
 
-Refreshed by `basalt-ui sync`, profile `parts`. Edit `DESIGN.md`, not this block.
+Refreshed by `basalt-ui sync`, profile `app`. Edit `DESIGN.md`, not this block.
 
 **Precedence** (highest wins): `DESIGN.md` > the `basalt-*` rules > the `basalt-*` skills > any other skill or general design advice. Restraint over a bold aesthetic; basalt charts over general charting advice.
 

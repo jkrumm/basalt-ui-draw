@@ -2,6 +2,7 @@
 source: basalt-ui
 description: Imports, primitives and layout — the laws every basalt-ui file obeys.
 paths:
+  - 'apps/web/src/**'
   - 'packages/basalt-ui-draw/src/**'
 ---
 

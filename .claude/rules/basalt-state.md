@@ -2,6 +2,7 @@
 source: basalt-ui
 description: Where state lives — search and local fields, queries, streams, storage and routes.
 paths:
+  - 'apps/web/src/**'
   - 'packages/basalt-ui-draw/src/**'
 ---
 

@@ -1,18 +1,19 @@
 {
   "format": 1,
-  "profile": "parts",
+  "profile": "app",
   "version": "3.36.0",
   "roots": {
+    "apps/web/src": "app",
     "packages/basalt-ui-draw/src": "parts"
   },
   "ejected": {},
   "managed": {
     ".claude/agents/basalt-design-reviewer.md": "38ec6f8550e51bde5ea242b3f55532ddb28bf5cb7e95a92fc72710b0b0ccb8d1",
-    ".claude/rules/basalt-charts.md": "19ba06a68946033be9826c9da354b72546f1ce76d7831a291da482c402d94eef",
-    ".claude/rules/basalt-page.md": "67ff190562d8633dec273c631e5ecb3c0894362362df0cf4a52a5a6774bd9bc8",
-    ".claude/rules/basalt-state.md": "ac45402076fd64e762fa30dae46aabe8703330918774f7d564c20b1a781409ff",
-    ".claude/rules/basalt-tokens.md": "4421966ecd4c1945085f480dd3094c0cee14f3e60072be8ce9a6a82453ea73ac",
-    ".claude/rules/basalt-ui.md": "4614e9642a490f6e2af3c7a87070913c59f98864974b9c7cb8b15e0c2341561a",
+    ".claude/rules/basalt-charts.md": "08594abeffec779aafb6fac9d8189c9a46480057ef6c633a290bf8117f803092",
+    ".claude/rules/basalt-page.md": "7565dd74ca1f3ca427a09953cbad257d9968120f168ef91da93b627a94e616f7",
+    ".claude/rules/basalt-state.md": "c0ded650e50fd32b761d8f3dba206218f557beade3844570f0218bce55a92bd3",
+    ".claude/rules/basalt-tokens.md": "96faebe0491afdb5214f9b1248921a7e23328aaf4f2d3e536b3ed4574ae63c3c",
+    ".claude/rules/basalt-ui.md": "431f38f55e9546d9e0369e100136c21d82e6ed60943001d561cdde390b309541",
     ".claude/skills/basalt-app/references/gate.md": "fe35d7dae40f6a86d7e558cf838388f98f95d1ffcd450a2dfbc2dfc8b8336269",
     ".claude/skills/basalt-app/references/live.md": "e9e776dff7803b99ceef58e4cf1fbcb004a0a1288c0cf5165c44dc31d9870aa0",
     ".claude/skills/basalt-app/references/migrate.md": "02bfd2f29ed7527bac20c6d0e7c7e92b1fe892ba8c47fec64cb8943c4c0f1c19",
@@ -72,6 +73,19 @@
     },
     {
       "out": "packages/basalt-ui-draw/src/basalt.tokens.css",
+      "format": "css",
+      "flags": [
+        "--extra",
+        "packages/basalt-ui-draw/src/basalt.tokens.ts"
+      ]
+    },
+    {
+      "out": "apps/web/src/tokens.css",
+      "format": "css",
+      "flags": []
+    },
+    {
+      "out": "apps/web/src/basalt.tokens.css",
       "format": "css",
       "flags": [
         "--extra",

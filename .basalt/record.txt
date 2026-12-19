@@ -1,5 +1,6 @@
 # Every waived rule and every seam use in this app, one line each.
 # Written by `basalt-ui lint --stats`: commit it, never edit it by hand.
+seam shell-custom apps/web/src/routes/__root.tsx
 waiver basalt/color-literal packages/basalt-ui-draw/src/core/ops.ts -- the default stroke is a value written into the .excalidraw file, not a UI colour: no basalt-ui gap
 waiver basalt/data-primitive packages/basalt-ui-draw/src/http/sse-client.ts -- this is the fetch reader itself, UI-free and without basalt-ui, so the Transport adapter of an app can wrap it; no basalt-ui gap
 waiver basalt/tw-off-law packages/basalt-ui-draw/src/react/NoteCard.tsx -- the fade over clipped text has no shipped part; no basalt-ui gap

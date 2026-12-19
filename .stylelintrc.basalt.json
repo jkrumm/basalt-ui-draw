@@ -77,7 +77,9 @@
   ],
   "ignoreFiles": [
     "packages/basalt-ui-draw/src/tokens.css",
-    "packages/basalt-ui-draw/src/basalt.tokens.css"
+    "packages/basalt-ui-draw/src/basalt.tokens.css",
+    "apps/web/src/tokens.css",
+    "apps/web/src/basalt.tokens.css"
   ],
   "rules": {
     "color-no-hex": [

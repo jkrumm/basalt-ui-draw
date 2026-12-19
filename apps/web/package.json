@@ -1,0 +1,38 @@
+{
+  "name": "@basalt-ui-draw/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "vite build --logLevel error --outDir node_modules/.typegen --emptyOutDir && tsc --noEmit"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.0-0d9da45",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-router": "1.170.46",
+    "basalt-ui": "3.36.0",
+    "basalt-ui-draw": "workspace:*",
+    "lucide-react": "1.93.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@shadcn/lint": "0.2.5",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.1",
+    "@types/bun": "1.4.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "basalt-config": "1.1.2",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "postcss-html": "2.0.1",
+    "stylelint": "18.2.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  }
+}

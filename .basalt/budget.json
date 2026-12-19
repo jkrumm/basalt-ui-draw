@@ -4,7 +4,8 @@
   "adopted": 0,
   "profileFloor": "parts",
   "rootFloors": {
-    "packages/basalt-ui-draw/src": "parts"
+    "packages/basalt-ui-draw/src": "parts",
+    "apps/web/src": "app"
   },
   "raises": []
 }

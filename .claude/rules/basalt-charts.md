@@ -2,6 +2,7 @@
 source: basalt-ui
 description: Charts on the shipped host — a chart kind or CartesianChart, inside a ChartCard.
 paths:
+  - 'apps/web/src/**'
   - 'packages/basalt-ui-draw/src/**'
 ---
 

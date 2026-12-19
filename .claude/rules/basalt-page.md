@@ -2,6 +2,7 @@
 source: basalt-ui
 description: Shell, pages, controls, cards, tables, forms and content — compose the shipped frame.
 paths:
+  - 'apps/web/src/**'
   - 'packages/basalt-ui-draw/src/**'
 ---
 
