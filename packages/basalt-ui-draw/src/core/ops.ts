@@ -227,11 +227,8 @@ const STRING_FIELDS: ReadonlySet<string> = new Set([
 function fieldProblems(
   key: string,
   value: unknown,
-  used: ReadonlySet<string>,
-  gone: ReadonlySet<string> = new Set(),
+  refersToElement: (id: unknown) => boolean,
 ): string[] {
-  const refersToElement = (id: unknown): boolean =>
-    typeof id === 'string' && used.has(id) && !gone.has(id)
   if (NUMBER_FIELDS.has(key)) {
     return typeof value === 'number' && Number.isFinite(value) ? [] : ['must be a number']
   }
@@ -316,7 +313,8 @@ function styleProblems(style: Fields): string[] {
   for (const [key, value] of Object.entries(style)) {
     if (STRUCTURAL_FIELDS.has(key)) problems.push(key + ' cannot be set by a style')
     else
-      for (const problem of fieldProblems(key, value, new Set())) problems.push(key + ' ' + problem)
+      for (const problem of fieldProblems(key, value, () => false))
+        problems.push(key + ' ' + problem)
   }
   return problems
 }
@@ -326,8 +324,6 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
   const errors: OpError[] = []
   const used = new Set<string>()
   const alive = new Map<string, string>()
-  /** Ids an earlier operation of this list deleted: nothing may newly point at them. */
-  const gone = new Set<string>()
   for (const element of doc.elements) {
     used.add(element.id)
     if (!element.isDeleted) alive.set(element.id, element.type)
@@ -407,7 +403,11 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
           for (const [key, value] of Object.entries(set)) {
             if (IMMUTABLE.has(key)) fail('set cannot change ' + key)
             else
-              for (const problem of fieldProblems(key, value, used, gone))
+              for (const problem of fieldProblems(
+                key,
+                value,
+                (id) => typeof id === 'string' && used.has(id),
+              ))
                 fail('set.' + key + ' ' + problem)
           }
         }
@@ -415,10 +415,7 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
       }
       case 'delete': {
         const id = raw['id']
-        if (ref('id', id) !== undefined) {
-          alive.delete(id as string)
-          gone.add(id as string)
-        }
+        if (ref('id', id) !== undefined) alive.delete(id as string)
         break
       }
       case 'connect': {
@@ -487,6 +484,8 @@ interface Run {
   byId: Map<string, DrawingElement>
   /** Every id an operation added or changed, in the order first touched. */
   changed: Set<string>
+  /** Every id a tombstone of this call covers, a bound label a delete cascades to included. */
+  deleted: Set<string>
   /** The ids already bumped by the operation in progress: one operation bumps an element once. */
   touched: Set<string>
   ids: () => string
@@ -713,6 +712,7 @@ function retext(run: Run, label: DrawingElement, text: string): void {
 function tombstone(run: Run, element: DrawingElement): void {
   if (element.isDeleted) return
   element.isDeleted = true
+  run.deleted.add(element.id)
   bump(run, element)
 }
 
@@ -852,6 +852,13 @@ function applyAdd(run: Run, op: AddOp): void {
 
 function applyUpdate(run: Run, op: UpdateOp): void {
   const element = need(run, op.id)
+  // Validation knows only the ids the list names; a label a delete cascades to is known here.
+  const knows = (id: unknown): boolean =>
+    typeof id === 'string' && run.byId.has(id) && !run.deleted.has(id)
+  for (const [key, value] of Object.entries(op.set)) {
+    const [problem] = fieldProblems(key, value, knows)
+    if (problem !== undefined) throw new OpFailure('set.' + key + ' ' + problem)
+  }
   const fields: Fields = { ...op.set }
   const next = { ...element, ...fields }
   const retextLabel =
@@ -1052,6 +1059,7 @@ export function applyOps(
     byId: new Map(copy.elements.map((element) => [element.id, element])),
     changed: new Set(),
     touched: new Set(),
+    deleted: new Set(),
     ids: options.ids ?? (() => generateId(run)),
     random,
     now: options.now ?? Date.now,

@@ -402,6 +402,16 @@ describe('update', () => {
     expect(!result.ok && result.errors[0]?.index).toBe(1)
   })
 
+  test('a reference to a label an earlier delete cascaded to is refused', () => {
+    const doc = flow()
+    const label = doc.elements[1] as DrawingElement
+    const result = applyOps(doc, [
+      { op: 'delete', id: 'A' },
+      { op: 'update', id: 'B', set: { boundElements: [{ id: label.id, type: 'text' }] } },
+    ])
+    expect(!result.ok && result.errors[0]?.index).toBe(1)
+  })
+
   test('it cannot set id, type, version or versionNonce', () => {
     const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
     for (const key of ['id', 'type', 'version', 'versionNonce']) {
