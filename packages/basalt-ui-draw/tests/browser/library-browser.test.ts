@@ -168,6 +168,23 @@ describe('the library', () => {
     }
   }, 60_000)
 
+  test('a drawing that is read has no sidebar, whose library would insert into it', async () => {
+    const page = await open()
+    await menuItem(page, 'Shape library')
+    await page.locator('.layer-ui__library').waitFor()
+    await page.evaluate(() =>
+      (window.canvasApi as unknown as { updateScene(scene: unknown): void }).updateScene({
+        appState: { viewModeEnabled: true },
+      }),
+    )
+    await page.locator('.layer-ui__library').waitFor({ state: 'detached' })
+    await page.getByTestId('main-menu-trigger').click()
+    await page.getByRole('menuitem', { name: 'Help' }).waitFor()
+    expect(await page.getByRole('menuitem', { name: 'Find on canvas' }).count()).toBe(0)
+    expect(await page.getByRole('menuitem', { name: 'Shape library' }).count()).toBe(0)
+    await page.close()
+  }, 60_000)
+
   test('the canvas search opens in the same sidebar', async () => {
     const page = await open()
     await menuItem(page, 'Find on canvas')

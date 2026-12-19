@@ -9,7 +9,7 @@ import type { StylePatch } from './apply.js'
 import { DrawMainMenu } from './MainMenu.js'
 import { PropertiesPanel } from './PropertiesPanel.js'
 import type { DrawChromeProps } from './slots.js'
-import { useChromeState } from './state.js'
+import { useChromeState, useViewMode } from './state.js'
 import { Toolbar } from './Toolbar.js'
 import { DrawWelcomeScreen } from './WelcomeScreen.js'
 
@@ -37,13 +37,15 @@ export function DrawChrome({
   footerExtra,
 }: DrawChromeHostProps): ReactElement {
   const { DefaultSidebar, Footer } = engine
+  const viewMode = useViewMode(api)
   return (
     <>
       <DrawMainMenu engine={engine} api={api} menuExtra={menuExtra} />
       {footerExtra !== undefined && <Footer>{footerExtra}</Footer>}
       <DrawWelcomeScreen engine={engine} />
-      {/* the engine leaves its sidebar out with its default UI: the library and the search live there */}
-      <DefaultSidebar />
+      {/* the engine leaves its sidebar out with its default UI: the library and the search live there. A drawing
+          that is read gets none, because its library tab inserts shapes in view mode too */}
+      {!viewMode && <DefaultSidebar />}
       {api !== null && <Tools engine={engine} api={api} />}
     </>
   )

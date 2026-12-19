@@ -38,14 +38,16 @@ export function DrawMainMenu({ engine, api, menuExtra }: DrawMainMenuProps): Rea
   const viewMode = useViewMode(api)
   return (
     <MainMenu>
-      <MainMenu.DefaultItems.SearchMenu />
       {!viewMode && (
-        <MainMenu.Item
-          icon={<Library />}
-          onSelect={() => api?.toggleSidebar({ name: 'default', tab: 'library', force: true })}
-        >
-          Shape library
-        </MainMenu.Item>
+        <>
+          <MainMenu.DefaultItems.SearchMenu />
+          <MainMenu.Item
+            icon={<Library />}
+            onSelect={() => api?.toggleSidebar({ name: 'default', tab: 'library', force: true })}
+          >
+            Shape library
+          </MainMenu.Item>
+        </>
       )}
       <MainMenu.DefaultItems.Help />
       {!viewMode && (
