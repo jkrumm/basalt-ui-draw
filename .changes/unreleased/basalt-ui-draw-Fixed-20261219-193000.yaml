@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: The OpenAPI document of drawRoutes lists the 200 answer of GET /preview and GET /watch, which it left out. The schemas are titled PreviewImage and EventStream (EventStream and PreviewImage are exported), so a server can map them to their content types.
+time: 2026-12-19T19:30:00.000000+01:00

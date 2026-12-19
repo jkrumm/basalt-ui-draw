@@ -102,3 +102,16 @@ export const RevisionAnswer = t.Object({ doc: Drawing })
 
 /** The data of a `change` event of `/watch`; `rev` is null when the drawing is gone. */
 export const ChangeEvent = t.Object({ id: t.String(), rev: t.Union([t.String(), t.Null()]) })
+
+// The two 200 answers that are no JSON. `@elysia/openapi` builds a route's answers from its `response` schemas
+// alone and calls each one `application/json`: a server maps these titles to the real content type.
+
+export const EventStream = t.Unknown({
+  title: 'EventStream',
+  description: 'A server-sent event stream (text/event-stream)',
+})
+
+export const PreviewImage = t.Unknown({
+  title: 'PreviewImage',
+  description: 'The image (image/png or image/svg+xml)',
+})

@@ -20,6 +20,7 @@ import {
 import type { Handler } from './handlers.js'
 import {
   ConflictProblem,
+  EventStream,
   HistoryAnswer,
   HistoryQuery,
   IdQuery,
@@ -29,6 +30,7 @@ import {
   MkdirBody,
   MoveBody,
   Drawing,
+  PreviewImage,
   PreviewQuery,
   Problem,
   ReadAnswer,
@@ -208,18 +210,9 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/preview',
       {
-        detail: {
-          tags: TAGS,
-          summary: 'The image of a drawing for one scene hash',
-          responses: {
-            200: {
-              description: 'The image',
-              content: { 'image/png': IMAGE, 'image/svg+xml': IMAGE },
-            },
-          },
-        },
+        detail: { tags: TAGS, summary: 'The image of a drawing for one scene hash' },
         query: PreviewQuery,
-        response: { 400: Problem, 404: Problem },
+        response: { 200: PreviewImage, 400: Problem, 404: Problem },
       },
       serve(getPreview),
     )
@@ -229,15 +222,9 @@ export function drawRoutes(options: DrawRoutesOptions) {
         detail: {
           tags: TAGS,
           summary: 'Server-sent events: ready, then change { id, rev } for each change',
-          responses: {
-            200: {
-              description: 'An event stream',
-              content: { 'text/event-stream': { schema: { type: 'string' } } },
-            },
-          },
         },
         query: IdQuery,
-        response: { 400: Problem },
+        response: { 200: EventStream, 400: Problem },
       },
       serve(watchDrawing),
     )
