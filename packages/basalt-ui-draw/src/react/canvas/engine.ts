@@ -23,6 +23,7 @@ async function load(assetPath: string): Promise<Engine> {
     await import('@excalidraw/excalidraw/index.css')
     await import('./reset.css')
     await import('../theme/editor-theme.css') // after the editor's own sheet: it overrides the editor's variables
+    await import('../phone/phone.css') // last: its sizes win over the editor's on a touch screen
     return import('@excalidraw/excalidraw')
   })
 }

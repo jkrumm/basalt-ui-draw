@@ -47,15 +47,23 @@ export function DrawChrome({
   )
 }
 
-function Tools({ engine, api }: { engine: Engine; api: ExcalidrawImperativeAPI }): ReactElement {
+function Tools({
+  engine,
+  api,
+}: {
+  engine: Engine
+  api: ExcalidrawImperativeAPI
+}): ReactElement | null {
   const state = useChromeState(api)
   const change = (patch: StylePatch): void => applyStyle(api, engine, patch)
+  if (state.viewMode) return null
   return (
     <div
       data-slot="draw-chrome"
+      data-draw="tools"
       className="pointer-events-none absolute inset-0 z-3 flex flex-col items-center gap-4 p-4"
     >
-      <div className="pointer-events-auto">
+      <div className="pointer-events-auto max-w-full">
         <Toolbar api={api} active={state.tool} />
       </div>
       {(state.selected > 0 || SHAPE_TOOLS.has(state.tool)) && (

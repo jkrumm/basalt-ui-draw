@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: On a phone (narrower than 600 px) a drawing opened with DrawDocument starts in view mode behind an Edit button, and opens to read again for the next drawing; a canvas.viewModeEnabled of the host's own wins and draws no button (usePhone, usePhoneProps, EditToggle). Under a coarse pointer the editor's controls and the chrome's tools are 44 px, a focused field of the editor is 16 px so iOS does not zoom to it, and a drag in the editor does not scroll the page.
+time: 2026-12-19T20:40:00.000000+01:00

@@ -3,7 +3,7 @@
 
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted'
 
@@ -15,6 +15,8 @@ export type StrokeWidthKey = keyof typeof STROKE_WIDTHS
 export interface ChromeState {
   tool: string
   selected: number
+  /** The editor is read-only: the chrome draws no tool and no panel. */
+  viewMode: boolean
   strokeColor: string | null
   backgroundColor: string | null
   strokeWidth: number | null
@@ -40,12 +42,17 @@ export function readChromeState(
     | 'currentItemStrokeStyle'
     | 'currentItemRoughness'
     | 'currentItemOpacity'
+    | 'viewModeEnabled'
   >,
 ): ChromeState {
   const selected = elements.filter(
     (element) => !element.isDeleted && appState.selectedElementIds[element.id] === true,
   )
-  const base = { tool: appState.activeTool.type, selected: selected.length }
+  const base = {
+    tool: appState.activeTool.type,
+    selected: selected.length,
+    viewMode: appState.viewModeEnabled,
+  }
   if (selected.length === 0) {
     return {
       ...base,
@@ -83,4 +90,13 @@ export function useChromeState(api: ExcalidrawImperativeAPI): ChromeState {
     return api.onChange((elements, appState) => sync(readChromeState(elements, appState)))
   }, [api])
   return state
+}
+
+/** Whether the editor is read-only; `false` until it has loaded, when nothing can act on it yet. */
+export function useViewMode(api: ExcalidrawImperativeAPI | null): boolean {
+  return useSyncExternalStore(
+    (change) => api?.onChange(change) ?? (() => {}),
+    () => api?.getAppState().viewModeEnabled ?? false,
+    () => false,
+  )
 }

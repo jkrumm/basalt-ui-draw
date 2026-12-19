@@ -1,0 +1,59 @@
+/*
+ * Touch: the editor's controls take basalt's hit floor (44 px under a coarse pointer), a field of the editor is
+ * large enough that iOS does not zoom the page to it, and a drag that reaches the edge of the editor does not
+ * scroll the page behind it. The selectors are repeated to win over the editor's own, which load before this sheet.
+ */
+@media (pointer: coarse) {
+  .excalidraw.excalidraw,
+  .excalidraw.excalidraw .selected-shape-actions,
+  .excalidraw.excalidraw .compact-shape-actions .compact-action-item {
+    --default-button-size: var(--basalt-hit);
+    --lg-button-size: var(--basalt-hit);
+    --mobile-action-button-size: var(--basalt-hit);
+  }
+
+  /* The editor's own phone toolbar sets 36 px, not through a variable. `More tools` carries an inline width, which
+     only a minimum beats. */
+  .excalidraw.excalidraw .mobile-toolbar .ToolIcon .ToolIcon__icon,
+  .excalidraw.excalidraw .mobile-toolbar .App-toolbar__extra-tools-trigger {
+    width: var(--basalt-hit);
+    height: var(--basalt-hit);
+    min-width: var(--basalt-hit);
+    min-height: var(--basalt-hit);
+  }
+
+  /* Without the gaps, eight tools of 44 px still fit a 390 px phone. */
+  .excalidraw.excalidraw .mobile-toolbar {
+    gap: 0;
+  }
+
+  .excalidraw.excalidraw {
+    overscroll-behavior: contain;
+  }
+
+  /* 1rem: below 16 px iOS zooms the page to a focused field. */
+  .excalidraw.excalidraw.excalidraw :is(input, textarea) {
+    font-size: var(--basalt-text-base);
+  }
+}
+
+/* The Edit button's corner, clear of a home indicator and a rounded edge. */
+[data-draw='edit-toggle'] {
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+}
+
+/* The editor's own phone toolbar and undo row hold the bottom: Done stands above them. */
+.excalidraw:has(.mobile-toolbar) [data-draw='edit-toggle'] {
+  margin-bottom: calc(var(--basalt-space) * 24);
+}
+
+/* The editor's own button out of view mode: Edit is the one way out, or the two states would differ. */
+.excalidraw.excalidraw:has([data-draw='edit-toggle']) .disable-view-mode {
+  display: none;
+}
+
+/* In the editor's phone layout the menu button holds the top left corner: the chrome's toolbar goes below it. */
+.excalidraw--mobile [data-draw='tools'] {
+  padding-top: calc(var(--basalt-space) * 18);
+}

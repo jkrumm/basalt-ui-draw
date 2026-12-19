@@ -14,6 +14,7 @@ import type { DrawChromeProps } from './chrome/slots.js'
 import { DrawCanvas } from './DrawCanvas.js'
 import { useDraw } from './DrawProvider.js'
 import { useLive } from './live/use-live.js'
+import { usePhoneProps } from './phone/use-phone-props.js'
 import { ConflictDialog } from './save/ConflictDialog.js'
 import { useAutosave } from './save/use-autosave.js'
 import type { SaveState } from './save/use-autosave.js'
@@ -97,6 +98,9 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
   const autosave = useAutosave(api, { id, initial: { doc, rev } })
   useLive(initialised === api ? api : null, { id, pull: autosave.pull })
   const { state } = autosave
+  const phone = usePhoneProps(id)
+  // a host that sets view mode itself (a read-only reader) keeps it, and gets no Edit button
+  const ownViewMode = canvas?.viewModeEnabled !== undefined
 
   useEffect(() => {
     onStatus?.(state)
@@ -109,9 +113,15 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
         // the file's own elements, appState and files: the editor restores what an older file lacks
         initialData={doc as unknown as ExcalidrawProps['initialData']}
         onApi={setApi}
-        excalidrawProps={mergeCanvasProps(canvas ?? {}, { onInitialize: setInitialised })}
+        excalidrawProps={mergeCanvasProps(
+          canvas ?? {},
+          { onInitialize: setInitialised },
+          ownViewMode ? {} : phone.canvas,
+        )}
         chrome={chrome}
-      />
+      >
+        {ownViewMode ? null : phone.toggle}
+      </DrawCanvas>
       <ConflictDialog
         open={state.kind === 'conflict'}
         onResolve={(choice) => void autosave.resolve(choice)}

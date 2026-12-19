@@ -6,6 +6,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ReactElement, ReactNode } from 'react'
 import type { Engine } from '../canvas/engine.js'
 import { look } from '../theme/look.js'
+import { useViewMode } from './state.js'
 
 export interface DrawMainMenuProps {
   engine: Engine
@@ -32,13 +33,17 @@ export function DrawMainMenu({ engine, api, menuExtra }: DrawMainMenuProps): Rea
   const { MainMenu } = engine
   const [value] = useControl(look)
   const handDrawn = value === 'hand-drawn'
+  // a read-only drawing offers nothing that changes it
+  const viewMode = useViewMode(api)
   return (
     <MainMenu>
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />
-      <MainMenu.Item onSelect={() => api !== null && resetDrawing(api, engine)}>
-        Reset the drawing
-      </MainMenu.Item>
+      {!viewMode && (
+        <MainMenu.Item onSelect={() => api !== null && resetDrawing(api, engine)}>
+          Reset the drawing
+        </MainMenu.Item>
+      )}
       <MainMenu.DefaultItems.ChangeCanvasBackground />
       <MainMenu.Separator />
       <MainMenu.Item

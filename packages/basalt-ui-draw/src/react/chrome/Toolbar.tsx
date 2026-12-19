@@ -53,7 +53,10 @@ export function Toolbar({ api, active }: ToolbarProps): ReactElement {
         {TOOLS.map(({ type, label, icon: Icon }) => (
           <Tooltip key={type} label={label}>
             <SegmentedItem value={type} aria-label={label}>
-              <Icon />
+              {/* the icon's box sizes the item: 44 by 44 px for a finger */}
+              <span className="flex items-center justify-center pointer-coarse:h-(--basalt-hit) pointer-coarse:w-5">
+                <Icon />
+              </span>
             </SegmentedItem>
           </Tooltip>
         ))}

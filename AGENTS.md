@@ -88,6 +88,10 @@ bumps the minor.
   `mergeCanvasProps` throw). The editor's export cannot draw it (spike M5), so `registerNoteCardExport(host)` swaps each card
   for a PNG title card in the export copy only; its transform is synchronous, so every export path of a host awaits `prepare(elements)` and then calls `runExportTransforms`; the editor's own export menu does neither.
   `NOTE_CARD_EXPORT` is the spike's outcome and `tests/browser/notecard-browser.test.ts` fails if the spike table differs.
+- **Phone and touch** (`src/react/phone`): under 600 px `DrawDocument` opens in view mode behind `EditToggle`, and the
+  chrome draws no tool while the editor is in view mode. `phone.css` loads with the editor and overrides its sizes for a
+  coarse pointer; its phone toolbar, inline `More tools` width and own leave-view-mode button are patched by class,
+  so `tests/browser/phone-browser.test.ts` is what an editor bump has to pass.
 - **The chrome** (`src/react/chrome`) is a child of the editor, so the engine's own menu, footer and welcome screen are
   the ones replaced, and it reaches the editor through the `engine` and `api` that `DrawCanvas` hands it, never an
   import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's
