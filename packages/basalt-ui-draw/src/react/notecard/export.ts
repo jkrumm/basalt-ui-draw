@@ -38,7 +38,8 @@ const HEADING = /^#{1,6}\s+/
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/
 const QUOTE = /^>\s?/
 const LINK = /!?\[([^\]]*)\]\([^)]*\)/g
-const DOUBLE_SPAN = /(\*\*|__|~~)(\S(?:.*?\S)?)\1/g
+const DOUBLE_SPAN = /(\*\*|~~)(\S(?:.*?\S)?)\1/g
+const UNDERSCORE_SPAN = /(^|\W)__(\S(?:.*?\S)?)__(?!\w)/g
 /** A single * or _ opens a span at the start of a word and closes it at the end of one: snake_case keeps its marks. */
 const SINGLE_SPAN = /(^|[^\w*_])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g
 const CODE_TICKS = /`+/g
@@ -50,6 +51,7 @@ function plain(line: string): string {
     .replace(LIST_ITEM, '')
     .replace(QUOTE, '')
     .replace(DOUBLE_SPAN, '$2')
+    .replace(UNDERSCORE_SPAN, '$1$2')
     .replace(SINGLE_SPAN, '$1$3')
     .replace(CODE_TICKS, '')
     .trim()

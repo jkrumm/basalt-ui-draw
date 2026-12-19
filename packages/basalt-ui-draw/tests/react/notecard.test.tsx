@@ -223,6 +223,16 @@ describe('a note read twice', () => {
     await first
     expect(knownNote(host, 'n')?.title).toBe('New')
   })
+
+  test('an answer is remembered although a newer read has started and not yet answered', async () => {
+    const answers: ((note: NoteContent) => void)[] = []
+    const host = fakeHost({ resolve: () => new Promise((done) => answers.push(done)) })
+    const first = loadNote(host, 'n')
+    void loadNote(host, 'n')
+    answers[0]!({ title: 'First', markdown: '', href: '/n' })
+    await first
+    expect(knownNote(host, 'n')?.title).toBe('First')
+  })
 })
 
 describe('export', () => {
@@ -242,10 +252,9 @@ describe('export', () => {
   })
 
   test('firstLines keeps a mark inside a word and drops one that wraps a span', () => {
-    expect(firstLines('snake_case_name is *set* and `ok`\n__bold__ 2*3*4', 'x')).toEqual([
-      'snake_case_name is set and ok',
-      'bold 2*3*4',
-    ])
+    expect(
+      firstLines('snake_case_name is *set* and `ok`\n__bold__ 2*3*4\nsnake__case__name', 'x'),
+    ).toEqual(['snake_case_name is set and ok', 'bold 2*3*4', 'snake__case__name'])
   })
 
   test('a note card becomes an image of the same place and size in a copy, a plain embed stays', () => {

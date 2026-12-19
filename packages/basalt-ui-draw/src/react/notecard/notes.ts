@@ -33,17 +33,19 @@ export function knownNote(host: NoteHost, noteId: string): NoteContent | undefin
   return known.get(host)?.get(noteId)
 }
 
-/** The newest read of each note: an older answer that arrives late is not remembered. */
-const newest = new WeakMap<NoteHost, Map<string, number>>()
+/** Per note: reads started, and the newest read whose answer is remembered. An older answer that arrives after a newer one is not. */
+const reads = new WeakMap<NoteHost, Map<string, { started: number; applied: number }>>()
 
 /** Asks the host and remembers the answer (a missing note is forgotten). */
 export async function loadNote(host: NoteHost, noteId: string): Promise<NoteContent | undefined> {
-  const reads = newest.get(host) ?? new Map<string, number>()
-  newest.set(host, reads)
-  const mine = (reads.get(noteId) ?? 0) + 1
-  reads.set(noteId, mine)
+  const counts = reads.get(host) ?? new Map<string, { started: number; applied: number }>()
+  reads.set(host, counts)
+  const count = counts.get(noteId) ?? { started: 0, applied: 0 }
+  counts.set(noteId, count)
+  const mine = (count.started += 1)
   const note = await host.resolve(noteId)
-  if (reads.get(noteId) !== mine) return note
+  if (mine < count.applied) return note
+  count.applied = mine
   const notes = known.get(host) ?? new Map<string, NoteContent>()
   known.set(host, notes)
   if (note === undefined) notes.delete(noteId)
