@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: The `basalt-ui-draw` command lists, outlines, creates, moves, trashes, restores, searches and imports the drawings of a folder, so an agent works on plain `.excalidraw` files without reading their element JSON.
+time: 2026-12-19T19:32:00.000000+01:00

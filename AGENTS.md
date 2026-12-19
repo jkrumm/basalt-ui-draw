@@ -34,6 +34,8 @@ bumps the minor.
   - `node`, `cli`: no `react`, `react-dom`, `basalt-ui` or `@excalidraw/*`.
   - `elysia`: no `react`, `node:` or `bun:`.
   - The root export (`src/index.ts`) re-exports core only.
+- **The CLI** (`src/cli`) is published to run under Node 22, so it uses no `Bun.` API. A content write goes through
+  `saveDrawing`, and every error is one line that ends with the next command to run.
 - **The editor** (`@excalidraw/excalidraw`) is imported by `src/react/canvas/engine.ts` alone, lazily; every other
   file in `src` imports it as `import type`, so a route that does not mount `DrawCanvas` requests none of it. Its
   stylesheets are switched off after the last editor unmounts (`canvas/isolation.ts`), because they declare custom

@@ -1,0 +1,8 @@
+// Every command of the CLI, in the order the help lists them: one import line per command file.
+
+import type { Command } from '../command.js'
+import { fileCommands } from './files.js'
+import { importCommands } from './import.js'
+import { readCommands } from './read.js'
+
+export const COMMANDS: readonly Command[] = [...fileCommands, ...readCommands, ...importCommands]
