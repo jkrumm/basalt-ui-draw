@@ -1,0 +1,141 @@
+import { afterEach, expect, test } from 'bun:test'
+import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { revOf, serialiseDrawing } from '../../src/core/index.ts'
+import type { Change, DrawingFile } from '../../src/core/index.ts'
+import { createFsWorkspace } from '../../src/node/index.ts'
+import type { FsWorkspace } from '../../src/node/index.ts'
+
+function drawing(label: string): DrawingFile {
+  return {
+    type: 'excalidraw',
+    version: 2,
+    source: 'fs-watch.test',
+    elements: [
+      {
+        id: 'label',
+        type: 'text',
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 20,
+        version: 1,
+        versionNonce: 1,
+        isDeleted: false,
+        text: label,
+      },
+    ],
+    appState: {},
+    files: {},
+  }
+}
+
+const cleanups: (() => Promise<void> | void)[] = []
+
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup()
+})
+
+async function setup(): Promise<{ root: string; workspace: FsWorkspace }> {
+  const root = await mkdtemp(join(tmpdir(), 'draw-watch-'))
+  const workspace = createFsWorkspace({ root })
+  cleanups.push(async () => {
+    workspace.close()
+    await rm(root, { recursive: true, force: true })
+  })
+  return { root, workspace }
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, ms)
+  })
+
+async function renameWrite(path: string, doc: DrawingFile): Promise<void> {
+  await writeFile(`${path}.tmp`, serialiseDrawing(doc))
+  await rename(`${path}.tmp`, path)
+}
+
+async function until(done: () => boolean, ms: number): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!done() && Date.now() < deadline) await sleep(10)
+}
+
+test('50 outside rename writes 100 ms apart are 50 distinct reported revs', async () => {
+  const { root, workspace } = await setup()
+  const id = 'agent.excalidraw'
+  const first = await workspace.save(id, drawing('start'), null)
+  if (!first.ok) throw new Error('create failed')
+
+  const seen: Change[] = []
+  const stop = workspace.watch(id, (change) => seen.push(change))
+  // A watcher is not armed the instant it is created (docs/spikes/live.md): the first write waits for it.
+  await sleep(300)
+
+  const expected: string[] = []
+  for (let index = 0; index < 50; index++) {
+    const doc = drawing(`write ${index}`)
+    expected.push(await revOf(serialiseDrawing(doc)))
+    await renameWrite(join(root, id), doc)
+    await sleep(100)
+  }
+  await until(() => seen.length >= 50, 1000)
+  stop()
+
+  const revs = seen.map((change) => change.rev)
+  expect(new Set(revs).size).toBe(revs.length)
+  expect(expected.filter((rev) => !revs.includes(rev))).toEqual([])
+  expect(revs.filter((rev) => rev !== null && !expected.includes(rev))).toEqual([])
+}, 20_000)
+
+test('the store reports its own save at once and a file event of it adds nothing', async () => {
+  const { workspace } = await setup()
+  const id = 'own.excalidraw'
+  const first = await workspace.save(id, drawing('one'), null)
+  if (!first.ok) throw new Error('create failed')
+
+  const seen: Change[] = []
+  const stop = workspace.watch(id, (change) => seen.push(change))
+  const second = await workspace.save(id, drawing('two'), first.rev)
+  if (!second.ok) throw new Error('update failed')
+  await until(() => seen.length > 0, 1000)
+  await sleep(300)
+  stop()
+
+  expect(seen).toEqual([{ id, rev: second.rev }])
+})
+
+test('a watch on a folder that does not exist yet sees the file created in it', async () => {
+  const { root, workspace } = await setup()
+  const id = 'later/deep/new.excalidraw'
+  const seen: Change[] = []
+  const stop = workspace.watch(id, (change) => seen.push(change))
+  await sleep(300)
+
+  await mkdir(join(root, 'later/deep'), { recursive: true })
+  await sleep(100)
+  const doc = drawing('created outside')
+  await renameWrite(join(root, id), doc)
+  const rev = await revOf(serialiseDrawing(doc))
+  await until(() => seen.some((change) => change.rev === rev), 2000)
+  stop()
+
+  expect(seen.map((change) => change.rev)).toContain(rev)
+})
+
+test('a file deleted outside is reported gone', async () => {
+  const { root, workspace } = await setup()
+  const id = 'gone.excalidraw'
+  const saved = await workspace.save(id, drawing('here'), null)
+  if (!saved.ok) throw new Error('create failed')
+  const seen: Change[] = []
+  const stop = workspace.watch(id, (change) => seen.push(change))
+  await sleep(300)
+
+  await rm(join(root, id))
+  await until(() => seen.some((change) => change.rev === null), 1000)
+  stop()
+
+  expect(seen).toEqual([{ id, rev: null }])
+})

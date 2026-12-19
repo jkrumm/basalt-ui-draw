@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: basalt-ui-draw/node serves a folder of .excalidraw files as a Workspace (createFsWorkspace). A save is atomic with a base revision (temp file, fsync, rename, under a lock file), every overwrite first leaves a snapshot (newest 50 kept) in a state folder outside the drawings folder (<root>/.draw, or an XDG state folder in a git folder), a removed drawing stays in the trash for 30 days, and a directory watcher sees an agent's rename write. A HistorySource option is the seam for sources of earlier versions.
+time: 2026-12-19T19:05:00.000000+01:00
