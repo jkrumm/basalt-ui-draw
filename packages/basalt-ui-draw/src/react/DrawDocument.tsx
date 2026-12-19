@@ -9,6 +9,7 @@ import type { ReactElement } from 'react'
 import type { DrawingFile, DrawingId, Rev } from '../core/index.js'
 import { mergeCanvasProps } from './canvas/extensions.js'
 import type { CanvasProps } from './canvas/extensions.js'
+import type { DrawChromeProps } from './chrome/slots.js'
 import { DrawCanvas } from './DrawCanvas.js'
 import { useDraw } from './DrawProvider.js'
 import { ConflictDialog } from './save/ConflictDialog.js'
@@ -21,6 +22,8 @@ export interface DrawDocumentProps {
   onStatus?: ((state: SaveState) => void) | undefined
   /** More props for the editor, combined with the save's own by `mergeCanvasProps`. */
   canvas?: CanvasProps | undefined
+  /** The basalt chrome and its three slots, as `DrawCanvas` takes them. Absent: the editor's own. */
+  chrome?: DrawChromeProps | undefined
   className?: string | undefined
 }
 
@@ -30,7 +33,7 @@ type Load = { status: 'failed'; message: string } | { status: 'ready'; doc: Draw
 type Read = Load & { key: string }
 
 export function DrawDocument(props: DrawDocumentProps): ReactElement {
-  const { id, onStatus, canvas, className } = props
+  const { id, onStatus, canvas, chrome, className } = props
   const { workspace } = useDraw()
   const [read, setRead] = useState<Read | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -73,6 +76,7 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
       rev={load.rev}
       onStatus={onStatus}
       canvas={canvas}
+      chrome={chrome}
       className={className}
     />
   )
@@ -84,7 +88,7 @@ interface OpenDocumentProps extends DrawDocumentProps {
 }
 
 function OpenDocument(props: OpenDocumentProps): ReactElement {
-  const { id, doc, rev, onStatus, canvas, className } = props
+  const { id, doc, rev, onStatus, canvas, chrome, className } = props
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   const autosave = useAutosave(api, { id, initial: { doc, rev } })
   const { state } = autosave
@@ -101,6 +105,7 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
         initialData={doc as unknown as ExcalidrawProps['initialData']}
         onApi={setApi}
         excalidrawProps={mergeCanvasProps(canvas ?? {})}
+        chrome={chrome}
       />
       <ConflictDialog
         open={state.kind === 'conflict'}
