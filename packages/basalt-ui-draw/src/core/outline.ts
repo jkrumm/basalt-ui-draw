@@ -35,6 +35,13 @@ function labels(elements: readonly DrawingElement[]): Map<string, string> {
   return result
 }
 
+/** The text a text element holds, or the name a frame carries; a shape's label comes from its bound text. */
+function labelOf(element: DrawingElement): string | undefined {
+  if (element.type === 'text') return str(element['text'])
+  if (element.type === 'frame' || element.type === 'magicframe') return str(element['name'])
+  return undefined
+}
+
 /**
  * One header line, then one line per element that is not deleted, in array order. A label is not a
  * line of its own: it shows on its container. Ends with a newline.
@@ -47,10 +54,7 @@ export function outlineDrawing(doc: DrawingFile): string {
 
   for (const element of live) {
     if (element.type === 'text' && str(element['containerId']) !== undefined) continue
-    const label =
-      element.type === 'text' && typeof element['text'] === 'string'
-        ? element['text']
-        : bound.get(element.id)
+    const label = labelOf(element) ?? bound.get(element.id)
     const parts = [element.id, element.type]
     if (label !== undefined) parts.push(quote(label))
     parts.push(

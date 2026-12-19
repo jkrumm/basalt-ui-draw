@@ -89,6 +89,12 @@ describe('outlineDrawing', () => {
     )
   })
 
+  test('a frame shows its name, so a search hit on a frame name has a line to see', () => {
+    const out = outlineDrawing(doc(element('F', { type: 'frame', name: 'Auth' }), element('R')))
+
+    expect(out.split('\n')[1]).toBe('F frame "Auth" x=0 y=0 w=10 h=10')
+  })
+
   test('a deleted element and a deleted label are not shown', () => {
     const out = outlineDrawing(
       doc(
