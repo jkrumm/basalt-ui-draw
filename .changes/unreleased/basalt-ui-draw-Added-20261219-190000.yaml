@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: basalt-ui-draw/http has createHttpWorkspace, a Workspace that talks to the routes of basalt-ui-draw/elysia over fetch, so the browser app, the CLI and a dashboard use a hosted server exactly as they use a folder (same conformance cases). Headers can be a function, called for every request, so a bearer token can change, or cookies can be sent. watch reads the server-sent change stream with fetch, reconnects after 1 s doubling to 30 s, and reads the drawing once after a gap so a change missed while offline is reported. openEventStream is exported for other streams.
+time: 2026-12-19T19:00:00.000000+01:00
