@@ -97,9 +97,6 @@ function Root() {
       </Suspense>
     )
   }
-      </Suspense>
-    )
-  }
   if (params.has('document')) {
     return (
       <Suspense>
