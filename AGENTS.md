@@ -92,6 +92,12 @@ bumps the minor.
   chrome draws no tool while the editor is in view mode. `phone.css` loads with the editor and overrides its sizes for a
   coarse pointer; its phone toolbar, inline `More tools` width and own leave-view-mode button are patched by class,
   so `tests/browser/phone-browser.test.ts` is what an editor bump has to pass.
+- **Files** (`src/react/files`): a host composes them (`fixtures/canvas-host/src/files.tsx`). `useImageCap` returns canvas
+  props the host must pass: without them the editor itself scales each inserted image to 1440 px and refuses one over
+  4 MB. It touches only files made after it attached, so opening a drawing never changes it. `useDropImport` claims
+  drawing and library files by extension on the host element; a picture with an embedded scene is left to the editor,
+  which loads that scene. `ExportDialog` is rendered outside the editor's menu (the menu unmounts when it closes) and its
+  `.excalidraw` file skips the export transforms.
 - **The chrome** (`src/react/chrome`) is a child of the editor, so the engine's own menu, footer and welcome screen are
   the ones replaced, and it reaches the editor through the `engine` and `api` that `DrawCanvas` hands it, never an
   import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's

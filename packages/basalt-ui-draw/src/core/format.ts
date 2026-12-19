@@ -42,6 +42,9 @@ export interface DrawingProblem {
 
 export type ParseResult = { ok: true; doc: DrawingFile } | { ok: false; problems: DrawingProblem[] }
 
+/** 5 MiB of serialised JSON: the largest drawing a store takes (images are data URLs inside it). */
+export const MAX_DRAWING_BYTES = 5_242_880
+
 const REQUIRED_NUMBERS = ['x', 'y', 'width', 'height', 'version', 'versionNonce'] as const
 
 function isObject(value: unknown): value is Record<string, unknown> {

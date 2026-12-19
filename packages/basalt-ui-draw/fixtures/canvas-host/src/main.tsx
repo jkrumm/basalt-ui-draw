@@ -7,6 +7,7 @@ import './styles.css'
 type View = 'home' | 'canvas'
 
 const Document = lazy(() => import('./document.tsx'))
+const Files = lazy(() => import('./files.tsx'))
 
 const exposeApi = (api: unknown): void => {
   Object.assign(window, { canvasApi: api })
@@ -72,6 +73,13 @@ function Host() {
 }
 
 function Root() {
+  if (params.has('files')) {
+    return (
+      <Suspense>
+        <Files />
+      </Suspense>
+    )
+  }
   if (params.has('document')) {
     return (
       <Suspense>

@@ -1,7 +1,13 @@
 // One Web-standard function per route: a Request in, a Response out. The Elysia plugin (routes.ts) only wires
 // them, so any server that speaks Request and Response can serve a Workspace the same way.
 
-import { PREVIEW_TYPES, WorkspaceError, assertDrawingId, parseDrawing } from '../core/index.js'
+import {
+  MAX_DRAWING_BYTES,
+  PREVIEW_TYPES,
+  WorkspaceError,
+  assertDrawingId,
+  parseDrawing,
+} from '../core/index.js'
 import type {
   DrawingProblem,
   PreviewStore,
@@ -25,7 +31,7 @@ export interface HandlerContext {
 export type Handler = (ctx: HandlerContext) => Promise<Response>
 
 /** 5 MiB: the largest drawing a save takes. */
-export const MAX_BODY_BYTES = 5_242_880
+export const MAX_BODY_BYTES: number = MAX_DRAWING_BYTES
 /** 2 MiB: the largest preview image. */
 export const MAX_PREVIEW_BYTES = 2_097_152
 /** The largest JSON body of the small POST routes. */

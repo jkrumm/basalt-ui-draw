@@ -18,6 +18,11 @@ function cyrb53(text: string, seed = 0): number {
   return 4294967296 * (2097151 & h2) + (h1 >>> 0)
 }
 
+/** 28 hex characters of a text, for an id that follows its content: no crypto, so it also works over plain http. */
+export function hashText(text: string): string {
+  return [0, 1].map((seed) => cyrb53(text, seed).toString(16).padStart(14, '0')).join('')
+}
+
 /**
  * 14 hex characters over each element's id, version, versionNonce and deleted flag, and the file ids.
  * Nothing else is read, so a change of `appState` does not move it.

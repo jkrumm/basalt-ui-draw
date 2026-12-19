@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A pasted or dropped image is scaled to 1600 px on its long side with a toast that says so (useImageCap), the drawing's size is shown against its 5 MB limit (SizeLabel, useDrawingSize), a dropped .excalidraw, .excalidraw.md or .excalidrawlib file is imported without touching the open drawing (useDropImport), and an export dialog writes PNG, SVG or .excalidraw and copies a PNG (ExportDialog, ExportMenuItem).
+time: 2026-12-19T21:30:00.000000+01:00
