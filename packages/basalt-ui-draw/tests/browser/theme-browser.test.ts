@@ -133,6 +133,46 @@ describe('the editor in basalt colours', () => {
   }, 60_000)
 })
 
+describe('a stored page colour', () => {
+  const openDocument = async (query: string) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    await page.goto(`${origin}/?document${query}`)
+    await page.waitForFunction(
+      () => Boolean((window as unknown as { canvasApi?: unknown }).canvasApi),
+      null,
+      { timeout: 30_000 },
+    )
+    await page.waitForFunction(
+      () =>
+        (
+          window as unknown as { canvasApi: { getAppState: () => { isLoading: boolean } } }
+        ).canvasApi.getAppState().isLoading === false,
+    )
+    // the look is applied in the effect that follows the editor's first render
+    await page.waitForTimeout(500)
+    const colours = await page.evaluate(() => {
+      const state = (
+        window as unknown as {
+          canvasApi: {
+            getAppState: () => { viewBackgroundColor: string; currentItemStrokeColor: string }
+          }
+        }
+      ).canvasApi.getAppState()
+      return { background: state.viewBackgroundColor, stroke: state.currentItemStrokeColor }
+    })
+    await page.close()
+    return colours
+  }
+
+  test("a saved file's page colour survives the open; a new drawing still opens white", async () => {
+    const saved = await openDocument(`&background=${encodeURIComponent('#e7f5ff')}`)
+    expect(saved.background).toBe('#e7f5ff')
+    const created = await openDocument('')
+    expect(created.background).toBe('#ffffff')
+    expect(created.stroke).toBe('#18181b')
+  }, 90_000)
+})
+
 describe('the stored look', () => {
   const read = async (page: Page) => {
     // the look is applied once the editor has loaded its scene, and the effect runs right after that render

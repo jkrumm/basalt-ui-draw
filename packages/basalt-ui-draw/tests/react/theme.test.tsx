@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BP, p } from 'basalt-ui/tokens'
 import type { Engine } from '../../src/react/canvas/engine.js'
-import { applyLook, look } from '../../src/react/theme/look.js'
+import { applyLook, look, storesLook } from '../../src/react/theme/look.js'
 import { drawPalette } from '../../src/react/theme/palette.js'
 
 const FONT_FAMILY = { Nunito: 6, Excalifont: 5 } as unknown as Engine['FONT_FAMILY']
@@ -63,6 +63,17 @@ describe('applyLook', () => {
     const { api, calls } = fakeApi()
     applyLook(api, engine, 'hand-drawn')
     expect(Object.keys(calls[0] as object)).toEqual(['appState'])
+  })
+})
+
+describe('storesLook', () => {
+  test('a new file has no look of its own', () => {
+    expect(storesLook(undefined)).toBe(false)
+    expect(storesLook({ elements: [], appState: {} })).toBe(false)
+  })
+
+  test("a saved file's appState is its own look, page colour or not", () => {
+    expect(storesLook({ elements: [], appState: { viewBackgroundColor: '#e7f5ff' } })).toBe(true)
   })
 })
 

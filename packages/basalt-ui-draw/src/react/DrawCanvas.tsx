@@ -14,7 +14,7 @@ import { DrawChrome } from './chrome/DrawChrome.js'
 import { chromeCanvasProps } from './chrome/slots.js'
 import type { DrawChromeProps } from './chrome/slots.js'
 import { enterEditor } from './canvas/isolation.js'
-import { applyLook, look } from './theme/look.js'
+import { applyLook, look, storesLook } from './theme/look.js'
 
 export interface DrawCanvasProps {
   initialData?: ExcalidrawProps['initialData'] | undefined
@@ -127,13 +127,16 @@ function Editor({
   const [value] = useControl(look)
   // Set once the editor loaded its file: a file stores its own current values, and the user's look wins.
   const [loaded, setLoaded] = useState<ExcalidrawImperativeAPI | null>(null)
-  // The first application per editor sets the whole look; a later switch of the look keeps the colours the user chose.
+  // The first application per editor sets the whole look, unless the file stores its own: then its colours stay.
+  // A later switch of the look keeps the colours the user chose.
+  const ownLook = storesLook(initialData)
   const lookedAt = useRef<ExcalidrawImperativeAPI | null>(null)
   useEffect(() => {
     if (loaded === null) return
-    applyLook(loaded, engine, value, lookedAt.current === loaded ? 'shape' : 'all')
+    const whole = lookedAt.current !== loaded && !ownLook
+    applyLook(loaded, engine, value, whole ? 'all' : 'shape')
     lookedAt.current = loaded
-  }, [loaded, engine, value])
+  }, [loaded, engine, value, ownLook])
   const props = mergeCanvasProps(
     excalidrawProps ?? {},
     chrome === undefined ? {} : chromeCanvasProps(chrome),

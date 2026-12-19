@@ -23,6 +23,16 @@ export const look: Persisted<Look> = persisted<Look>('draw:look', {
 })
 
 /**
+ * Whether a file stores its own page look. The editor saves an `appState` with every drawing, a new file has none; a
+ * file with its own look keeps its colours on open, and the palette fills only a new file.
+ */
+export function storesLook(initialData: unknown): boolean {
+  if (typeof initialData !== 'object' || initialData === null) return false
+  const appState: unknown = 'appState' in initialData ? initialData.appState : undefined
+  return typeof appState === 'object' && appState !== null && Object.keys(appState).length > 0
+}
+
+/**
  * Sets what the next shape is drawn with. Roughness and font are read from the loaded engine, never written as
  * numbers here; a file stores its own current values, so call this after it loaded and the user's look wins.
  * `scope: 'shape'` writes only the roughness and the font: a switch of the look after load leaves the stroke colour

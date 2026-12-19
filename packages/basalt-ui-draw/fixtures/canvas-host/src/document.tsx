@@ -14,7 +14,13 @@ const chrome = params.has('chrome') ? {} : undefined
 const ID = 'live.excalidraw'
 const workspace = createMemoryWorkspace()
 const empty: DrawingFile = { type: 'excalidraw', version: 2, elements: [], appState: {}, files: {} }
-const seeded = workspace.save(ID, empty, null)
+// `&background=<colour>` seeds a saved file with a page colour of its own, as an editor's save stores one.
+const background = params.get('background')
+const seeded = workspace.save(
+  ID,
+  background === null ? empty : { ...empty, appState: { viewBackgroundColor: background } },
+  null,
+)
 
 /** Adds a rectangle the way an agent does: read, apply, save against the rev it read. */
 async function agentWrite(id: string, x: number): Promise<boolean> {
