@@ -153,7 +153,7 @@ async function main(argv: string[]): Promise<number> {
     if (args.length < fewest) throw usage(`${command.name} needs ${command.usage}`)
     if (args.length > most) throw usage(`${command.name} does not take ${args[most]}`)
 
-    const root = await rootOf(flags['root'])
+    const root = command.folderless === true ? resolve('.') : await rootOf(flags['root'])
     const workspace = createFsWorkspace({ root })
     try {
       const output = await command.run({ root, workspace, args, flags })

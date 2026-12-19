@@ -46,6 +46,12 @@ describe('basalt-ui-draw skill', () => {
     expect(cli(['skill'])).toEqual({ exit: 0, stdout: text, stderr: '' })
   })
 
+  test('needs no folder of drawings', () => {
+    const env = { BASALT_UI_DRAW_ROOT: join(folder.root, 'missing') }
+    expect(cli(['skill'], { env }).exit).toBe(0)
+    expect(existsSync(join(folder.root, 'missing'))).toBe(false)
+  })
+
   test('installs into .claude/skills of the current folder by default', () => {
     const result = cli(['skill', '--install'], { cwd: folder.root })
     expect(result.exit).toBe(0)

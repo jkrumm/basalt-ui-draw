@@ -27,6 +27,7 @@ const skill: Command = {
   usage: '[--install [--dir <skills-dir>] [--force]]',
   summary: 'print the agent skill, or place it in a project',
   args: [0, 0],
+  folderless: true,
   options: { install: { type: 'boolean' }, dir: { type: 'string' }, force: { type: 'boolean' } },
   async run({ flags }) {
     const text = await readFile(SKILL, 'utf8')

@@ -48,6 +48,8 @@ export interface Command {
   /** Fewest and most positionals. */
   args: [number, number]
   options?: Options
+  /** Set when the command reads no drawings, so a missing folder of drawings does not stop it. */
+  folderless?: boolean
   /** The command that a "not found" error points at; `ls` by default. */
   notFound?: string
   run(invocation: Invocation): Promise<Output>
