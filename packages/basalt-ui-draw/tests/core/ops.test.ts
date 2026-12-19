@@ -324,6 +324,16 @@ describe('update', () => {
     expect(find(doc, 'AR')).toMatchObject({ x: 318, width: 74 })
   })
 
+  test('an update that re-sends the current box bumps nothing, not even a bound arrow', () => {
+    const off = run(flow(), [{ op: 'update', id: 'AR', set: { x: 270, width: 122 } }])
+    const result = applyOps(
+      off,
+      [{ op: 'update', id: 'A', set: { x: 100, width: 160 } }],
+      options(),
+    )
+    expect(result.ok && result.changed).toEqual([])
+  })
+
   test('it cannot set id, type, version or versionNonce', () => {
     const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
     for (const key of ['id', 'type', 'version', 'versionNonce']) {

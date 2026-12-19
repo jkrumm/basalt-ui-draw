@@ -798,6 +798,7 @@ function applyUpdate(run: Run, op: UpdateOp): void {
     fields['width'] ??= size.width
     fields['height'] ??= size.height
   }
+  const box = [element.x, element.y, element.width, element.height]
   assign(run, element, fields)
   const container =
     typeof element['containerId'] === 'string' ? run.byId.get(element['containerId']) : undefined
@@ -810,7 +811,7 @@ function applyUpdate(run: Run, op: UpdateOp): void {
     placeLabel(run, element, container)
   }
   // A new box keeps the label centred and the arrows bound to it on its edge, as a move does.
-  if (!['x', 'y', 'width', 'height'].some((key) => key in fields)) return
+  if (deepEqual(box, [element.x, element.y, element.width, element.height])) return
   const label = labelOf(run, element)
   if (label !== undefined) placeLabel(run, label, element)
   recutAround(run, new Set([element.id]))
