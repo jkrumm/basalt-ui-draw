@@ -1,0 +1,11 @@
+# How the factory ships this project (software-factory docs/project.md).
+apiVersion: factory/v2
+name: basalt-ui-draw
+deploy:
+  mode: none # nothing is deployed yet
+ship:
+  - { via: push }
+signals:
+  github:
+    author: jkrumm
+    since: 2026-12-19T00:00:00Z
