@@ -1,4 +1,7 @@
+export * from './conformance.js'
 export * from './format.js'
 export * from './hash.js'
+export * from './memory-workspace.js'
 export * from './obsidian.js'
 export * from './outline.js'
+export * from './workspace.js'

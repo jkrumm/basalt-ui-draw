@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: One Workspace interface for every store of drawings (list, read, save with a base revision, move, mkdir, trash, restore, history, readRevision, watch), a 15-case conformance suite a store's tests register (workspaceConformance), an in-memory store that passes it (createMemoryWorkspace), and validateDrawingId, assertDrawingId and revOf.
+time: 2026-12-19T15:12:00.000000+01:00
