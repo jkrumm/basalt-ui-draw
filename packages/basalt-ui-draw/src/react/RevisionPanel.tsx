@@ -46,8 +46,14 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 /** A revision can be listed twice (the drawing went back to an earlier content): the newest stands for both. */
-const unique = (revisions: RevisionEntry[]): RevisionEntry[] =>
-  [...new Map(revisions.toReversed().map((entry) => [entry.rev, entry])).values()].toReversed()
+function unique(revisions: RevisionEntry[]): RevisionEntry[] {
+  const seen = new Set<Rev>()
+  return revisions.filter((entry) => {
+    const first = !seen.has(entry.rev)
+    seen.add(entry.rev)
+    return first
+  })
+}
 
 /** The list and the drawing as they are now, read again on every change of the drawing. */
 function useHistory(id: DrawingId): Load | null {
@@ -136,9 +142,10 @@ interface PreviewProps {
   previews: RevisionPreviews
 }
 
+/** `url` is `null` while the picture is drawn; a picture that fails leaves the counts. */
 type Shown =
   | { status: 'failed'; message: string }
-  | { status: 'ready'; doc: DrawingFile; url: string | null }
+  | { status: 'ready'; doc: DrawingFile; url: string | null; noPicture?: string }
 
 /** The selected revision: what changed since it, and its picture. */
 function Preview({ id, rev, current, previews }: PreviewProps): ReactElement {
@@ -148,13 +155,19 @@ function Preview({ id, rev, current, previews }: PreviewProps): ReactElement {
   useEffect(() => {
     let live = true
     void (async () => {
+      let doc: DrawingFile
       try {
-        const doc = await workspace.readRevision(id, rev)
-        if (live) setShown({ status: 'ready', doc, url: null })
+        doc = await workspace.readRevision(id, rev)
+      } catch (error) {
+        if (live) setShown({ status: 'failed', message: messageOf(error) })
+        return
+      }
+      if (live) setShown({ status: 'ready', doc, url: null })
+      try {
         const url = await previews.get(rev, doc)
         if (live) setShown({ status: 'ready', doc, url })
       } catch (error) {
-        if (live) setShown({ status: 'failed', message: messageOf(error) })
+        if (live) setShown({ status: 'ready', doc, url: null, noPicture: messageOf(error) })
       }
     })()
     return () => {
@@ -171,7 +184,9 @@ function Preview({ id, rev, current, previews }: PreviewProps): ReactElement {
       <p className="text-sm text-muted-foreground tabular-nums">
         {formatCounts(diffCounts(shown.doc, current))}
       </p>
-      {shown.url === null ? (
+      {shown.noPicture !== undefined ? (
+        <EmptyState tier="section" bare title="No preview" cause={shown.noPicture} />
+      ) : shown.url === null ? (
         <Skeleton height={160} aria-busy="true" />
       ) : (
         <img

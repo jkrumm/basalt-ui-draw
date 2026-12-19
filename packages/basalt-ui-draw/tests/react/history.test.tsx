@@ -95,13 +95,16 @@ describe('an open canvas', () => {
 const ui = () => within(document.body)
 
 describe('RevisionPanel', () => {
-  async function mount() {
+  async function mount(options: { backToFirst?: boolean; noPictures?: boolean } = {}) {
     const { inner, rev } = await seeded(docOf(el('a')))
-    await inner.save(ID, docOf(el('a'), el('b'), el('c')), rev)
+    const second = await inner.save(ID, docOf(el('a'), el('b'), el('c')), rev)
+    if (options.backToFirst && second.ok) await inner.save(ID, docOf(el('a')), second.rev)
     const ws = spied(inner)
+    const fake = fakeEngine()
+    if (options.noPictures) fake.failPreviews()
     render(
       <DrawProvider workspace={ws.workspace} storage={storage}>
-        <RevisionPanel id={ID} engine={async () => fakeEngine().engine} />
+        <RevisionPanel id={ID} engine={async () => fake.engine} />
       </DrawProvider>,
     )
     const list = await ui().findByRole('list', { name: 'Revisions' })
@@ -123,6 +126,22 @@ describe('RevisionPanel', () => {
 
     await ui().findByText('+2 added, ~0 changed, -0 removed')
     await ui().findByRole('img', { name: 'The drawing at this revision' })
+  })
+
+  test('a content saved twice is listed once, at its newest place', async () => {
+    const { rows } = await mount({ backToFirst: true })
+
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0] as HTMLElement).getByText('Current')).toBeTruthy()
+  })
+
+  test('a picture that fails leaves the counts', async () => {
+    const { rows } = await mount({ noPictures: true })
+
+    fireEvent.click(rows[1] as HTMLElement)
+
+    await ui().findByText('No preview')
+    expect(ui().getByText('+2 added, ~0 changed, -0 removed')).toBeTruthy()
   })
 
   test('a confirmed restore is one save against the current rev', async () => {
