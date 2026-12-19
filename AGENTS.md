@@ -28,8 +28,8 @@ the trash go to `<folder>/.draw`. `src/core/env.ts` lists every variable; `src/m
 `process.env`. No Effect code (the Workspace seam is promise-based), so it declares no `effect`.
 
 **Hosted mode** (`DRAW_MODE=hosted`) is Better Auth over Postgres, schema `basalt_ui_draw`: GitHub sign-in only, no
-password and no mail. `src/auth/guard.ts` requires a session on every `/api` path except `/api/auth/*`, `/api/config`,
-`/api/health` and `/api/openapi.json`. `src/store` keeps an account's drawings: a row per drawing and per revision
+password and no mail. `src/auth/guard.ts` requires a session or an access token on every `/api` path except `/api/auth/*`,
+`/api/config`, `/api/health` and `/api/openapi.json`. `src/store` keeps an account's drawings: a row per drawing and per revision
 in Postgres, and each revision's scene as an immutable object in an S3-compatible bucket, under `S3_PREFIX`.
 
 - A save is decided by one compare-and-set on the row's rev. The object goes in first, under a fresh key, and is
@@ -40,6 +40,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - Quotas are in `src/store/quota.ts`, checked under a per-account advisory lock; a breach is `WorkspaceError('quota')`.
 - `watch` is per process: a second instance during a rollout does not see the first's writes.
 
+- The guard refuses an access token (`src/tokens`) on `/api/auth/*` and `/api/account/*`: a route only a signed-in
+  person may call goes under one of the two.
 - `githubLogin` decides who may come in, and Better Auth keeps a mapped profile value only for a writable field: its
   client routes are closed in `disabledPaths` instead. A new route that writes a user belongs there.
 - Better Auth's routes are registered as `GET` and `POST`: an `.all` route loses a `GET` to the web build's `/*`.

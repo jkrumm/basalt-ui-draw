@@ -15,6 +15,13 @@
       "when": 1797714079409,
       "tag": "0001_store",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797716966978,
+      "tag": "0002_tokens",
+      "breakpoints": true
     }
   ]
 }

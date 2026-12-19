@@ -9,7 +9,7 @@
       }
     },
     {
-      "files": ["src/auth/guard.ts", "src/auth/index.ts"],
+      "files": ["src/auth/guard.ts", "src/auth/index.ts", "src/tokens/index.ts"],
       "rules": {
         "no-restricted-imports": "off"
       }

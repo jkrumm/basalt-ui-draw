@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import type { Auth } from '../src/auth/service.ts'
 import { createApp, createHostedApp } from '../src/http/app.ts'
 import { OPENAPI_INFO } from '../src/http/openapi.ts'
+import type { TokenService } from '../src/tokens/service.ts'
 
 const COMMITTED = fileURLToPath(new URL('../openapi.json', import.meta.url))
 const INDEX = '<!doctype html><title>Draw</title>\n'
@@ -120,6 +121,7 @@ const hosted = () =>
     webDir: join(dir, 'web'),
     report: () => {},
     auth: {} as Auth,
+    tokens: {} as TokenService,
     isAllowed: () => false,
     origin: 'https://draw.example.com',
     signup: 'allowlist',

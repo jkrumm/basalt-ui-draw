@@ -16,10 +16,11 @@ import { createServerPreviews } from '../store/previews.ts'
 import { purgeAccount as purgeStore } from '../store/quota.ts'
 import { createServerWorkspace } from '../store/server-workspace.ts'
 import { startSweep } from '../store/sweep.ts'
+import { createTokenService, purgeAccount as purgeTokens } from '../tokens/service.ts'
 
 export type HostedMode = Pick<
   HostedAppDeps,
-  'auth' | 'isAllowed' | 'origin' | 'signup' | 'workspaceFor' | 'previewsFor'
+  'auth' | 'isAllowed' | 'origin' | 'signup' | 'tokens' | 'workspaceFor' | 'previewsFor'
 > & {
   /** Waits for a run under way; before `close` in the drain */
   stopSchedules(): Promise<void>
@@ -51,6 +52,7 @@ export async function bootHosted(
   const objects = createS3ObjectStore(env.s3)
   const store = { db: database.db, objects }
   registerPurger((accountId) => purgeStore(store, accountId))
+  registerPurger((accountId) => purgeTokens(database.db, accountId))
   const isAllowed = createAllowlist(env.signupMode, env.signupAllowlist)
   const auth = createAuth({
     db: database.db,
@@ -74,6 +76,7 @@ export async function bootHosted(
     isAllowed,
     origin: env.authUrl,
     signup: env.signupMode,
+    tokens: createTokenService({ db: database.db, clock: Date.now }),
     workspaceFor: (request) =>
       createServerWorkspace({ ...store, accountId: accountOf(request), clock: Date.now }),
     previewsFor: (request) => createServerPreviews({ objects, accountId: accountOf(request) }),

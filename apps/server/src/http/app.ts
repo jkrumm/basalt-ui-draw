@@ -12,6 +12,8 @@ import { sessionGuard } from '../auth/guard.ts'
 import type { SessionGuardOptions } from '../auth/guard.ts'
 import { authRoutes } from '../auth/index.ts'
 import type { SignupMode } from '../auth/service.ts'
+import { tokenRoutes } from '../tokens/index.ts'
+import type { TokenService } from '../tokens/service.ts'
 import { localGuard } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
 import { HEALTH_PATHS, healthRoutes } from './health.ts'
@@ -35,6 +37,7 @@ export type HostedAppDeps = CommonDeps &
   SessionGuardOptions &
   Pick<DrawRoutesOptions, 'workspaceFor' | 'previewsFor'> & {
     readonly signup: SignupMode
+    readonly tokens: TokenService
   }
 
 // First: the span wraps the whole request. Health is probed every few seconds and traced never.
@@ -57,6 +60,7 @@ export function createHostedApp(deps: HostedAppDeps) {
     .use(sessionGuard(deps))
     .use(healthRoutes(deps.health))
     .use(authRoutes(deps))
+    .use(tokenRoutes(deps.tokens))
     .use(drawRoutes({ workspaceFor, ...(previewsFor && { previewsFor }) }))
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }

@@ -1,10 +1,12 @@
 /**
- * The door of hosted mode: every `/api` path needs a session unless it is listed as public, a write sent by a browser
- * must come from the public origin, and a login removed from the allowlist is refused on its next request. The app's
- * own, as basalt-server's `bearer` asks synchronously and a session is a database row.
+ * The door of hosted mode: every `/api` path needs a session or an access token unless it is listed as public, a write
+ * sent by a browser must come from the public origin, and a login removed from the allowlist is refused on its next
+ * request. A token never opens the sign-in routes or the account's own, and a read token only reads. The app's own, as
+ * basalt-server's `bearer` asks synchronously and a session or a token is a database row.
  */
 import { problemResponse } from 'basalt-server/elysia'
 import { Elysia } from 'elysia'
+import type { TokenService } from '../tokens/service.ts'
 import type { Auth } from './service.ts'
 
 export type User = {
@@ -16,6 +18,7 @@ export type User = {
 
 export type SessionGuardOptions = {
   readonly auth: Auth
+  readonly tokens: Pick<TokenService, 'resolve'>
   /** The origin a browser's write must name */
   readonly origin: string
   readonly isAllowed: (login: string) => boolean
@@ -24,6 +27,9 @@ export type SessionGuardOptions = {
 const PUBLIC_PATHS = new Set(['/api/config', '/api/health', '/api/openapi.json'])
 const AUTH_PREFIX = '/api/auth/'
 const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']
+const READS = ['GET', 'HEAD']
+/** Only this app's tokens; any other `Authorization` is ignored and the cookie decides. */
+const TOKEN_HEADER = /^bearer +(bud_.*)$/i
 
 const users = new WeakMap<Request, User>()
 
@@ -33,6 +39,11 @@ export const userOf = (request: Request): User | undefined => users.get(request)
 function guarded(path: string): boolean {
   if (path !== '/api' && !path.startsWith('/api/')) return false
   return !PUBLIC_PATHS.has(path) && !path.startsWith(AUTH_PREFIX)
+}
+
+/** Where a token is refused: the sign-in routes and the account's own, its tokens and its deletion among them. */
+function sessionOnly(path: string): boolean {
+  return path.startsWith(AUTH_PREFIX) || path === '/api/account' || path.startsWith('/api/account/')
 }
 
 export function sessionGuard(options: SessionGuardOptions) {
@@ -45,13 +56,34 @@ export function sessionGuard(options: SessionGuardOptions) {
       return problemResponse({ status, type, title, detail })
     }
 
-    // The path the router matches on, which the hook's type leaves out. Missing, it is guarded.
-    const path = 'path' in context && typeof context.path === 'string' ? context.path : '/api'
-    if (!guarded(path)) return undefined
+    // The path the router matches on, which the hook's type leaves out. Missing, it is guarded and takes no token.
+    const matched = 'path' in context && typeof context.path === 'string' ? context.path : undefined
+    const token = TOKEN_HEADER.exec(request.headers.get('authorization') ?? '')?.[1]
+    if (token !== undefined && (matched === undefined || sessionOnly(matched))) {
+      return refuse(401, 'unauthorized', 'This path takes a session, not a token.')
+    }
+    if (!guarded(matched ?? '/api')) return undefined
 
     const origin = request.headers.get('origin')
     if (WRITES.includes(request.method) && origin !== null && origin !== options.origin) {
       return refuse(403, 'forbidden_origin', 'A write from another origin is refused.')
+    }
+
+    const admit = (user: User) => {
+      if (!options.isAllowed(user.login)) {
+        return refuse(403, 'not_allowed', 'This GitHub account is not on the allowlist.')
+      }
+      users.set(request, user)
+      return undefined
+    }
+
+    if (token !== undefined) {
+      const found = await options.tokens.resolve(token)
+      if (found === null) return refuse(401, 'unauthorized', 'The token is unknown or revoked.')
+      if (found.scope !== 'write' && !READS.includes(request.method)) {
+        return refuse(403, 'token_read_only', 'This token only reads.')
+      }
+      return admit(found.user)
     }
 
     const { response, headers } = await options.auth.api.getSession({
@@ -64,10 +96,6 @@ export function sessionGuard(options: SessionGuardOptions) {
     if (response === null) return refuse(401, 'unauthorized', 'Sign in with GitHub.')
 
     const { id, name, image, githubLogin } = response.user
-    if (!options.isAllowed(githubLogin)) {
-      return refuse(403, 'not_allowed', 'This GitHub account is not on the allowlist.')
-    }
-    users.set(request, { id, login: githubLogin, name, image: image ?? null })
-    return undefined
+    return admit({ id, login: githubLogin, name, image: image ?? null })
   })
 }

@@ -15,6 +15,7 @@ import * as schema from '../src/db/auth-schema.ts'
 import { createDatabase } from '../src/db/client.ts'
 import type { Database } from '../src/db/client.ts'
 import { createHostedApp } from '../src/http/app.ts'
+import { createTokenService } from '../src/tokens/service.ts'
 
 const ORIGIN = 'https://draw.example.com'
 const SECRET = 'test-secret-of-enough-length-0123456789'
@@ -60,6 +61,7 @@ beforeAll(async () => {
     isAllowed,
     origin: ORIGIN,
     signup: 'allowlist',
+    tokens: createTokenService({ db: store.db, clock: Date.now }),
     workspaceFor: () => {
       throw new Response(null, { status: 501 })
     },
