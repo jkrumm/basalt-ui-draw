@@ -70,6 +70,10 @@ const HOSTED_REQUIRED = [
   'GITHUB_CLIENT_SECRET',
 ] as const
 
+/** postgres.js throws with the whole URL, password included, so a bad one is refused here, unquoted. */
+const isPostgresUrl = (value: string) =>
+  URL.canParse(value) && /^postgres(ql)?:$/.test(new URL(value).protocol)
+
 /** An origin and nothing else: a path would move Better Auth's routes. */
 const isOrigin = (value: string) =>
   URL.canParse(value) &&
@@ -106,6 +110,9 @@ const schema = z
     if (env.DRAW_MODE === 'hosted') {
       for (const name of HOSTED_REQUIRED) {
         if (env[name] === undefined) issue(name, 'hosted mode needs it')
+      }
+      if (env.DATABASE_URL !== undefined && !isPostgresUrl(env.DATABASE_URL)) {
+        issue('DATABASE_URL', 'a postgres:// URL; percent-encode the password')
       }
       const url = env.BETTER_AUTH_URL
       if (url !== undefined && !isOrigin(url)) {
