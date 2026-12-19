@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: The UI-free core parses, validates and serialises a .excalidraw file byte-identically, outlines a drawing as compact text, extracts its text and hashes its scene (parseDrawing, validateDrawing, serialiseDrawing, outlineDrawing, extractText, sceneHash).
+time: 2026-12-19T14:46:48.097584+01:00
