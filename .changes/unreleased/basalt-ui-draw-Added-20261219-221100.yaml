@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A home page of the drawings in the React part (DrawHome, useHomeModel) lists them as cards with lazy previews or as a table, sorted by last change or name and filtered by name, with the tree's favourites and the recently opened drawings (recordOpened) on top, and an empty state that starts the first one. It needs basalt-ui 3.36.0.
+time: 2026-12-19T22:11:00.000000+01:00

@@ -113,7 +113,7 @@ function resolve(ids: readonly string[], listing: Listing): Resolved {
 }
 
 export function createDrawActions(draw: DrawContextValue): DrawActions {
-  const { workspace, prefs, session } = draw
+  const { workspace, prefs, recents, session } = draw
   const stale = (): void => session.listStale.emit()
 
   async function relocate(
@@ -146,6 +146,10 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
     const before = prefs.get()
     const after = rewritePrefs(before, renamed)
     if (after !== before) prefs.set(after)
+    const opened = recents.get()
+    if (opened.some(({ id }) => renamed(id) !== id)) {
+      recents.set(opened.map((entry) => ({ ...entry, id: renamed(entry.id) })))
+    }
 
     const folders = session.folders.get()
     if ([...folders].some((path) => renamed(path) !== path)) {

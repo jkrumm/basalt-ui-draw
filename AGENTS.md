@@ -98,6 +98,10 @@ bumps the minor.
   drawing and library files by extension on the host element; a picture with an embedded scene is left to the editor,
   which loads that scene. `ExportDialog` is rendered outside the editor's menu (the menu unmounts when it closes) and its
   `.excalidraw` file skips the export transforms.
+- **Home** (`DrawHome`, `src/react/home`): its favourites are the tree's (`treePrefs('draw')`), one list. A route that
+  opens a drawing calls `recordOpened(id)` from an effect under the `DrawProvider`, whose storage the recents then use.
+  Like the chrome, its basalt parts (`page`, `table`, `controls`, `ui/{button,card,dialog,document-list,input,menu,
+  segmented,skeleton}`) are imports a host's Tailwind must be told of.
 - **The chrome** (`src/react/chrome`) is a child of the editor, so the engine's own menu, footer and welcome screen are
   the ones replaced, and it reaches the editor through the `engine` and `api` that `DrawCanvas` hands it, never an
   import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's
@@ -117,7 +121,7 @@ bumps the minor.
 - `bunfig.toml` lets the owner's own packages (`basalt-ui`, `basalt-config`, `basalt-server`) install without the 3-day
   hold; every other package keeps the global cooldown.
 
-<!-- basalt:begin 3.35.0 -->
+<!-- basalt:begin 3.36.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 

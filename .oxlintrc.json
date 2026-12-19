@@ -1,17 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "extends": [
-    "./.oxlintrc.basalt.json"
-  ],
-  "plugins": [
-    "react",
-    "typescript",
-    "import",
-    "unicorn",
-    "jsx-a11y",
-    "promise",
-    "oxc"
-  ],
+  "extends": ["./.oxlintrc.basalt.json"],
+  "plugins": ["react", "typescript", "import", "unicorn", "jsx-a11y", "promise", "oxc"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -43,27 +33,20 @@
   ],
   "overrides": [
     {
-      "files": [
-        "scripts/**",
-        "packages/*/scripts/**"
-      ],
+      "files": ["scripts/**", "packages/*/scripts/**"],
       "rules": {
         "no-console": "off"
       }
     },
     {
-      "files": [
-        "**/tests/**"
-      ],
+      "files": ["**/tests/**"],
       "rules": {
         "no-console": "off",
         "unicorn/consistent-function-scoping": "off"
       }
     },
     {
-      "files": [
-        "**/basalt.tokens.ts"
-      ],
+      "files": ["**/basalt.tokens.ts"],
       "rules": {
         "import/no-default-export": "off"
       }
@@ -71,9 +54,7 @@
   ],
   "settings": {
     "shadcn": {
-      "themeImports": [
-        "^basalt-ui/"
-      ]
+      "themeImports": ["^basalt-ui/"]
     },
     "jsx-a11y": {
       "components": {
@@ -216,7 +197,10 @@
         "Tooltip": "div",
         "Tree": "div",
         "VirtualList": "div",
-        "RichTooltip": "div"
+        "RichTooltip": "div",
+        "DocumentTabs": "div",
+        "RecentList": "div",
+        "RevisionList": "div"
       }
     }
   }

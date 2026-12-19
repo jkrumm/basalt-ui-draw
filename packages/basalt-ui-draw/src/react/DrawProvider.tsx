@@ -10,6 +10,7 @@ import type { TreePrefs } from 'basalt-ui/ui/tree'
 import { createContext, useContext, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { DrawingId, Rev, Workspace } from '../core/index.js'
+import { recentStore } from './home/recent.js'
 
 /** Where a host keeps the thumbnails of drawings, by the rev they were drawn from. */
 export interface PreviewStore {
@@ -92,6 +93,8 @@ export interface DrawContextValue {
    * `storage` of the first provider to mount wins for the key.
    */
   prefs: TreePrefs
+  /** The recently opened drawings; `recordOpened` writes it, a move rewrites it. */
+  recents: ReturnType<typeof recentStore>
   session: DrawSession
 }
 
@@ -106,6 +109,7 @@ export function DrawProvider(props: DrawProviderProps): ReactElement {
     workspace,
     hrefFor,
     prefs: treePrefs(TREE_PREFS_KEY, storage === undefined ? {} : { storage }),
+    recents: recentStore(storage),
     session,
     ...(previews !== undefined && { previews }),
     ...(storage !== undefined && { storage }),
