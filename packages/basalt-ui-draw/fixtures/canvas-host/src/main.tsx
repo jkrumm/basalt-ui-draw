@@ -1,6 +1,7 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, Suspense, lazy, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { DrawCanvas } from '../../../src/react/DrawCanvas.tsx'
+import './parts.ts'
 import './styles.css'
 
 type View = 'home' | 'canvas'
@@ -9,18 +10,44 @@ const exposeApi = (api: unknown): void => {
   Object.assign(window, { canvasApi: api })
 }
 
+const params = new URLSearchParams(location.search)
+
+// A host's menu item is an element of the editor's own MainMenu, which a host imports lazily as the canvas does.
+const HostItem = lazy(async () => {
+  const { MainMenu } = await import('@excalidraw/excalidraw')
+  return {
+    default: () => (
+      <MainMenu.Item onSelect={() => Object.assign(window, { hostItemRan: true })}>
+        Host item
+      </MainMenu.Item>
+    ),
+  }
+})
+
+const chrome = params.has('chrome')
+  ? params.has('extras')
+    ? {
+        menuExtra: (
+          <Suspense fallback={null}>
+            <HostItem />
+          </Suspense>
+        ),
+        topRightExtra: <span data-testid="host-top-right">Host top right</span>,
+        footerExtra: <span data-testid="host-footer">Host footer</span>,
+      }
+    : {}
+  : undefined
+
 function Bare() {
   return (
     <div className="fixed inset-0">
-      <DrawCanvas onApi={exposeApi} />
+      <DrawCanvas onApi={exposeApi} chrome={chrome} />
     </div>
   )
 }
 
 function Host() {
-  const [view, setView] = useState<View>(
-    new URLSearchParams(location.search).get('view') === 'canvas' ? 'canvas' : 'home',
-  )
+  const [view, setView] = useState<View>(params.get('view') === 'canvas' ? 'canvas' : 'home')
   return (
     <main className="flex h-screen flex-col gap-4 p-8">
       <nav className="flex gap-2">
@@ -35,15 +62,13 @@ function Host() {
         <p>A route that does not mount the canvas.</p>
       ) : (
         <div className="min-h-0 flex-1">
-          <DrawCanvas onApi={exposeApi} />
+          <DrawCanvas onApi={exposeApi} chrome={chrome} />
         </div>
       )}
     </main>
   )
 }
 
-const bare = new URLSearchParams(location.search).has('bare')
-
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{bare ? <Bare /> : <Host />}</StrictMode>,
+  <StrictMode>{params.has('bare') ? <Bare /> : <Host />}</StrictMode>,
 )

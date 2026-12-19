@@ -1,0 +1,53 @@
+// The editor's main menu, cut down to what this tool keeps: find, help, reset, the page colour and the look. Files,
+// export, the command palette, the scheme and collaboration are the app's or other parts'.
+
+import { useControl } from 'basalt-ui'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import type { ReactElement, ReactNode } from 'react'
+import type { Engine } from '../canvas/engine.js'
+import { look } from '../theme/look.js'
+
+export interface DrawMainMenuProps {
+  engine: Engine
+  api: ExcalidrawImperativeAPI | null
+  menuExtra?: ReactNode | undefined
+}
+
+/**
+ * Empties the scene as one undo step: the engine's own clear confirms first and cannot be undone. The scene is
+ * left with no element at all (not deleted ones), which is what shows the welcome screen again.
+ */
+export function resetDrawing(
+  api: Pick<ExcalidrawImperativeAPI, 'updateScene'>,
+  engine: Pick<Engine, 'CaptureUpdateAction'>,
+): void {
+  api.updateScene({
+    elements: [],
+    appState: { selectedElementIds: {}, showWelcomeScreen: true },
+    captureUpdate: engine.CaptureUpdateAction.IMMEDIATELY,
+  })
+}
+
+export function DrawMainMenu({ engine, api, menuExtra }: DrawMainMenuProps): ReactElement {
+  const { MainMenu } = engine
+  const [value] = useControl(look)
+  const handDrawn = value === 'hand-drawn'
+  return (
+    <MainMenu>
+      <MainMenu.DefaultItems.SearchMenu />
+      <MainMenu.DefaultItems.Help />
+      <MainMenu.Item onSelect={() => api !== null && resetDrawing(api, engine)}>
+        Reset the drawing
+      </MainMenu.Item>
+      <MainMenu.DefaultItems.ChangeCanvasBackground />
+      <MainMenu.Separator />
+      <MainMenu.Item
+        selected={handDrawn}
+        onSelect={() => look.set(handDrawn ? 'clean' : 'hand-drawn')}
+      >
+        Look: clean or hand-drawn
+      </MainMenu.Item>
+      {menuExtra}
+    </MainMenu>
+  )
+}

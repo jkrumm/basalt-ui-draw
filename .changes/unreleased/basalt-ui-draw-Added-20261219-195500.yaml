@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: The editor's main menu, toolbar, properties panel, footer, top-right corner and welcome screen are basalt-ui's; `DrawCanvas` takes a `chrome` prop whose `menuExtra`, `topRightExtra` and `footerExtra` slots let a host add to them without editing the chrome
+time: 2026-12-19T19:55:00.000000+00:00

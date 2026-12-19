@@ -1,5 +1,6 @@
 export * from './actions.js'
 export * from './canvas/extensions.js'
+export type { DrawChromeProps } from './chrome/slots.js'
 export * from './DrawCanvas.js'
 export * from './DrawDocument.js'
 export * from './DrawProvider.js'

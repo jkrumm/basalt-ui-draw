@@ -10,6 +10,9 @@ import type { ReactElement, ReactNode } from 'react'
 import { DEFAULT_ASSET_PATH, loadEngine, resetEngine } from './canvas/engine.js'
 import type { Engine } from './canvas/engine.js'
 import { mergeCanvasProps } from './canvas/extensions.js'
+import { DrawChrome } from './chrome/DrawChrome.js'
+import { chromeCanvasProps } from './chrome/slots.js'
+import type { DrawChromeProps } from './chrome/slots.js'
 import { enterEditor } from './canvas/isolation.js'
 import { applyLook, look } from './theme/look.js'
 
@@ -19,6 +22,8 @@ export interface DrawCanvasProps {
   onApi?: ((api: ExcalidrawImperativeAPI | null) => void) | undefined
   /** More props for the editor; `mergeCanvasProps` combines the parts' own. */
   excalidrawProps?: Partial<ExcalidrawProps> | undefined
+  /** The basalt chrome: menu, toolbar, properties panel, footer and welcome screen. Absent: the editor's own. */
+  chrome?: DrawChromeProps | undefined
   /** The editor's children (a menu, a welcome screen): elements of the engine's own components. */
   children?: ReactNode | undefined
   /** Where the host serves the editor's fonts; `scripts/copy-fonts.mjs` fills it. Read once: the first mount's value is the page's. */
@@ -40,6 +45,7 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
     initialData,
     onApi,
     excalidrawProps,
+    chrome,
     children,
     assetPath = DEFAULT_ASSET_PATH,
     className,
@@ -92,6 +98,7 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
           initialData={initialData}
           onApi={onApi}
           excalidrawProps={excalidrawProps}
+          chrome={chrome}
         >
           {children}
         </Editor>
@@ -102,7 +109,7 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
 
 type EditorProps = Pick<
   DrawCanvasProps,
-  'initialData' | 'onApi' | 'excalidrawProps' | 'children'
+  'initialData' | 'onApi' | 'excalidrawProps' | 'chrome' | 'children'
 > & {
   engine: Engine
 }
@@ -112,6 +119,7 @@ function Editor({
   initialData,
   onApi,
   excalidrawProps,
+  chrome,
   children,
 }: EditorProps): ReactElement {
   const { Excalidraw } = engine
@@ -122,15 +130,24 @@ function Editor({
   useEffect(() => {
     if (loaded !== null) applyLook(loaded, engine, value)
   }, [loaded, engine, value])
-  const props = mergeCanvasProps(excalidrawProps ?? {}, {
-    ...(initialData === undefined ? {} : { initialData }),
-    // the editor applies its own dark filter to the canvas; basalt's variables switch the chrome themselves
-    ...(scheme === undefined ? {} : { theme: scheme }),
-    onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => {
-      if (api === null) setLoaded(null)
-      onApi?.(api)
+  const props = mergeCanvasProps(
+    excalidrawProps ?? {},
+    chrome === undefined ? {} : chromeCanvasProps(chrome),
+    {
+      ...(initialData === undefined ? {} : { initialData }),
+      // the editor applies its own dark filter to the canvas; basalt's variables switch the chrome themselves
+      ...(scheme === undefined ? {} : { theme: scheme }),
+      onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => {
+        if (api === null) setLoaded(null)
+        onApi?.(api)
+      },
+      onInitialize: (api: ExcalidrawImperativeAPI) => setLoaded(api),
     },
-    onInitialize: (api: ExcalidrawImperativeAPI) => setLoaded(api),
-  })
-  return <Excalidraw {...props}>{children}</Excalidraw>
+  )
+  return (
+    <Excalidraw {...props}>
+      {chrome !== undefined && <DrawChrome engine={engine} api={loaded} {...chrome} />}
+      {children}
+    </Excalidraw>
+  )
 }

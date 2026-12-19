@@ -68,6 +68,11 @@ bumps the minor.
   `mergeCanvasProps` throw). The editor's export cannot draw it (spike M5), so `registerNoteCardExport(host)` swaps each card
   for a PNG title card in the export copy only; its transform is synchronous, so every export path of a host awaits `prepare(elements)` and then calls `runExportTransforms`; the editor's own export menu does neither.
   `NOTE_CARD_EXPORT` is the spike's outcome and `tests/browser/notecard-browser.test.ts` fails if the spike table differs.
+- **The chrome** (`src/react/chrome`) is a child of the editor, so the engine's own menu, footer and welcome screen are
+  the ones replaced, and it reaches the editor through the `engine` and `api` that `DrawCanvas` hands it, never an
+  import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's
+  popup. A host's Tailwind needs the basalt parts the chrome imports (`fixtures/canvas-host/src/parts.ts` lists them,
+  because `basalt()` reads only the imports under its Vite root).
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in
