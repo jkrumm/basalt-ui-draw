@@ -1,6 +1,6 @@
 import '../setup/dom'
-import { beforeEach, describe, expect, test } from 'bun:test'
-import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { DrawProvider, DrawTree } from '../../src/react/index.js'
 import { seed, spied, storage } from './support.js'
 import type { Spied } from './support.js'
@@ -50,6 +50,11 @@ async function type(input: HTMLElement, value: string): Promise<void> {
 beforeEach(() => {
   storage.clear()
   ws = spied()
+})
+
+// dom.ts wires cleanup only for the file that imports it first; each file owns its own.
+afterEach(() => {
+  cleanup()
 })
 
 describe('the drawing tree', () => {

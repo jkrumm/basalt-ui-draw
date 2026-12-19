@@ -1,7 +1,15 @@
 import '../setup/dom'
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test'
 import { ToastHost } from 'basalt-ui/page'
-import { act, fireEvent, render, renderHook, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { treePrefs } from 'basalt-ui/ui/tree'
 import type { ReactNode } from 'react'
 import {
@@ -54,6 +62,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   unsubscribe()
   jest.useRealTimers()
 })
