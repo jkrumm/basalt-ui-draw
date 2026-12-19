@@ -1,0 +1,450 @@
+import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { applyOps, parseDrawing, validateDrawing } from '../../src/core/index.ts'
+import type { ApplyOptions, DrawingElement, DrawingFile, DrawingOp } from '../../src/core/index.ts'
+
+/** Deterministic options: ids id-1, id-2, ...; a counter for random; a fixed clock. */
+let started = 0
+
+/** Each call without a start gets its own run of random numbers, so two calls never share a nonce. */
+function options(start = ++started * 1000): ApplyOptions {
+  let id = 0
+  let step = start
+  return {
+    ids: () => 'id-' + ++id,
+    random: () => (++step * 0.0137) % 1,
+    now: () => 1_800_000_000_000,
+  }
+}
+
+function empty(): DrawingFile {
+  return { type: 'excalidraw', version: 2, elements: [], appState: {}, files: {} }
+}
+
+function run(doc: DrawingFile, ops: DrawingOp[], opts: ApplyOptions = options()): DrawingFile {
+  const result = applyOps(doc, ops, opts)
+  if (!result.ok) throw new Error(JSON.stringify(result.errors))
+  return result.doc
+}
+
+function find(doc: DrawingFile, id: string): DrawingElement {
+  const element = doc.elements.find((e) => e.id === id)
+  if (element === undefined) throw new Error('no element ' + id)
+  return element
+}
+
+/** A at (100,100), B at (400,100), both 160 x 80, A labelled "Login", joined by AR. */
+function flow(): DrawingFile {
+  return run(empty(), [
+    { op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100, text: 'Login' },
+    { op: 'add', type: 'rectangle', id: 'B', x: 400, y: 100 },
+    { op: 'connect', from: 'A', to: 'B', id: 'AR' },
+  ])
+}
+
+describe('add', () => {
+  test('add a rectangle with label "Login" at (100,100): a centred bound text, version 1', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100, text: 'Login' },
+    ])
+    const rect = find(doc, 'A')
+    expect(rect.version).toBe(1)
+    expect(rect.width).toBe(160)
+    expect(rect.height).toBe(80)
+    const label = doc.elements[1] as DrawingElement
+    expect(label.type).toBe('text')
+    expect(label['containerId']).toBe('A')
+    expect(label.width).toBe(60)
+    expect(label.height).toBe(25)
+    expect(label.x).toBe(150)
+    expect(label.y).toBe(127.5)
+    expect(label['text']).toBe('Login')
+    expect(rect['boundElements']).toEqual([{ id: label.id, type: 'text' }])
+  })
+
+  test('a new element carries the defaults, a seed, a nonce and index null', () => {
+    const doc = run(empty(), [{ op: 'add', type: 'ellipse', id: 'E', x: 0, y: 0 }])
+    const e = find(doc, 'E')
+    expect(e).toMatchObject({
+      angle: 0,
+      strokeColor: '#1e1e1e',
+      backgroundColor: 'transparent',
+      fillStyle: 'solid',
+      strokeWidth: 2,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      groupIds: [],
+      frameId: null,
+      index: null,
+      link: null,
+      locked: false,
+      isDeleted: false,
+      updated: 1_800_000_000_000,
+    })
+    expect(Number.isInteger(e['seed'])).toBe(true)
+    expect(e.versionNonce).toBeGreaterThanOrEqual(1)
+    expect(e.versionNonce).toBeLessThanOrEqual(2147483647)
+  })
+
+  test('a text element is sized from its longest line and line count', () => {
+    const doc = run(empty(), [{ op: 'add', type: 'text', id: 'T', x: 10, y: 20, text: 'ab\nabcd' }])
+    expect(find(doc, 'T')).toMatchObject({
+      width: 48,
+      height: 50,
+      containerId: null,
+      originalText: 'ab\nabcd',
+      fontSize: 20,
+      fontFamily: 2,
+      lineHeight: 1.25,
+    })
+  })
+
+  test('an arrow and a line get points, an arrowhead only on the arrow; a frame takes its name', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'arrow', id: 'R', x: 0, y: 0, width: 50, height: 20 },
+      { op: 'add', type: 'line', id: 'L', x: 0, y: 0 },
+      { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, text: 'Auth' },
+    ])
+    expect(find(doc, 'R')).toMatchObject({
+      points: [
+        [0, 0],
+        [50, 20],
+      ],
+      endArrowhead: 'arrow',
+      startBinding: null,
+    })
+    expect(find(doc, 'L')).toMatchObject({
+      points: [
+        [0, 0],
+        [160, 0],
+      ],
+      endArrowhead: null,
+    })
+    expect(find(doc, 'F')['name']).toBe('Auth')
+  })
+
+  test('style overrides the defaults, per call and per operation', () => {
+    const doc = run(
+      empty(),
+      [
+        {
+          op: 'add',
+          type: 'rectangle',
+          id: 'A',
+          x: 0,
+          y: 0,
+          text: 'x',
+          style: { strokeColor: '#f00' },
+        },
+        { op: 'add', type: 'rectangle', id: 'B', x: 0, y: 0 },
+      ],
+      { ...options(), style: { roughness: 2 } },
+    )
+    expect(find(doc, 'A')).toMatchObject({ strokeColor: '#f00', roughness: 2 })
+    expect(find(doc, 'B')).toMatchObject({ strokeColor: '#1e1e1e', roughness: 2 })
+    expect(doc.elements[1]).toMatchObject({ strokeColor: '#f00' })
+  })
+
+  test('generated ids are 21 characters of A-Za-z0-9_- and regenerated on a clash', () => {
+    const doc = run(empty(), [{ op: 'add', type: 'rectangle', x: 0, y: 0 }], { random: () => 0.5 })
+    expect(find(doc, doc.elements[0]!.id).id).toMatch(/^[A-Za-z0-9_-]{21}$/)
+    const values = ['A', 'A', 'B']
+    const clash = run(
+      run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }]),
+      [{ op: 'add', type: 'rectangle', x: 0, y: 0 }],
+      { ids: () => values.shift() ?? 'Z' },
+    )
+    expect(clash.elements.map((e) => e.id)).toEqual(['A', 'B'])
+  })
+})
+
+describe('connect', () => {
+  test('connect A (100,100,160,80) to B (400,100,160,80): an arrow cut at both edges, both shapes bumped', () => {
+    const before = run(empty(), [
+      { op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100 },
+      { op: 'add', type: 'rectangle', id: 'B', x: 400, y: 100 },
+    ])
+    const a0 = find(before, 'A')
+    const b0 = find(before, 'B')
+    const doc = run(before, [{ op: 'connect', from: 'A', to: 'B', id: 'AR' }])
+    const arrow = find(doc, 'AR')
+    expect(arrow).toMatchObject({
+      type: 'arrow',
+      x: 268,
+      y: 140,
+      width: 124,
+      height: 0,
+      points: [
+        [0, 0],
+        [124, 0],
+      ],
+      version: 1,
+      startBinding: { elementId: 'A', focus: 0, gap: 8 },
+      endBinding: { elementId: 'B', focus: 0, gap: 8 },
+    })
+    for (const [id, old] of [
+      ['A', a0],
+      ['B', b0],
+    ] as const) {
+      const shape = find(doc, id)
+      expect(shape.version).toBe(old.version + 1)
+      expect(shape.versionNonce).not.toBe(old.versionNonce)
+      expect(shape['boundElements']).toEqual([{ id: 'AR', type: 'arrow' }])
+    }
+  })
+
+  test('a connect label is a text centred on the arrow', () => {
+    const doc = run(flow(), [
+      { op: 'add', type: 'rectangle', id: 'C', x: 700, y: 100 },
+      { op: 'connect', from: 'B', to: 'C', id: 'BC', label: 'ok' },
+    ])
+    const arrow = find(doc, 'BC')
+    const label = find(doc, (arrow['boundElements'] as { id: string }[])[0]!.id)
+    expect(label).toMatchObject({ containerId: 'BC', text: 'ok', width: 24, height: 25 })
+    expect(label.x).toBe(arrow.x + arrow.width / 2 - 12)
+    expect(label.y).toBe(arrow.y - 12.5)
+  })
+
+  test('an arrow to a diamond and an ellipse is cut at their outline', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'diamond', id: 'D', x: 0, y: 0, width: 100, height: 100 },
+      { op: 'add', type: 'ellipse', id: 'E', x: 300, y: 0, width: 100, height: 100 },
+      { op: 'connect', from: 'D', to: 'E', id: 'AR' },
+    ])
+    expect(find(doc, 'AR')).toMatchObject({ x: 108, y: 50, width: 184, height: 0 })
+  })
+
+  test('a connect end that is a text or an arrow is refused', () => {
+    const doc = run(flow(), [{ op: 'add', type: 'text', id: 'T', x: 0, y: 0, text: 'n' }])
+    for (const end of ['T', 'AR']) {
+      const result = applyOps(doc, [{ op: 'connect', from: 'A', to: end }])
+      expect(result.ok).toBe(false)
+    }
+  })
+})
+
+describe('move', () => {
+  test('move A by dx 50: A and its label move, the arrow is re-cut', () => {
+    const doc = run(flow(), [{ op: 'move', ids: ['A'], dx: 50, dy: 0 }])
+    const label = doc.elements[1] as DrawingElement
+    expect(find(doc, 'A').x).toBe(150)
+    expect(label.x).toBe(200)
+    const arrow = find(doc, 'AR')
+    expect(arrow.x).toBe(318)
+    expect(arrow.width).toBe(74)
+    expect(arrow['points']).toEqual([
+      [0, 0],
+      [74, 0],
+    ])
+    expect(arrow.version).toBe(2)
+  })
+
+  test('moving an arrow with both of its shapes moves it rigidly', () => {
+    const doc = run(flow(), [{ op: 'move', ids: ['A', 'B', 'AR'], dx: 10, dy: 20 }])
+    expect(find(doc, 'AR')).toMatchObject({ x: 278, y: 160, width: 124 })
+    expect(find(doc, 'AR').version).toBe(2)
+  })
+
+  test('moving a frame moves what it holds', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'frame', id: 'F', x: 0, y: 0 },
+      { op: 'add', type: 'rectangle', id: 'R', x: 10, y: 10 },
+      { op: 'update', id: 'R', set: { frameId: 'F' } },
+      { op: 'move', ids: ['F'], dx: 5, dy: 5 },
+    ])
+    expect(find(doc, 'R')).toMatchObject({ x: 15, y: 15 })
+  })
+})
+
+describe('delete', () => {
+  test('delete of A tombstones A and its label only; the arrow is unbound and bumped', () => {
+    const before = flow()
+    const doc = run(before, [{ op: 'delete', id: 'A' }])
+    expect(doc.elements.filter((e) => e.isDeleted).map((e) => e.id)).toEqual([
+      'A',
+      (doc.elements[1] as DrawingElement).id,
+    ])
+    const arrow = find(doc, 'AR')
+    expect(arrow['startBinding']).toBeNull()
+    expect(arrow['endBinding']).toEqual({ elementId: 'B', focus: 0, gap: 8 })
+    expect(arrow.version).toBe(find(before, 'AR').version + 1)
+    expect(find(doc, 'B').isDeleted).toBe(false)
+  })
+
+  test('delete of an arrow tombstones it and takes it off its shapes', () => {
+    const doc = run(flow(), [{ op: 'delete', id: 'AR' }])
+    expect(find(doc, 'AR').isDeleted).toBe(true)
+    expect(find(doc, 'A')['boundElements']).toEqual([expect.objectContaining({ type: 'text' })])
+    expect(find(doc, 'B')['boundElements']).toEqual([])
+  })
+
+  test('the result is a valid file', () => {
+    expect(validateDrawing(run(flow(), [{ op: 'delete', id: 'A' }]))).toEqual([])
+  })
+})
+
+describe('update', () => {
+  test('applying the same update twice bumps once', () => {
+    const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
+    const update: DrawingOp = { op: 'update', id: 'A', set: { x: 5, strokeColor: '#f00' } }
+    const once = applyOps(base, [update], options())
+    if (!once.ok) throw new Error('once')
+    const twice = applyOps(once.doc, [update], options())
+    if (!twice.ok) throw new Error('twice')
+    expect(find(once.doc, 'A').version).toBe(2)
+    expect(find(twice.doc, 'A').version).toBe(2)
+    expect(find(twice.doc, 'A').versionNonce).toBe(find(once.doc, 'A').versionNonce)
+    expect(twice.changed).toEqual([])
+    expect(once.changed).toEqual(['A'])
+  })
+
+  test('it cannot set id, type, version or versionNonce', () => {
+    const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
+    for (const key of ['id', 'type', 'version', 'versionNonce']) {
+      expect(applyOps(base, [{ op: 'update', id: 'A', set: { [key]: 9 } }]).ok).toBe(false)
+    }
+  })
+
+  test('new text of a bound text keeps originalText, size and place in step', () => {
+    const doc = run(flow(), [
+      { op: 'update', id: (flow().elements[1] as DrawingElement).id, set: { text: 'Sign in' } },
+    ])
+    const label = doc.elements[1] as DrawingElement
+    expect(label).toMatchObject({ text: 'Sign in', originalText: 'Sign in', width: 84, x: 138 })
+  })
+})
+
+describe('label', () => {
+  test('it adds, replaces and removes a bound text', () => {
+    let doc = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100 }])
+    doc = run(doc, [{ op: 'label', id: 'A', text: 'One' }])
+    expect(doc.elements).toHaveLength(2)
+    doc = run(doc, [{ op: 'label', id: 'A', text: 'Three' }])
+    expect(doc.elements).toHaveLength(2)
+    expect(doc.elements[1]).toMatchObject({ text: 'Three', x: 150, width: 60 })
+    doc = run(doc, [{ op: 'label', id: 'A', text: '' }])
+    expect(doc.elements[1]!.isDeleted).toBe(true)
+    expect(find(doc, 'A')['boundElements']).toEqual([])
+  })
+
+  test('the same text again changes nothing', () => {
+    const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0, text: 'Hi' }])
+    const result = applyOps(base, [{ op: 'label', id: 'A', text: 'Hi' }], options())
+    expect(result.ok && result.changed).toEqual([])
+  })
+
+  test('a text cannot carry a label', () => {
+    const base = run(empty(), [{ op: 'add', type: 'text', id: 'T', x: 0, y: 0, text: 'n' }])
+    expect(applyOps(base, [{ op: 'label', id: 'T', text: 'x' }]).ok).toBe(false)
+  })
+})
+
+describe('group', () => {
+  test('it appends the group id to each element and its label', () => {
+    const doc = run(flow(), [
+      { op: 'group', ids: ['A', 'B'], groupId: 'G' },
+      { op: 'group', ids: ['A'], groupId: 'H' },
+    ])
+    expect(find(doc, 'A')['groupIds']).toEqual(['G', 'H'])
+    expect(find(doc, 'B')['groupIds']).toEqual(['G'])
+    expect((doc.elements[1] as DrawingElement)['groupIds']).toEqual(['G', 'H'])
+  })
+
+  test('a generated group id is a fresh id', () => {
+    const doc = run(flow(), [{ op: 'group', ids: ['A', 'B'] }])
+    expect(find(doc, 'A')['groupIds']).toEqual(find(doc, 'B')['groupIds'])
+    expect((find(doc, 'A')['groupIds'] as string[]).length).toBe(1)
+  })
+})
+
+describe('applyOps', () => {
+  test('an unknown id returns ok: false and the input is deep-equal to a copy taken before', () => {
+    const doc = flow()
+    const copy = JSON.parse(JSON.stringify(doc)) as DrawingFile
+    const result = applyOps(doc, [
+      { op: 'move', ids: ['A'], dx: 1, dy: 1 },
+      { op: 'delete', id: 'nope' },
+    ])
+    expect(result).toEqual({
+      ok: false,
+      errors: [{ index: 1, message: 'id: no element has the id "nope"' }],
+    })
+    expect(doc).toEqual(copy)
+  })
+
+  test('a successful call leaves the input untouched too', () => {
+    const doc = flow()
+    const copy = JSON.parse(JSON.stringify(doc)) as DrawingFile
+    run(doc, [
+      { op: 'move', ids: ['A'], dx: 1, dy: 1 },
+      { op: 'delete', id: 'B' },
+    ])
+    expect(doc).toEqual(copy)
+  })
+
+  test('all faults are listed with their index, and one bad operation applies none', () => {
+    const doc = empty()
+    const result = applyOps(doc, [
+      { op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 },
+      { op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 },
+      { op: 'add', type: 'blob' as 'text', x: 0, y: 0 },
+      { op: 'resize' } as unknown as DrawingOp,
+      { op: 'group', ids: [] },
+    ])
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors.map((e) => e.index)).toEqual([1, 2, 3, 4])
+    expect(result.errors[0]!.message).toContain('already used')
+    expect(doc.elements).toEqual([])
+  })
+
+  test('an operation may use an element an earlier one adds, and not one it deleted', () => {
+    expect(
+      applyOps(empty(), [
+        { op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 },
+        { op: 'delete', id: 'A' },
+        { op: 'label', id: 'A', text: 'x' },
+      ]).ok,
+    ).toBe(false)
+  })
+
+  test('changed lists every element added, changed or tombstoned once, in order', () => {
+    const result = applyOps(flow(), [{ op: 'move', ids: ['A'], dx: 5, dy: 0 }], options())
+    if (!result.ok) throw new Error('move')
+    expect(result.changed).toEqual(['A', result.doc.elements[1]!.id, 'AR'])
+  })
+
+  test('every touched element gets a new nonce in 1 to 2147483647 and the clock', () => {
+    const before = flow()
+    const result = applyOps(before, [{ op: 'move', ids: ['A'], dx: 5, dy: 0 }], options())
+    if (!result.ok) throw new Error('move')
+    for (const id of result.changed) {
+      const now = find(result.doc, id)
+      const old = find(before, id)
+      expect(now.version).toBe(old.version + 1)
+      expect(now.versionNonce).not.toBe(old.versionNonce)
+      expect(now.updated).toBe(1_800_000_000_000)
+    }
+  })
+
+  test('the same options give the same result', () => {
+    const ops: DrawingOp[] = [{ op: 'add', type: 'rectangle', x: 1, y: 2, text: 'a' }]
+    expect(run(empty(), ops, options(0))).toEqual(run(empty(), ops, options(0)))
+  })
+
+  test('the fixture round-trips through operations as a valid file', () => {
+    const text = readFileSync(join(import.meta.dir, '../fixtures/flow.excalidraw'), 'utf8')
+    const parsed = parseDrawing(text)
+    if (!parsed.ok) throw new Error('fixture')
+    const doc = run(parsed.doc, [
+      { op: 'move', ids: ['a1'], dx: 50, dy: 0 },
+      { op: 'label', id: 'ar1', text: 'sends' },
+      { op: 'delete', id: 'n1' },
+    ])
+    expect(validateDrawing(doc)).toEqual([])
+    expect(find(doc, 'ar1').x).toBe(318)
+    expect(find(doc, 'a1').version).toBe(3)
+  })
+})

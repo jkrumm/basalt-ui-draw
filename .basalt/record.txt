@@ -1,0 +1,3 @@
+# Every waived rule and every seam use in this app, one line each.
+# Written by `basalt-ui lint --stats`: commit it, never edit it by hand.
+waiver basalt/color-literal packages/basalt-ui-draw/src/core/ops.ts -- the default stroke is a value written into the .excalidraw file, not a UI colour: no basalt-ui gap
