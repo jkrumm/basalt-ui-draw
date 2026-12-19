@@ -10,6 +10,7 @@ import type {
   AppState,
   ExcalidrawImperativeAPI,
 } from '@excalidraw/excalidraw/types'
+import { notify } from 'basalt-ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { sceneHash } from '../../core/index.js'
 import type {
@@ -465,5 +466,15 @@ export function useAutosave(api: SaveApi | null, options: UseAutosaveOptions): U
   useEffect(() => saver.start(), [saver])
   useEffect(() => (api === null ? undefined : saver.attach(api)), [saver, api])
 
-  return { state, flush: saver.flush, retry: saver.flush, resolve: saver.resolve, pull: saver.pull }
+  const resolve = (choice: ConflictChoice): Promise<void> =>
+    saver.resolve(choice).catch((error: unknown) => {
+      // a throwing merge leaves the conflict open: the dialog stays, and the toast says why
+      const cause = error instanceof Error ? error.message : String(error)
+      notify('error', {
+        key: `draw-resolve:${options.id}`,
+        message: `The conflict did not resolve: ${cause}`,
+      })
+    })
+
+  return { state, flush: saver.flush, retry: saver.flush, resolve, pull: saver.pull }
 }

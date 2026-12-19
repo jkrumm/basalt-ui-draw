@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: When a conflict's merge fails, the conflict dialog stays open and a toast says why, where before nothing was shown.
+time: 2026-12-19T22:51:00.000000+01:00

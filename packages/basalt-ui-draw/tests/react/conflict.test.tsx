@@ -2,7 +2,7 @@ import '../setup/dom'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import type { Workspace } from '../../src/core/index.js'
-import type { UseAutosave } from '../../src/react/save/use-autosave.js'
+import type { SaveEngine, UseAutosave } from '../../src/react/save/use-autosave.js'
 import { spied } from './support.js'
 import {
   Host,
@@ -25,7 +25,7 @@ const settle = async (): Promise<void> => {
 }
 
 /** A drawing open in an editor with one local element, while a second writer saved another one behind it. */
-async function conflicted() {
+async function conflicted(engine: SaveEngine = fakeEngine().engine) {
   const { inner, rev, doc } = await seeded()
   const spy = spied(inner)
   const editor = fakeApi()
@@ -37,8 +37,9 @@ async function conflicted() {
       api={editor.api}
       initial={{ doc, rev }}
       clock={clock}
-      engine={fakeEngine().engine}
+      engine={engine}
       previews={recordingPreviews()}
+      toasts
       into={into}
     />,
   )
@@ -75,6 +76,24 @@ describe('a conflict', () => {
     await settle()
     expect(t.saves()).toBe(1)
     expect(ids(t.editor.elements())).toEqual(['local'])
+  })
+
+  test('a merge that throws keeps the conflict and says why', async () => {
+    const { engine } = fakeEngine()
+    const failing = {
+      ...engine,
+      reconcileElements: () => {
+        throw new Error('merge broke')
+      },
+    } as SaveEngine
+    const t = await conflicted(failing)
+    await act(async () => fireEvent.click(dialog().getByRole('button', { name: 'Merge' })))
+    await settle()
+    expect(t.into.current?.state.kind).toBe('conflict')
+    expect(dialog().getByText('This drawing changed elsewhere')).not.toBeNull()
+    expect(
+      (await dialog().findAllByText('The conflict did not resolve: merge broke')).length,
+    ).toBeGreaterThan(0)
   })
 
   test("Merge leaves both elements and saves once more, on the other side's rev", async () => {
