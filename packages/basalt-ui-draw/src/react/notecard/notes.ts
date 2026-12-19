@@ -33,9 +33,17 @@ export function knownNote(host: NoteHost, noteId: string): NoteContent | undefin
   return known.get(host)?.get(noteId)
 }
 
+/** The newest read of each note: an older answer that arrives late is not remembered. */
+const newest = new WeakMap<NoteHost, Map<string, number>>()
+
 /** Asks the host and remembers the answer (a missing note is forgotten). */
 export async function loadNote(host: NoteHost, noteId: string): Promise<NoteContent | undefined> {
+  const reads = newest.get(host) ?? new Map<string, number>()
+  newest.set(host, reads)
+  const mine = (reads.get(noteId) ?? 0) + 1
+  reads.set(noteId, mine)
   const note = await host.resolve(noteId)
+  if (reads.get(noteId) !== mine) return note
   const notes = known.get(host) ?? new Map<string, NoteContent>()
   known.set(host, notes)
   if (note === undefined) notes.delete(noteId)
@@ -62,13 +70,15 @@ export function useNote(host: NoteHost | undefined, noteId: string): NoteState {
   useEffect(() => {
     if (host === undefined) return
     let live = true
+    let latest = 0 // an answer applies only if no newer read began since
     const read = (): void => {
+      const mine = ++latest
       loadNote(host, noteId).then(
         (note) => {
-          if (live) setHeld({ host, noteId, state: resultOf(note) })
+          if (live && mine === latest) setHeld({ host, noteId, state: resultOf(note) })
         },
         () => {
-          if (!live) return
+          if (!live || mine !== latest) return
           setHeld((prev) =>
             prev.host === host && prev.noteId === noteId && prev.state.status === 'ready'
               ? prev

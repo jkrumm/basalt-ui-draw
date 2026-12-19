@@ -34,21 +34,24 @@ export interface TitleCard {
 /** Draws a title card and returns it as a PNG data URL. */
 export type CardPainter = (card: TitleCard) => string
 
-const MARKUP = [
-  /^#{1,6}\s+/,
-  /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/,
-  /^>\s?/,
-  /[*_`~]+/g,
-  /!?\[([^\]]*)\]\([^)]*\)/g,
-]
+const HEADING = /^#{1,6}\s+/
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/
+const QUOTE = /^>\s?/
+const LINK = /!?\[([^\]]*)\]\([^)]*\)/g
+const DOUBLE_SPAN = /(\*\*|__|~~)(\S(?:.*?\S)?)\1/g
+/** A single * or _ opens a span at the start of a word and closes it at the end of one: snake_case keeps its marks. */
+const SINGLE_SPAN = /(^|[^\w*_])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g
+const CODE_TICKS = /`+/g
 
 function plain(line: string): string {
   return line
-    .replace(MARKUP[4]!, '$1')
-    .replace(MARKUP[0]!, '')
-    .replace(MARKUP[1]!, '')
-    .replace(MARKUP[2]!, '')
-    .replace(MARKUP[3]!, '')
+    .replace(LINK, '$1')
+    .replace(HEADING, '')
+    .replace(LIST_ITEM, '')
+    .replace(QUOTE, '')
+    .replace(DOUBLE_SPAN, '$2')
+    .replace(SINGLE_SPAN, '$1$3')
+    .replace(CODE_TICKS, '')
     .trim()
 }
 

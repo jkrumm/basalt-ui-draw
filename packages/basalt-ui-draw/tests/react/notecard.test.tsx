@@ -13,6 +13,7 @@ import {
   registerNoteCardExport,
   firstLines,
 } from '../../src/react/index.js'
+import { knownNote, loadNote } from '../../src/react/notecard/notes.js'
 import type { InsertEngine, NoteContent, NoteHost, TitleCard } from '../../src/react/index.js'
 
 const NOTES: Record<string, NoteContent> = {
@@ -210,6 +211,20 @@ const embeddable = (id: string, noteId?: string) =>
     ...(noteId === undefined ? {} : { customData: { noteId } }),
   }) as unknown as ExcalidrawElement
 
+describe('a note read twice', () => {
+  test('the answer of an older read never replaces a newer one', async () => {
+    const answers: ((note: NoteContent) => void)[] = []
+    const host = fakeHost({ resolve: () => new Promise((done) => answers.push(done)) })
+    const first = loadNote(host, 'n')
+    const second = loadNote(host, 'n')
+    answers[1]!({ title: 'New', markdown: '', href: '/n' })
+    await second
+    answers[0]!({ title: 'Old', markdown: '', href: '/n' })
+    await first
+    expect(knownNote(host, 'n')?.title).toBe('New')
+  })
+})
+
 describe('export', () => {
   const painted: TitleCard[] = []
   const painter = (card: TitleCard): string => {
@@ -224,6 +239,13 @@ describe('export', () => {
       'three',
     ])
     expect(firstLines('# Other\nbody', 'Greeting')).toEqual(['Other', 'body'])
+  })
+
+  test('firstLines keeps a mark inside a word and drops one that wraps a span', () => {
+    expect(firstLines('snake_case_name is *set* and `ok`\n__bold__ 2*3*4', 'x')).toEqual([
+      'snake_case_name is set and ok',
+      'bold 2*3*4',
+    ])
   })
 
   test('a note card becomes an image of the same place and size in a copy, a plain embed stays', () => {
