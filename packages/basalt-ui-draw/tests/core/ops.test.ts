@@ -413,20 +413,20 @@ describe('update', () => {
   })
 
   test('a result that validateDrawing would refuse is never returned', () => {
-    // The per-field rules and the last gate agree: a broken result is refused either way.
-    const result = applyOps(flow(), [
-      {
-        op: 'update',
-        id: 'AR',
-        set: {
-          points: [
-            [0, 0],
-            [1, 'x'],
-          ],
-        },
-      },
-    ])
+    // No per-field rule sees an id generator that returns the empty string; the last gate does.
+    const result = applyOps(empty(), [{ op: 'add', type: 'rectangle', x: 0, y: 0 }], {
+      ...options(),
+      ids: () => '',
+    })
     expect(result.ok).toBe(false)
+    expect(!result.ok && result.errors[0]?.index).toBe(-1)
+  })
+
+  test('a style may ask for an arrow without a head', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'arrow', id: 'R', x: 0, y: 0, style: { endArrowhead: null } },
+    ])
+    expect(find(doc, 'R')['endArrowhead']).toBeNull()
   })
 
   test('a fault already in the input is not blamed on the operations', () => {

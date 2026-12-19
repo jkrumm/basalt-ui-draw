@@ -765,7 +765,12 @@ function arrowHeads(run: Run, type: 'arrow' | 'line', opStyle: DrawingStyle | un
   const given: Fields = { ...run.style, ...opStyle }
   return {
     startArrowhead: given['startArrowhead'] ?? null,
-    endArrowhead: given['endArrowhead'] ?? (type === 'arrow' ? 'arrow' : null),
+    endArrowhead:
+      given['endArrowhead'] === undefined
+        ? type === 'arrow'
+          ? 'arrow'
+          : null
+        : given['endArrowhead'],
   }
 }
 
