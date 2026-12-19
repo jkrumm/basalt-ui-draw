@@ -3,8 +3,8 @@
 // mergeable: each element an operation touches gets version + 1 and a new versionNonce, which is what the
 // canvas's merge (reconcileElements keeps the copy with the higher version) needs to accept the edit.
 // Pure: no DOM and no Node, so a browser, a server and a worker apply the same operations the same way.
-import { validateDrawing } from './format'
-import type { DrawingElement, DrawingFile } from './format'
+import { validateDrawing } from './format.js'
+import type { DrawingElement, DrawingFile } from './format.js'
 
 /** Overrides of the default style; a key is a look field (`strokeColor`, `fontSize`, `roundness`, ...), never a structural one (box, bindings, points, text): those are refused. */
 export type DrawingStyle = Readonly<Record<string, unknown>>
