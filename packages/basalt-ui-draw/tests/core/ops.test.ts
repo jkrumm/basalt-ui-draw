@@ -300,6 +300,30 @@ describe('update', () => {
     expect(once.changed).toEqual(['A'])
   })
 
+  test('a value of the wrong type or a dangling reference is refused', () => {
+    const base = flow()
+    const bad: Record<string, unknown>[] = [
+      { width: 'wide' },
+      { isDeleted: 'no' },
+      { frameId: 'nope' },
+      { boundElements: [{ id: 'nope', type: 'arrow' }] },
+      { startBinding: { elementId: 'nope' } },
+      { points: [[0, 0]] },
+    ]
+    for (const set of bad) {
+      expect(applyOps(base, [{ op: 'update', id: 'A', set }]).ok).toBe(false)
+    }
+    expect(applyOps(base, [{ op: 'update', id: 'A', set: { frameId: null, width: 200 } }]).ok).toBe(
+      true,
+    )
+  })
+
+  test('a new box keeps the label centred and re-cuts the arrow bound to it', () => {
+    const doc = run(flow(), [{ op: 'update', id: 'A', set: { x: 150 } }])
+    expect((doc.elements[1] as DrawingElement).x).toBe(200)
+    expect(find(doc, 'AR')).toMatchObject({ x: 318, width: 74 })
+  })
+
   test('it cannot set id, type, version or versionNonce', () => {
     const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
     for (const key of ['id', 'type', 'version', 'versionNonce']) {

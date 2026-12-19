@@ -196,6 +196,75 @@ function extras(style: Fields): Fields {
 
 // ---- validation: every operation is checked before any is applied ----
 
+const NUMBER_FIELDS: ReadonlySet<string> = new Set([
+  'x',
+  'y',
+  'width',
+  'height',
+  'angle',
+  'strokeWidth',
+  'roughness',
+  'opacity',
+  'seed',
+  'updated',
+  'fontSize',
+  'fontFamily',
+  'lineHeight',
+])
+const BOOLEAN_FIELDS: ReadonlySet<string> = new Set(['isDeleted', 'locked', 'autoResize'])
+const STRING_FIELDS: ReadonlySet<string> = new Set([
+  'strokeColor',
+  'backgroundColor',
+  'fillStyle',
+  'strokeStyle',
+  'textAlign',
+  'verticalAlign',
+  'text',
+  'originalText',
+])
+
+/** What is wrong with a value for an element field, by the rules validateDrawing holds a file to. */
+function fieldProblems(key: string, value: unknown, used: ReadonlySet<string>): string[] {
+  const refersToElement = (id: unknown): boolean => typeof id === 'string' && used.has(id)
+  if (NUMBER_FIELDS.has(key)) {
+    return typeof value === 'number' && Number.isFinite(value) ? [] : ['must be a number']
+  }
+  if (BOOLEAN_FIELDS.has(key)) return typeof value === 'boolean' ? [] : ['must be a boolean']
+  if (STRING_FIELDS.has(key)) return typeof value === 'string' ? [] : ['must be a string']
+  if (key === 'frameId' || key === 'containerId') {
+    return value === null || refersToElement(value) ? [] : ['must be null or the id of an element']
+  }
+  if (key === 'groupIds') {
+    return Array.isArray(value) && value.every((id) => typeof id === 'string')
+      ? []
+      : ['must be an array of group ids']
+  }
+  if (key === 'boundElements') {
+    const ok =
+      value === null ||
+      (Array.isArray(value) &&
+        value.every(
+          (entry) =>
+            isRecord(entry) && refersToElement(entry['id']) && typeof entry['type'] === 'string',
+        ))
+    return ok ? [] : ['must be null or an array of { id, type } naming elements']
+  }
+  if (key === 'startBinding' || key === 'endBinding') {
+    const ok = value === null || (isRecord(value) && refersToElement(value['elementId']))
+    return ok ? [] : ['must be null or an object whose elementId names an element']
+  }
+  if (key === 'points') {
+    const ok =
+      Array.isArray(value) &&
+      value.length >= 2 &&
+      value.every(
+        (p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number'),
+      )
+    return ok ? [] : ['must be at least two [x, y] pairs']
+  }
+  return []
+}
+
 function validate(doc: DrawingFile, ops: unknown): OpError[] {
   if (!Array.isArray(ops)) return [{ index: 0, message: 'operations must be an array' }]
   const errors: OpError[] = []
@@ -274,8 +343,11 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
         const set = raw['set']
         if (!isRecord(set)) fail('set must be an object')
         else {
-          for (const key of Object.keys(set)) {
+          for (const [key, value] of Object.entries(set)) {
             if (IMMUTABLE.has(key)) fail('set cannot change ' + key)
+            else
+              for (const problem of fieldProblems(key, value, used))
+                fail('set.' + key + ' ' + problem)
           }
         }
         break
@@ -737,6 +809,11 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   ) {
     placeLabel(run, element, container)
   }
+  // A new box keeps the label centred and the arrows bound to it on its edge, as a move does.
+  if (!['x', 'y', 'width', 'height'].some((key) => key in fields)) return
+  const label = labelOf(run, element)
+  if (label !== undefined) placeLabel(run, label, element)
+  recutAround(run, new Set([element.id]))
 }
 
 function applyDelete(run: Run, op: DeleteOp): void {
@@ -814,6 +891,22 @@ function applyLabel(run: Run, op: LabelOp): void {
   placeLabel(run, label, container)
 }
 
+/**
+ * Re-cuts the arrows a change of the `moved` elements leaves off their shapes: an arrow not in the set that is
+ * bound to one of them, and an arrow in the set that is bound to one that is not (its bindings win).
+ */
+function recutAround(run: Run, moved: ReadonlySet<string>): void {
+  for (const arrow of run.elements) {
+    if (arrow.isDeleted || arrow.type !== 'arrow') continue
+    const ends = [bindingId(arrow['startBinding']), bindingId(arrow['endBinding'])].filter(
+      (id): id is string => id !== undefined && run.byId.get(id)?.isDeleted === false,
+    )
+    const anchored = ends.some((id) => moved.has(id))
+    const detached = ends.some((id) => !moved.has(id))
+    if (moved.has(arrow.id) ? detached : anchored) recut(run, arrow)
+  }
+}
+
 function applyMove(run: Run, op: MoveOp): void {
   const moving = new Set<string>()
   const add = (element: DrawingElement): void => {
@@ -830,15 +923,7 @@ function applyMove(run: Run, op: MoveOp): void {
     const element = need(run, id)
     assign(run, element, { x: round2(element.x + op.dx), y: round2(element.y + op.dy) })
   }
-  for (const arrow of run.elements) {
-    if (arrow.isDeleted || arrow.type !== 'arrow') continue
-    const ends = [bindingId(arrow['startBinding']), bindingId(arrow['endBinding'])].filter(
-      (id): id is string => id !== undefined && run.byId.get(id)?.isDeleted === false,
-    )
-    const anchored = ends.some((id) => moving.has(id))
-    const detached = ends.some((id) => !moving.has(id))
-    if (moving.has(arrow.id) ? detached : anchored) recut(run, arrow)
-  }
+  recutAround(run, moving)
 }
 
 function applyGroup(run: Run, op: GroupOp): void {
