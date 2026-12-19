@@ -9,6 +9,7 @@
     ".basalt/**",
     ".claude/**",
     "spikes/**",
+    "packages/basalt-ui-draw/docs/eval/baseline.md",
     "apps/server/openapi.json",
     "apps/server/drizzle/**",
     ".oxlintrc.basalt.json",

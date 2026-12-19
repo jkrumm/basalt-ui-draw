@@ -1,0 +1,129 @@
+[
+  {
+    "id": "t01",
+    "kind": "create",
+    "seed": null,
+    "prompt": "Draw a three-tier architecture: a Browser, an API, a Database and a Cache. Connect them with labelled arrows that show what flows between them: the browser calls the API, the API reads and writes the database and the cache.",
+    "criteria": [
+      "The picture shows four boxes labelled Browser, API, Database and Cache (or names that clearly mean the same).",
+      "An arrow connects the browser to the API, the API to the database and the API to the cache.",
+      "Every arrow carries a label that says what flows over it.",
+      "The layout shows the tiers in order: browser first, API in the middle, database and cache last.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t02",
+    "kind": "mermaid",
+    "seed": null,
+    "prompt": "Write a Mermaid sequence diagram of a login with three participants, User, App and Identity provider, and create the drawing from it: the user opens the app, the app redirects the user to the identity provider, the user signs in there, the identity provider sends a code to the app, the app exchanges the code for tokens and shows the user the signed-in page.",
+    "criteria": [
+      "The picture shows three participants named User, App and Identity provider, each with a lifeline.",
+      "The messages are drawn as arrows between the lifelines, in order from top to bottom.",
+      "Each message has a readable label, and the labels cover the redirect, the sign-in, the code, the token exchange and the signed-in page.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t03",
+    "kind": "create",
+    "seed": null,
+    "prompt": "Draw a decision flowchart titled \"Should this change ship?\". It has two decisions, drawn as diamonds: \"Do the tests pass?\" and then \"Is there a rollback?\". Each diamond has a yes and a no branch, ending in \"Ship it\" or \"Do not ship\".",
+    "criteria": [
+      "The picture has the title \"Should this change ship?\".",
+      "There are two diamonds, one asking about the tests and one about a rollback.",
+      "Each diamond has two outgoing arrows labelled yes and no.",
+      "Every branch ends at a next step or an outcome, and only the path where both answers are yes ends in shipping.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t04",
+    "kind": "edit",
+    "seed": "two-tier.excalidraw",
+    "prompt": "In two-tier.excalidraw, add a box \"Queue\" between the API and the Worker. Connect the API to the queue and the queue to the worker with arrows.",
+    "criteria": [
+      "A box labelled Queue sits between the API box and the Worker box.",
+      "An arrow runs from the API to the Queue and another from the Queue to the Worker.",
+      "The boxes Web app, API, Postgres and Worker are all still shown, with the arrows Web app to API and API to Postgres.",
+      "No arrow crosses through a box and no box overlaps another.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t05",
+    "kind": "edit",
+    "seed": "two-tier.excalidraw",
+    "prompt": "In two-tier.excalidraw, rename three boxes: \"Web app\" to \"Dashboard\", \"API\" to \"Gateway\" and \"Postgres\" to \"Warehouse\". Every arrow must stay attached to its boxes.",
+    "criteria": [
+      "Boxes labelled Dashboard, Gateway and Warehouse are shown.",
+      "No box is labelled Web app, API or Postgres.",
+      "Arrows run from Dashboard to Gateway and from Gateway to Warehouse, each touching both boxes.",
+      "The Worker box is still shown.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t06",
+    "kind": "edit",
+    "seed": "eight-boxes.excalidraw",
+    "prompt": "In eight-boxes.excalidraw, move the boxes \"Auth\", \"Billing\" and \"Search\" 200 to the right and group the three of them.",
+    "criteria": [
+      "All eight boxes are shown: Users, Orders, Email, Reports, Files, Auth, Billing and Search.",
+      "Auth, Billing and Search stand to the right of every other box: no other box is in line below or above them, or further right.",
+      "Auth, Billing and Search are still lined up with each other in one column.",
+      "No box overlaps another.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t07",
+    "kind": "repair",
+    "seed": "broken.excalidraw",
+    "prompt": "broken.excalidraw has arrows that are not attached to their boxes and texts that do not fit their boxes. Repair it until `check` reports nothing. Do not delete any element, and do not shorten what the texts say.",
+    "criteria": [
+      "Boxes for Shop, Order service, the payment provider (with its long text about retries and idempotency) and Ledger are all shown.",
+      "Every text is fully inside its box or on its arrow, and no two texts overlap.",
+      "Three arrows are shown, labelled cart, charge and record, and each one touches a box at both ends.",
+      "No box overlaps another box and no arrow crosses a box."
+    ]
+  },
+  {
+    "id": "t08",
+    "kind": "search-edit",
+    "seed": "folder",
+    "prompt": "One of the drawings in this folder mentions \"invoice\". Find it with `search` and rename its \"Invoice\" box to \"Bill\".",
+    "criteria": [
+      "The picture shows the billing flow with the boxes Order, Bill and Payment.",
+      "No box is labelled Invoice.",
+      "Arrows still run from Order to Bill and from Bill to Payment, each touching both boxes.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t09",
+    "kind": "arrange",
+    "seed": "eight-boxes.excalidraw",
+    "prompt": "eight-boxes.excalidraw has eight loose boxes. Arrange them in a grid inside two labelled zones: \"Customer\" holds Users, Orders, Email and Billing; \"Platform\" holds Auth, Search, Files and Reports.",
+    "criteria": [
+      "Two zones are visible, labelled Customer and Platform, and they do not overlap.",
+      "Customer contains Users, Orders, Email and Billing, and Platform contains Auth, Search, Files and Reports.",
+      "The boxes in each zone form a grid: aligned rows and columns with even spacing.",
+      "No box overlaps another or crosses the border of a zone.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  },
+  {
+    "id": "t10",
+    "kind": "create",
+    "seed": null,
+    "prompt": "Draw a left-to-right timeline of five releases with their dates: v1.0 on 2026-01-15, v1.1 on 2026-03-02, v1.2 on 2026-05-20, v2.0 on 2026-09-01 and v2.1 on 2026-11-10.",
+    "criteria": [
+      "All five releases v1.0, v1.1, v1.2, v2.0 and v2.1 are shown, each with its date.",
+      "They run from left to right in date order.",
+      "The picture reads as one timeline: the releases sit on or are joined by a line or arrows.",
+      "Each date is clearly next to its own release.",
+      "No text is cut off, overlaps other text or spills outside its box."
+    ]
+  }
+]

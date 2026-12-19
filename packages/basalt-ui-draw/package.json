@@ -16,6 +16,7 @@
     "dist/",
     "src/",
     "scripts/",
+    "!scripts/eval.ts",
     "skill/"
   ],
   "type": "module",

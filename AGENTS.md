@@ -125,6 +125,8 @@ bumps the minor.
   discards a tombstone the base revision already lacks; without that a restored element stays deleted on the canvas.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
+- The agent drawing eval is `packages/basalt-ui-draw/docs/eval/` (ten tasks, seeds, review brief, baseline) and
+  `scripts/eval.ts`; `baseline.md` says how a run is made. It is outside `make check` but for the script's own test.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in
   `docs/spikes/<name>.md`.
 - Ideas and formats come only from excaliself, ExcaliDash, the Obsidian plugin and excalidraw-full. Copy no code.
