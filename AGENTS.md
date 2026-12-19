@@ -1,0 +1,61 @@
+# basalt-ui-draw — Agent Instructions
+
+A file-first drawing workspace around Excalidraw: one published package (`packages/basalt-ui-draw`) of seven areas, plus
+apps that use it (`apps/`, added by later plan rows).
+
+## Design system — read DESIGN.md
+
+Read `DESIGN.md` before any UI work: it records this repo's deltas on top of the shipped basalt-ui doctrine, which is
+the `basalt-*` rules in `.claude/rules/`. The basalt-ui managed block (stack, precedence, local-bin rule) sits at the
+end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. Never hand-edit it.
+
+## Validate
+
+`make check` runs `make typegen` (`bun install --frozen-lockfile`, `bun run build`), then `bun run pre`: `fmt:check`
+(oxfmt), `lint:basalt` (`oxlint .` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
+`basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`tsc --noEmit` per workspace, and the core alone
+with no DOM and no Node types) and `test` (`bun test`). CI's `check.yml` runs `make check` and nothing else.
+`make typegen` emits the gitignored `dist/` the typecheck of later apps resolves. Spikes are outside `make check`.
+
+## Release
+
+The npm package ships by `make release PKG=basalt-ui-draw`, never by a merge: [docs/release.md](docs/release.md). Nobody
+dispatches `release.yml` or `publish.yml` by hand. A user-visible change of the package adds a changie fragment
+(`bunx changie new --projects basalt-ui-draw`). The first release is 0.1.0; while the major is 0 a breaking commit
+bumps the minor.
+
+## Gotchas
+
+- **What each area of `packages/basalt-ui-draw/src` may import** (`tests/core/boundary.test.ts` enforces it):
+  - `core`: its own files and declared `dependencies` only; no `node:`, no `bun:`, and none of `window`, `document`,
+    `navigator`, `localStorage`, `sessionStorage`, `indexedDB`, `Buffer`, `Bun`, `Deno`, `process.` (it runs in a browser, a
+    server and a worker). A dependency the core needs goes in `dependencies`, never in `peerDependencies`.
+  - `http`, `browser`, `react`: no `node:` or `bun:`.
+  - `node`, `cli`: no `react`, `react-dom`, `basalt-ui` or `@excalidraw/*`.
+  - `elysia`: no `react`, `node:` or `bun:`.
+  - The root export (`src/index.ts`) re-exports core only.
+- A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
+  tests never see a DOM.
+- A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in
+  `docs/spikes/<name>.md`.
+- Ideas and formats come only from excaliself, ExcaliDash, the Obsidian plugin and excalidraw-full. Copy no code.
+- `bunfig.toml` lets the owner's own packages (`basalt-ui`, `basalt-config`, `basalt-server`) install without the 3-day
+  hold; every other package keeps the global cooldown.
+
+<!-- basalt:begin 3.35.0 -->
+
+## basalt-ui (managed — do not hand-edit)
+
+Refreshed by `basalt-ui sync`, profile `parts`. Edit `DESIGN.md`, not this block.
+
+**Precedence** (highest wins): `DESIGN.md` > the `basalt-*` rules > the `basalt-*` skills > any other skill or general design advice. Restraint over a bold aesthetic; basalt charts over general charting advice.
+
+**Installed:** the `basalt-*` rules in `.claude/rules/` (Claude Code loads each by its paths; any other agent reads the one whose paths match before it edits); skills `/basalt-design`, `/basalt-charts`, `/basalt-app` in `.claude/skills/` (Claude Code); the `basalt-design-reviewer` subagent.
+
+**Feedback and icons.** A command's result is a `notify` toast, never a line in the page flow; a result that must stay is inline. An action button takes an icon (`lucide-react`).
+
+**Run the local bin** (`./node_modules/.bin/basalt-ui`; in a workspace the app package's), never `bunx`, `init` included. **The edit hook.** `.basalt/hook.mjs` lints each edit in Claude Code as it is written and refuses an edit of a managed file. `bun run check` is the gate.
+
+**A defect in basalt-ui:** send it with a minimal reproduction (file, command, output) to the tracker in `bugs.url` of `node_modules/basalt-ui/package.json`. Never patch it locally: no edit under `node_modules`, no local copy of a part, and a waiver only where the `basalt-*ui` rule allows one.
+
+<!-- basalt:end -->
