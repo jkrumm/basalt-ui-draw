@@ -33,6 +33,9 @@ test('a DATABASE_URL that does not parse is refused without being quoted', () =>
   const refusal = () => parseEnv({ ...hosted, DATABASE_URL: 'postgres://draw:pa/ss@db:5432/draw' })
   expect(refusal).toThrow('DATABASE_URL: a postgres:// URL')
   expect(refusal).not.toThrow('pa/ss')
+  expect(() => parseEnv({ ...hosted, DATABASE_URL: 'postgres://draw:p@ss@db/draw' })).toThrow(
+    'percent-encode',
+  )
 })
 
 test('prod refuses a public address that is not https, a path on it, and a weak secret', () => {

@@ -72,7 +72,10 @@ const HOSTED_REQUIRED = [
 
 /** postgres.js throws with the whole URL, password included, so a bad one is refused here, unquoted. */
 const isPostgresUrl = (value: string) =>
-  URL.canParse(value) && /^postgres(ql)?:$/.test(new URL(value).protocol)
+  URL.canParse(value) &&
+  /^postgres(ql)?:$/.test(new URL(value).protocol) &&
+  // It takes the host from after the first `@`, so a raw one would put the password's end in the host name.
+  (value.split(/[/?#]/)[2]?.split('@').length ?? 0) <= 2
 
 /** An origin and nothing else: a path would move Better Auth's routes. */
 const isOrigin = (value: string) =>
