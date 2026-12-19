@@ -19,7 +19,7 @@ fi
 git fetch --quiet origin master
 git cat-file -e "$served^{commit}" 2>/dev/null || { echo "verify: served commit $served is unknown here" >&2; exit 1; }
 git merge-base --is-ancestor "$served" origin/master || { echo "verify: served commit $served is not on origin/master" >&2; exit 1; }
-git diff --quiet "$served" origin/master -- apps/web packages/basalt-ui-draw infra || {
+git diff --quiet "$served" origin/master -- apps/web packages/basalt-ui-draw infra bun.lock .github/workflows/deploy-web.yml || {
   echo "verify: web paths changed between served $served and origin/master" >&2
   exit 1
 }

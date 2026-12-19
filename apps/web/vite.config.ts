@@ -17,7 +17,16 @@ const commitFile = (): Plugin => ({
   name: 'draw-commit-file',
   apply: 'build',
   generateBundle() {
-    const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    // The server image builds the app from a copy with no .git: no commit file there, and the image does not read one.
+    let commit: string
+    try {
+      commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim()
+    } catch {
+      return
+    }
     this.emitFile({ type: 'asset', fileName: 'commit.txt', source: `${commit}\n` })
   },
 })
