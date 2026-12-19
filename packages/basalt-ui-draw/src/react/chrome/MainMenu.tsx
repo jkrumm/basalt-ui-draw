@@ -39,12 +39,14 @@ export function DrawMainMenu({ engine, api, menuExtra }: DrawMainMenuProps): Rea
   return (
     <MainMenu>
       <MainMenu.DefaultItems.SearchMenu />
-      <MainMenu.Item
-        icon={<Library />}
-        onSelect={() => api?.toggleSidebar({ name: 'default', tab: 'library', force: true })}
-      >
-        Shape library
-      </MainMenu.Item>
+      {!viewMode && (
+        <MainMenu.Item
+          icon={<Library />}
+          onSelect={() => api?.toggleSidebar({ name: 'default', tab: 'library', force: true })}
+        >
+          Shape library
+        </MainMenu.Item>
+      )}
       <MainMenu.DefaultItems.Help />
       {!viewMode && (
         <MainMenu.Item onSelect={() => api !== null && resetDrawing(api, engine)}>

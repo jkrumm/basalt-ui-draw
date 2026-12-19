@@ -146,10 +146,13 @@ describe('a drawing on a phone', () => {
     await page.getByTestId('main-menu-trigger').tap()
     await page.getByRole('menuitem', { name: 'Help' }).waitFor()
     expect(await reset.count()).toBe(0)
+    expect(await page.getByRole('menuitem', { name: 'Shape library' }).count()).toBe(0)
     await page.getByTestId('main-menu-trigger').tap()
     await page.getByRole('button', { name: 'Edit' }).tap()
     await page.getByTestId('main-menu-trigger').tap()
     await reset.waitFor()
+    await page.getByRole('menuitem', { name: 'Shape library' }).tap()
+    await page.locator('.layer-ui__library').waitFor()
     await close(page)
   }, 60_000)
 
