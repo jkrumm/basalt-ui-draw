@@ -113,7 +113,7 @@ describe('the file store', () => {
       () => workspace.move('out/secret.excalidraw', 'in.excalidraw'),
       () => workspace.mkdir('out/made'),
     ]) {
-      expect(action()).rejects.toMatchObject({ code: 'invalid-id' })
+      await expect(action()).rejects.toMatchObject({ code: 'invalid-id' })
     }
     expect(existsSync(join(outside, 'new.excalidraw'))).toBe(false)
     expect((await workspace.list()).drawings).toEqual([])
@@ -178,12 +178,14 @@ describe('the file store', () => {
     await writeFile(join(root, 'broken.excalidraw'), 'not json at all')
     const workspace = open({ root })
 
-    expect(workspace.read('broken.excalidraw')).rejects.toMatchObject({ code: 'invalid-file' })
+    await expect(workspace.read('broken.excalidraw')).rejects.toMatchObject({
+      code: 'invalid-file',
+    })
     const raw = createHash('sha256').update('not json at all').digest('hex')
     const listed = (await workspace.list()).drawings
     expect(listed.map((entry) => [entry.id, entry.rev])).toEqual([['broken.excalidraw', raw]])
     // Whoever saw the raw rev can replace it; anyone else is refused.
-    expect(workspace.save('broken.excalidraw', drawing('x'), null)).rejects.toMatchObject({
+    await expect(workspace.save('broken.excalidraw', drawing('x'), null)).rejects.toMatchObject({
       code: 'invalid-file',
     })
     expect((await workspace.save('broken.excalidraw', drawing('fixed'), raw)).ok).toBe(true)
@@ -250,7 +252,7 @@ describe('the file store', () => {
     expect(next.ok).toBe(true)
 
     // v0 was saved first: it goes; v1 to v3 stay.
-    expect(workspace.readRevision('b.excalidraw', revs[0] ?? '')).rejects.toMatchObject({
+    await expect(workspace.readRevision('b.excalidraw', revs[0] ?? '')).rejects.toMatchObject({
       code: 'not-found',
     })
     for (const rev of revs.slice(1)) {
