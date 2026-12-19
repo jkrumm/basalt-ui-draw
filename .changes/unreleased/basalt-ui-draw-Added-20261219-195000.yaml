@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: "`basalt-ui-draw apply <id> [<patch-file>|-]` changes a drawing with a JSON patch of the core operations, all or nothing, saved against the revision it was read at; `--dry-run` saves nothing and prints the outline lines that change. An `OpError` of `applyOps` now has `missing: true` when an operation names an element the drawing does not have."
+time: 2026-12-19T19:50:00.000000+01:00

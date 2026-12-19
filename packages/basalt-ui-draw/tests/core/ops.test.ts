@@ -506,7 +506,7 @@ describe('applyOps', () => {
     ])
     expect(result).toEqual({
       ok: false,
-      errors: [{ index: 1, message: 'id: no element has the id "nope"' }],
+      errors: [{ index: 1, message: 'id: no element has the id "nope"', missing: true }],
     })
     expect(doc).toEqual(copy)
   })

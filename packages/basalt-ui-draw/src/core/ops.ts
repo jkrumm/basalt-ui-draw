@@ -82,6 +82,8 @@ export interface ApplyOptions {
 export interface OpError {
   index: number
   message: string
+  /** Set when the operation is well formed but names an element the drawing does not have. */
+  missing?: true
 }
 
 /** `changed` lists the id of every element added, changed or tombstoned, in the order first touched. */
@@ -359,7 +361,10 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
         return undefined
       }
       const type = alive.get(value)
-      if (type === undefined) fail(key + ': no element has the id ' + JSON.stringify(value))
+      if (type === undefined) {
+        const message = key + ': no element has the id ' + JSON.stringify(value)
+        errors.push({ index, message, missing: true })
+      }
       return type
     }
     const refs = (key: string): void => {
@@ -478,7 +483,14 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
 
 // ---- the run: a copy of the document and the bookkeeping of one applyOps call ----
 
-class OpFailure extends Error {}
+class OpFailure extends Error {
+  readonly missing: boolean
+
+  constructor(message: string, missing = false) {
+    super(message)
+    this.missing = missing
+  }
+}
 
 interface Run {
   elements: DrawingElement[]
@@ -518,7 +530,7 @@ function freshId(run: Run): string {
 function need(run: Run, id: string): DrawingElement {
   const element = run.byId.get(id)
   if (element === undefined || element.isDeleted) {
-    throw new OpFailure('no element has the id ' + JSON.stringify(id))
+    throw new OpFailure('no element has the id ' + JSON.stringify(id), true)
   }
   return element
 }
@@ -1076,9 +1088,10 @@ export function applyOps(
     try {
       applyOne(run, op)
     } catch (error) {
-      if (error instanceof OpFailure)
-        return { ok: false, errors: [{ index, message: error.message }] }
-      throw error
+      if (!(error instanceof OpFailure)) throw error
+      const fault: OpError = { index, message: error.message }
+      if (error.missing) fault.missing = true
+      return { ok: false, errors: [fault] }
     }
   }
   // The last gate: whatever the checks above let through, the result is a file validateDrawing accepts.
