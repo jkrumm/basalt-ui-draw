@@ -325,7 +325,8 @@ describe('update', () => {
   })
 
   test('an update that re-sends the current box bumps nothing, not even a bound arrow', () => {
-    const off = run(flow(), [{ op: 'update', id: 'AR', set: { x: 270, width: 122 } }])
+    const off = flow()
+    find(off, 'AR').x = 270 // an arrow saved by the canvas, a little off the computed edge
     const result = applyOps(
       off,
       [{ op: 'update', id: 'A', set: { x: 100, width: 160 } }],
