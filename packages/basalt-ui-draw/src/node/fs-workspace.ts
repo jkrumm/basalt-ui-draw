@@ -78,6 +78,9 @@ interface Loaded {
   doc: DrawingFile | null
 }
 
+/** What a listing needs of a file; the parsed drawing is never cached. */
+type Meta = Omit<Loaded, 'doc'>
+
 function code(error: unknown): unknown {
   return (error as { code?: unknown }).code
 }
@@ -177,8 +180,8 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
   const trashDays = options.trashDays ?? 30
 
   /** Listings read a file again only when its stat changed. */
-  const metaCache = new Map<string, { mtimeMs: number; size: number; loaded: Loaded }>()
-  const meta = async (path: string): Promise<Loaded | null> => {
+  const metaCache = new Map<string, { mtimeMs: number; size: number; loaded: Meta }>()
+  const meta = async (path: string): Promise<Meta | null> => {
     let info
     try {
       info = await stat(path)
@@ -190,8 +193,9 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     const hit = metaCache.get(path)
     if (hit !== undefined && hit.mtimeMs === info.mtimeMs && hit.size === info.size)
       return hit.loaded
-    const loaded = await load(path)
-    if (loaded === null) return null
+    const full = await load(path)
+    if (full === null) return null
+    const loaded = { rev: full.rev, size: full.size, at: full.at }
     metaCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, loaded })
     return loaded
   }
@@ -290,7 +294,7 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     }
   }
 
-  const entryOf = (id: DrawingId, loaded: Loaded, trashedAt?: number): DrawingEntry => {
+  const entryOf = (id: DrawingId, loaded: Meta, trashedAt?: number): DrawingEntry => {
     const base = { id, rev: loaded.rev, size: loaded.size, updatedAt: iso(loaded.at) }
     return trashedAt === undefined ? base : { ...base, trashedAt: iso(trashedAt) }
   }

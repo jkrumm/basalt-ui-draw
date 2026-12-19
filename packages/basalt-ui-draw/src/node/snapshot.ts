@@ -50,14 +50,17 @@ async function names(dir: string): Promise<string[]> {
 
 interface Found {
   rev: Rev
+  /** When the snapshotted version was saved: the mtime the copy keeps. */
   at: number
+  /** When the snapshot was taken: the copy's own ctime, which `utimes` moves to now. */
+  taken: number
   size: number
 }
 
 export function createSnapshotStore(stateDir: string): SnapshotStore {
   const dirOf = (id: DrawingId): string => join(stateDir, 'history', id)
 
-  /** Newest first. */
+  /** Newest taken first: a version with an old mtime put into the folder from outside is still the newest snapshot. */
   const scan = async (id: DrawingId): Promise<Found[]> => {
     const dir = dirOf(id)
     const found: Found[] = []
@@ -66,12 +69,13 @@ export function createSnapshotStore(stateDir: string): SnapshotStore {
       if (rev === undefined) continue
       try {
         const info = await stat(join(dir, name))
-        if (info.isFile()) found.push({ rev, at: info.mtimeMs, size: info.size })
+        if (info.isFile())
+          found.push({ rev, at: info.mtimeMs, taken: info.ctimeMs, size: info.size })
       } catch (error) {
         if (code(error) !== 'ENOENT') throw error
       }
     }
-    return found.toSorted((a, b) => b.at - a.at)
+    return found.toSorted((a, b) => b.taken - a.taken || b.at - a.at)
   }
 
   const write = async (id: DrawingId, rev: Rev, from: string): Promise<void> => {
@@ -103,11 +107,14 @@ export function createSnapshotStore(stateDir: string): SnapshotStore {
 
   const source: HistorySource = {
     async list(id, limit) {
-      return (await scan(id)).slice(0, limit).map((entry) => ({
-        rev: entry.rev,
-        at: new Date(entry.at).toISOString(),
-        size: entry.size,
-      }))
+      return (await scan(id))
+        .slice(0, limit)
+        .toSorted((a, b) => b.at - a.at)
+        .map((entry) => ({
+          rev: entry.rev,
+          at: new Date(entry.at).toISOString(),
+          size: entry.size,
+        }))
     },
     async read(id, rev) {
       if (!SNAPSHOT_RE.test(`${rev}.excalidraw`)) return null

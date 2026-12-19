@@ -205,6 +205,34 @@ describe('the file store', () => {
     expect(await workspace.history('s.excalidraw')).toHaveLength(50)
   })
 
+  test('a replaced version with an old mtime is still kept when the history is full', async () => {
+    const root = await folder()
+    const workspace = open({ root, historyLimit: 3 })
+    let rev: string | null = null
+    for (let version = 0; version < 4; version++) {
+      const saved = await workspace.save('o.excalidraw', drawing(`v${version}`), rev)
+      if (!saved.ok) throw new Error('save failed')
+      rev = saved.rev
+    }
+    // A sync tool puts a file back with a years-old mtime; the user saves over it.
+    const restored = drawing('from a backup')
+    await writeFile(join(root, 'o.excalidraw'), serialiseDrawing(restored))
+    const old = new Date('2020-01-01T00:00:00Z')
+    await utimes(join(root, 'o.excalidraw'), old, old)
+    const backupRev = await revOf(serialiseDrawing(restored))
+    const next = await workspace.save('o.excalidraw', drawing('after'), backupRev)
+    expect(next.ok).toBe(true)
+
+    expect(await workspace.readRevision('o.excalidraw', backupRev)).toEqual(restored)
+    const entries = await workspace.history('o.excalidraw', { limit: 10 })
+    expect(entries).toHaveLength(4)
+    for (let index = 1; index < entries.length; index++) {
+      expect(Date.parse(entries[index - 1]?.at ?? '')).toBeGreaterThanOrEqual(
+        Date.parse(entries[index]?.at ?? ''),
+      )
+    }
+  })
+
   test('the state folder is <root>/.draw in a plain folder', async () => {
     const root = await folder()
     const workspace = open({ root })

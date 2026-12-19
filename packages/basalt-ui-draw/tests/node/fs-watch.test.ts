@@ -99,7 +99,8 @@ test('the store reports its own save at once and a file event of it adds nothing
   const stop = workspace.watch(id, (change) => seen.push(change))
   const second = await workspace.save(id, drawing('two'), first.rev)
   if (!second.ok) throw new Error('update failed')
-  await until(() => seen.length > 0, 1000)
+  // Before the 30 ms a file event waits: only the store's own report can have delivered it.
+  expect(seen).toEqual([{ id, rev: second.rev }])
   await sleep(300)
   stop()
 
