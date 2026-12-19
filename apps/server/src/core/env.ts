@@ -143,7 +143,7 @@ const schema = z
         issue('S3_ENDPOINT', 'an http or https URL')
       }
       // The sweep deletes what its database does not name: only prod may fall on the prod objects by default.
-      if (env.APP_ENV !== 'prod' && env.S3_PREFIX === undefined) {
+      if (env.APP_ENV !== 'prod' && !env.S3_PREFIX) {
         issue('S3_PREFIX', 'set it outside prod')
       }
       const url = env.BETTER_AUTH_URL
@@ -202,7 +202,7 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
               bucket: env.S3_BUCKET ?? '',
               keyId: env.S3_KEY_ID ?? '',
               appKey: env.S3_APP_KEY ?? '',
-              prefix: (env.S3_PREFIX ?? 'draw/prod/').replace(/[^/]$/, '$&/'),
+              prefix: (env.S3_PREFIX || 'draw/prod/').replace(/[^/]$/, '$&/'),
             },
             signupMode: env.SIGNUP_MODE,
             signupAllowlist: list(env.SIGNUP_ALLOWLIST),

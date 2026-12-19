@@ -37,6 +37,7 @@ test('hosted mode names every missing variable', () => {
 test('the object prefix is draw/prod/ by default in prod only, and always ends in a slash', () => {
   const dev = { ...hosted, APP_ENV: 'dev', BETTER_AUTH_URL: 'http://localhost:3000' }
   expect(() => parseEnv(dev)).toThrow('S3_PREFIX: set it outside prod')
+  expect(() => parseEnv({ ...dev, S3_PREFIX: '' })).toThrow('S3_PREFIX: set it outside prod')
   expect(parseEnv(hosted).hosted?.s3.prefix).toBe('draw/prod/')
   expect(parseEnv({ ...hosted, S3_PREFIX: 'draw/test' }).hosted?.s3.prefix).toBe('draw/test/')
   expect(() => parseEnv({ ...hosted, S3_ENDPOINT: 's3.example.com' })).toThrow('S3_ENDPOINT')
