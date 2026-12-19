@@ -19,8 +19,7 @@ COPY --from=manifests /manifests ./
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
 COPY --from=source /app ./
 RUN bun run --cwd packages/basalt-ui-draw build
-# apps/web may not exist yet: without it the server answers the API alone.
-RUN if [ -f apps/web/package.json ]; then bun run --cwd apps/web build; fi && mkdir -p apps/web/dist
+RUN bun run --cwd apps/web build
 
 # The package's optional peers are the editor's (React, Excalidraw): the server needs none of them. Hoisted, so the
 # package's Elysia routes find the server's own Elysia.

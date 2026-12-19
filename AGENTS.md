@@ -59,7 +59,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 ## Web app (`apps/web`)
 
 Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http,elysia,node}`. Vite aliases the package to its
-`src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`.
+`src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`. The editor's fonts are copied into the ignored `public/draw-assets` by
+`bun run fonts`, which `build` and `dev` run.
 
 ## Release
 
