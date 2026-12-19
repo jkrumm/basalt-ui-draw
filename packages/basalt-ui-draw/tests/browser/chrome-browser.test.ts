@@ -131,6 +131,14 @@ describe('the main menu', () => {
     await page.close()
   }, 60_000)
 
+  test('find on canvas opens the editor search in the sidebar', async () => {
+    const page = await openChrome()
+    await page.getByTestId('main-menu-trigger').click()
+    await page.getByRole('menuitem', { name: 'Find on canvas' }).click()
+    await page.locator('.layer-ui__search').waitFor({ timeout: 5_000 })
+    await page.close()
+  }, 60_000)
+
   test('the look item switches the stored look', async () => {
     const page = await openChrome()
     await page.getByTestId('main-menu-trigger').click()
