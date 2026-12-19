@@ -319,16 +319,19 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     const engine = await getEngine()
     if (pending !== other) return // a pull answered it meanwhile
     const remote = adopt(editor, engine, other.doc)
+    // the base moves only once the scene holds the answer: a throwing merge leaves the conflict waiting
+    if (choice === 'merge') mergeInto(editor, engine, remote)
+    if (choice === 'theirs') {
+      editor.updateScene({ elements: remote, captureUpdate: engine.CaptureUpdateAction.NEVER })
+    }
     pending = null
     baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
 
     if (choice === 'theirs') {
-      editor.updateScene({ elements: remote, captureUpdate: engine.CaptureUpdateAction.NEVER })
       savedHash = hashOf(remote, other.doc.files)
       set({ kind: 'saved', at: clock.now() })
       return
     }
-    if (choice === 'merge') mergeInto(editor, engine, remote)
     set({ kind: 'unsaved' })
     await flush()
   }
@@ -354,10 +357,10 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (other === null || api !== editor) return false
     // nothing awaits from here on, so no save can start between the merge and the new base
     const remote = adopt(editor, engine, other.doc)
+    mergeInto(editor, engine, remote) // first: a throwing merge must leave the base on what the scene holds
     pending = null
     baseRev = other.rev
     savedHash = hashOf(remote, other.doc.files)
-    mergeInto(editor, engine, remote)
     if (hashOf(editor.getSceneElementsIncludingDeleted(), editor.getFiles()) === savedHash) {
       clearTimer()
       set({ kind: 'saved', at: clock.now() })

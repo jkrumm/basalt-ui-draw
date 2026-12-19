@@ -2,7 +2,7 @@ import '../setup/dom'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { act, cleanup, render, within } from '@testing-library/react'
 import type { Change, DrawingElement, Workspace } from '../../src/core/index.js'
-import type { UseAutosave } from '../../src/react/save/use-autosave.js'
+import type { SaveEngine, UseAutosave } from '../../src/react/save/use-autosave.js'
 import { spied } from './support.js'
 import { Host, ID, ManualClock, docOf, el, fakeApi, fakeEngine, seeded } from './save-support.js'
 
@@ -18,7 +18,11 @@ const settle = async (): Promise<void> => {
 const ids = (elements: readonly { id: string }[]): string[] => elements.map((e) => e.id).toSorted()
 
 async function open(
-  options: { workspace?: (inner: Workspace) => Workspace; before?: DrawingElement[] } = {},
+  options: {
+    workspace?: (inner: Workspace) => Workspace
+    before?: DrawingElement[]
+    engine?: SaveEngine
+  } = {},
 ) {
   const { inner, rev, doc } = await seeded()
   // stored after the read that opens the drawing and before the editor watches it
@@ -34,7 +38,13 @@ async function open(
   }
   const clock = new ManualClock()
   const into: { current: UseAutosave | null } = { current: null }
-  const props = { workspace, initial: { doc, rev }, clock, engine: fakeEngine().engine, into }
+  const props = {
+    workspace,
+    initial: { doc, rev },
+    clock,
+    engine: options.engine ?? fakeEngine().engine,
+    into,
+  }
   render(<Host {...props} api={editor.api} live toasts />)
   await settle()
   /** Another writer adds elements to what is stored. */
@@ -133,6 +143,23 @@ describe('live view', () => {
     const t = await open({ before: [el('agent')] })
     expect(ids(t.editor.elements())).toEqual(['agent'])
     expect(t.scenes()).toBe(1)
+  })
+
+  test('a merge that throws leaves the base, so the next save cannot overwrite the other write', async () => {
+    const t = await open({
+      engine: {
+        ...fakeEngine().engine,
+        reconcileElements: () => {
+          throw new Error('bad scene')
+        },
+      },
+    })
+    await act(async () => t.write(el('agent')))
+    await settle()
+    await t.edit([el('mine')])
+    await t.debounce()
+    expect(t.state()).toBe('conflict')
+    expect(ids((await t.inner.read(ID)).doc.elements)).toEqual(['agent'])
   })
 
   test('a trashed drawing stays on the canvas as it is', async () => {
