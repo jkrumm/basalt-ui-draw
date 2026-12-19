@@ -74,7 +74,7 @@ only). A push to master that touches `apps/web`, `packages/basalt-ui-draw`, `inf
 only for `/api/*` and answers 404 with `x-draw-api: off` until the repository variable `API_ORIGIN` is set. Topology,
 secrets and rollback: [docs/hosting.md](docs/hosting.md).
 
-`make version` prints the command that reads `/commit.txt`, the commit the live app was built from. `make verify`
+`make version` prints the commit the live app was built from, read from `/commit.txt`. `make verify`
 (`scripts/verify-web.sh`) needs `/`, a deep link and `/commit.txt` to answer, the served commit to be an ancestor of
 `origin/master` with no deploy path changed since, and `/api/health` to be 200 or `x-draw-api: off`. It runs after the
 deploy finishes, so right after a merge it fails until the workflow is green.

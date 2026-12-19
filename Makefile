@@ -23,8 +23,8 @@ SITE := https://draw.basalt-ui.com
 deploy: ## Nothing to run by hand: CI deploys the web app on a push to master
 	@echo 'deployed by CI on push'
 
-version: ## Print the command that reads the commit the live web app was built from
-	@echo 'curl -fsS $(SITE)/commit.txt'
+version: ## Print the commit the live web app was built from, read from its /commit.txt
+	@curl -fsS --max-time 20 $(SITE)/commit.txt
 
 verify: ## Check the live web app: / and a deep link answer, the served commit is current for the web paths, /api is off or up
 	@bash scripts/verify-web.sh "$(SITE)"
