@@ -77,7 +77,7 @@ export interface ApplyOptions {
   style?: DrawingStyle
 }
 
-/** `index` is the position of the failing operation. */
+/** `index` is the position of the failing operation; -1 is a fault of `options`. */
 export interface OpError {
   index: number
   message: string
@@ -262,7 +262,57 @@ function fieldProblems(key: string, value: unknown, used: ReadonlySet<string>): 
       )
     return ok ? [] : ['must be at least two [x, y] pairs']
   }
+  if (key === 'roundness') {
+    return value === null || (isRecord(value) && typeof value['type'] === 'number')
+      ? []
+      : ['must be null or an object with a numeric type']
+  }
+  if (key === 'link')
+    return value === null || typeof value === 'string' ? [] : ['must be null or a string']
+  if (key === 'startArrowhead' || key === 'endArrowhead') {
+    return value === null || typeof value === 'string' ? [] : ['must be null or a string']
+  }
   return []
+}
+
+/** Fields that belong to an element's structure, never to its look: a style cannot set them. */
+const STRUCTURAL_FIELDS: ReadonlySet<string> = new Set([
+  'id',
+  'type',
+  'x',
+  'y',
+  'width',
+  'height',
+  'version',
+  'versionNonce',
+  'seed',
+  'index',
+  'isDeleted',
+  'updated',
+  'groupIds',
+  'frameId',
+  'boundElements',
+  'containerId',
+  'points',
+  'startBinding',
+  'endBinding',
+  'lastCommittedPoint',
+  'text',
+  'originalText',
+  'autoResize',
+  'name',
+  'elbowed',
+])
+
+/** What is wrong with a style: a structural field, or a value of the wrong type. */
+function styleProblems(style: Fields): string[] {
+  const problems: string[] = []
+  for (const [key, value] of Object.entries(style)) {
+    if (STRUCTURAL_FIELDS.has(key)) problems.push(key + ' cannot be set by a style')
+    else
+      for (const problem of fieldProblems(key, value, new Set())) problems.push(key + ' ' + problem)
+  }
+  return problems
 }
 
 function validate(doc: DrawingFile, ops: unknown): OpError[] {
@@ -292,7 +342,10 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
       if (typeof value !== 'string') fail(key + ' must be a string')
     }
     const style = (): void => {
-      if (raw['style'] !== undefined && !isRecord(raw['style'])) fail('style must be an object')
+      const value = raw['style']
+      if (value === undefined) return
+      if (!isRecord(value)) return fail('style must be an object')
+      for (const problem of styleProblems(value)) fail('style.' + problem)
     }
     /** The type of the live element an id names, or undefined after reporting why not. */
     const ref = (key: string, value: unknown): string | undefined => {
@@ -790,7 +843,10 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   const element = need(run, op.id)
   const fields: Fields = { ...op.set }
   const next = { ...element, ...fields }
-  const retextLabel = element.type === 'text' && typeof fields['text'] === 'string'
+  const retextLabel =
+    element.type === 'text' &&
+    typeof fields['text'] === 'string' &&
+    fields['text'] !== element['text']
   if (retextLabel) {
     const text = fields['text'] as string
     fields['originalText'] ??= text
@@ -876,6 +932,7 @@ function applyLabel(run: Run, op: LabelOp): void {
   if (!LABELABLE.has(container.type))
     throw new OpFailure('a ' + container.type + ' cannot carry a label')
   const label = labelOf(run, container)
+  if (label !== undefined && label['text'] === op.text) return
   if (op.text === '') {
     if (label === undefined) return
     tombstone(run, label)
@@ -972,6 +1029,9 @@ export function applyOps(
   options: ApplyOptions = {},
 ): ApplyResult {
   const errors = validate(doc, ops)
+  for (const problem of styleProblems({ ...options.style })) {
+    errors.push({ index: -1, message: 'options.style.' + problem })
+  }
   if (errors.length > 0) return { ok: false, errors }
 
   const copy = clone(doc)

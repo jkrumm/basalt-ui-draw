@@ -160,6 +160,49 @@ describe('add', () => {
   })
 })
 
+describe('style', () => {
+  test('a style or options.style that sets structure or a wrong type is refused', () => {
+    const bad: Record<string, unknown>[] = [
+      { width: 'wide' },
+      { boundElements: [{ id: 'nope', type: 'arrow' }] },
+      { isDeleted: true },
+      { strokeWidth: 'x' },
+      { fontSize: 'big' },
+      { roundness: 3 },
+    ]
+    for (const style of bad) {
+      expect(applyOps(empty(), [{ op: 'add', type: 'rectangle', x: 0, y: 0, style }]).ok).toBe(
+        false,
+      )
+      expect(applyOps(flow(), [{ op: 'connect', from: 'A', to: 'B', style }]).ok).toBe(false)
+      expect(applyOps(empty(), [], { style }).ok).toBe(false)
+    }
+    const result = applyOps(empty(), [], { style: { width: 1 } })
+    expect(result).toEqual({
+      ok: false,
+      errors: [{ index: -1, message: 'options.style.width cannot be set by a style' }],
+    })
+  })
+
+  test('a roundness, a link and a locked flag pass through', () => {
+    const doc = run(empty(), [
+      {
+        op: 'add',
+        type: 'rectangle',
+        id: 'A',
+        x: 0,
+        y: 0,
+        style: { roundness: { type: 3 }, link: 'https://example.com', locked: true },
+      },
+    ])
+    expect(find(doc, 'A')).toMatchObject({
+      roundness: { type: 3 },
+      link: 'https://example.com',
+      locked: true,
+    })
+  })
+})
+
 describe('connect', () => {
   test('connect A (100,100,160,80) to B (400,100,160,80): an arrow cut at both edges, both shapes bumped', () => {
     const before = run(empty(), [
@@ -330,6 +373,21 @@ describe('update', () => {
     const result = applyOps(
       off,
       [{ op: 'update', id: 'A', set: { x: 100, width: 160 } }],
+      options(),
+    )
+    expect(result.ok && result.changed).toEqual([])
+  })
+
+  test('re-sending the text a label has changes nothing, whatever size the canvas measured', () => {
+    const doc = flow()
+    const label = doc.elements[1] as DrawingElement
+    label.width = 61.5
+    const result = applyOps(
+      doc,
+      [
+        { op: 'label', id: 'A', text: 'Login' },
+        { op: 'update', id: label.id, set: { text: 'Login' } },
+      ],
       options(),
     )
     expect(result.ok && result.changed).toEqual([])
