@@ -101,6 +101,13 @@ export interface Autosaver {
   flush(): Promise<void>
   /** Answers a conflict. Does nothing without one. */
   resolve(choice: ConflictChoice): Promise<void>
+  /**
+   * Takes over what another writer stored: when the drawing's rev is not the one this editor builds on, it is read
+   * and merged into the scene (`reconcileElements`) with no undo step, unsaved local changes are kept and saved on
+   * top, and a waiting conflict is answered by that merge. `rev` is what a change reported, so the editor's own
+   * save needs no read; without it the drawing is read. Resolves `true` when the scene took a remote change.
+   */
+  pull(rev?: Rev): Promise<boolean>
   /** Starts the page listeners (hide, leave); returns the stop, which flushes. */
   start(): () => void
 }
@@ -138,6 +145,24 @@ export function hashOf(
   })
 }
 
+/** The other writer's elements as this editor holds them; the images it lacks are added to it. */
+function adopt(editor: SaveApi, engine: SaveEngine, doc: DrawingFile) {
+  const known = editor.getFiles()
+  const missing = Object.values(doc.files ?? {}).filter((file) => !(file.id in known))
+  if (missing.length > 0) editor.addFiles(missing as unknown as BinaryFileData[])
+  return engine.restoreElements(doc.elements as never, null)
+}
+
+/** Puts the merge of the scene and the other writer's elements into the editor, outside its undo history. */
+function mergeInto(editor: SaveApi, engine: SaveEngine, remote: ReturnType<typeof adopt>): void {
+  const merged = engine.reconcileElements(
+    editor.getSceneElementsIncludingDeleted(),
+    remote as never,
+    editor.getAppState(),
+  )
+  editor.updateScene({ elements: merged, captureUpdate: engine.CaptureUpdateAction.NEVER })
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -159,6 +184,8 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   /** The scene hash of the save in flight. */
   let inFlightHash = ''
   let queued = false
+  /** The pulls run one after the other. */
+  let pulls: Promise<unknown> = Promise.resolve()
   let previewToken = 0
   const listeners = new Set<() => void>()
 
@@ -289,30 +316,61 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (other === null || api === null) return
     const editor = api
     const engine = await getEngine()
-    const remote = engine.restoreElements(other.doc.elements as never, null)
-    const known = editor.getFiles()
-    const missing = Object.values(other.doc.files ?? {}).filter((file) => !(file.id in known))
-    if (missing.length > 0) editor.addFiles(missing as unknown as BinaryFileData[])
-    const capture = engine.CaptureUpdateAction.NEVER
+    if (pending !== other) return // a pull answered it meanwhile
+    const remote = adopt(editor, engine, other.doc)
     pending = null
     baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
 
     if (choice === 'theirs') {
-      editor.updateScene({ elements: remote, captureUpdate: capture })
+      editor.updateScene({ elements: remote, captureUpdate: engine.CaptureUpdateAction.NEVER })
       savedHash = hashOf(remote, other.doc.files)
       set({ kind: 'saved', at: clock.now() })
       return
     }
-    if (choice === 'merge') {
-      const merged = engine.reconcileElements(
-        editor.getSceneElementsIncludingDeleted(),
-        remote as never,
-        editor.getAppState(),
-      )
-      editor.updateScene({ elements: merged, captureUpdate: capture })
-    }
+    if (choice === 'merge') mergeInto(editor, engine, remote)
     set({ kind: 'unsaved' })
     await flush()
+  }
+
+  /** The stored drawing when it is not the one this editor builds on, else `null`. */
+  async function readRemote(rev: Rev | undefined): Promise<Pending | null> {
+    for (;;) {
+      // only with no save in flight does `baseRev` name the last save of this editor
+      for (let running = inFlight; running !== null; running = inFlight) await running
+      if (rev === baseRev) return null
+      const before = baseRev
+      const read = await workspace.read(id)
+      if (inFlight !== null || baseRev !== before) continue // the read is older than a save: read again
+      return read.rev === baseRev ? null : read
+    }
+  }
+
+  async function take(rev: Rev | undefined): Promise<boolean> {
+    const editor = api
+    if (editor === null) return false
+    const engine = await getEngine()
+    const other = await readRemote(rev)
+    if (other === null || api !== editor) return false
+    // nothing awaits from here on, so no save can start between the merge and the new base
+    const remote = adopt(editor, engine, other.doc)
+    pending = null
+    baseRev = other.rev
+    savedHash = hashOf(remote, other.doc.files)
+    mergeInto(editor, engine, remote)
+    if (hashOf(editor.getSceneElementsIncludingDeleted(), editor.getFiles()) === savedHash) {
+      clearTimer()
+      set({ kind: 'saved', at: clock.now() })
+    } else {
+      set({ kind: 'unsaved' })
+      schedule()
+    }
+    return true
+  }
+
+  const pull = (rev?: Rev): Promise<boolean> => {
+    const next = pulls.then(() => take(rev))
+    pulls = next.catch(() => undefined)
+    return next
   }
 
   const attach = (editor: SaveApi): (() => void) => {
@@ -351,6 +409,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     attach,
     flush,
     resolve,
+    pull,
     start,
   }
 }
@@ -369,6 +428,8 @@ export interface UseAutosave {
   /** Saves again after an error. */
   retry(): Promise<void>
   resolve(choice: ConflictChoice): Promise<void>
+  /** The autosaver's `pull`; `useLive` calls it on every change of the drawing. */
+  pull(rev?: Rev): Promise<boolean>
 }
 
 /**
@@ -383,5 +444,5 @@ export function useAutosave(api: SaveApi | null, options: UseAutosaveOptions): U
   useEffect(() => saver.start(), [saver])
   useEffect(() => (api === null ? undefined : saver.attach(api)), [saver, api])
 
-  return { state, flush: saver.flush, retry: saver.flush, resolve: saver.resolve }
+  return { state, flush: saver.flush, retry: saver.flush, resolve: saver.resolve, pull: saver.pull }
 }

@@ -208,3 +208,65 @@ describe('canvas in a basalt-ui host', () => {
     await page.close()
   }, 120_000)
 })
+
+interface LiveWindow {
+  agentWrite(id: string, x: number): Promise<boolean>
+  storedIds(): Promise<string[]>
+  canvasApi?: { getSceneElements(): { id: string; type: string }[] }
+}
+
+const canvasIds = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    (window as unknown as LiveWindow).canvasApi!.getSceneElements().map((e) => e.id),
+  )
+
+const shows = (page: Page, id: string, timeout: number) =>
+  page.waitForFunction(
+    (wanted) =>
+      (window as unknown as LiveWindow).canvasApi
+        ?.getSceneElements()
+        .some((e) => e.id === wanted) === true,
+    id,
+    { timeout, polling: 20 },
+  )
+
+const write = (page: Page, id: string, x: number): Promise<boolean> =>
+  page.evaluate(([name, at]) => (window as unknown as LiveWindow).agentWrite(name, at), [
+    id,
+    x,
+  ] as const)
+
+describe('live view on the real editor', () => {
+  test("an agent's write shows within 2 s, also mid-stroke and before the editor was ready, and both sides are saved", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(String(error)))
+    await page.goto(origin + '/?document')
+    await page.waitForFunction(() => 'agentWrite' in window)
+    expect(await write(page, 'early', 100)).toBe(true)
+    await shows(page, 'early', 30_000)
+
+    await page.mouse.click(400, 600) // the editor takes keys once it has focus
+    await page.keyboard.press('r')
+    await page.mouse.move(600, 400)
+    await page.mouse.down()
+    await page.mouse.move(700, 460, { steps: 4 })
+    const started = performance.now()
+    expect(await write(page, 'mid', 300)).toBe(true)
+    await shows(page, 'mid', 2000)
+    expect(performance.now() - started).toBeLessThan(2000)
+    await page.mouse.move(760, 500, { steps: 4 })
+    await page.mouse.up()
+
+    await page.waitForTimeout(3000) // past the autosave debounce
+    const onCanvas = (await canvasIds(page)).toSorted()
+    expect(onCanvas).toHaveLength(3)
+    expect(onCanvas).toContain('early')
+    expect(onCanvas).toContain('mid')
+    const stored = await page.evaluate(() => (window as unknown as LiveWindow).storedIds())
+    expect(stored.toSorted()).toEqual(onCanvas)
+    expect(await page.getByText('This drawing changed elsewhere').count()).toBe(0)
+    expect(errors).toEqual([])
+    await page.close()
+  }, 120_000)
+})

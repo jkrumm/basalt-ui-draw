@@ -78,6 +78,10 @@ bumps the minor.
   import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's
   popup. A host's Tailwind needs the basalt parts the chrome imports (`fixtures/canvas-host/src/parts.ts` lists them,
   because `basalt()` reads only the imports under its Vite root).
+- **Live view** (`src/react/live`): `useLive` only triggers; the merge is the autosaver's `pull`, which owns the base
+  rev. Give `useLive` the editor's API from `onInitialize` on, never from `onApi`: `initialData` is applied after it.
+  The merge is `reconcileElements`, so a writer removes an element by tombstone (`applyOps` delete): one dropped from
+  the array comes back with the next save.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in

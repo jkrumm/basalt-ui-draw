@@ -6,6 +6,7 @@ import { createMemoryWorkspace } from '../../src/core/index.js'
 import type { DrawingElement, DrawingFile, Rev, Workspace } from '../../src/core/index.js'
 import { DrawProvider } from '../../src/react/index.js'
 import type { PreviewStore } from '../../src/react/index.js'
+import { useLive } from '../../src/react/live/use-live.js'
 import { ConflictDialog } from '../../src/react/save/ConflictDialog.js'
 import { useAutosave } from '../../src/react/save/use-autosave.js'
 import type { Clock, SaveApi, SaveEngine, UseAutosave } from '../../src/react/save/use-autosave.js'
@@ -183,23 +184,33 @@ export interface HostProps {
   clock: Clock
   engine: SaveEngine
   previews?: PreviewStore
+  /** Also follows the drawing live, as DrawDocument does once the editor is initialised. */
+  live?: boolean
+  /** Mounts the toast host. */
+  toasts?: boolean
   /** Receives the hook's result on every render. */
   into: { current: UseAutosave | null }
 }
 
 /** A drawing opened the way DrawDocument opens it, minus the editor itself. */
 export function Host(props: HostProps): ReactElement {
-  const { workspace, previews, ...rest } = props
+  const { workspace, previews, toasts, ...rest } = props
   return (
-    <DrawProvider workspace={workspace} storage={storage} {...(previews && { previews })}>
+    <DrawProvider
+      workspace={workspace}
+      storage={storage}
+      {...(previews && { previews })}
+      {...(toasts && { toasts })}
+    >
       <Open {...rest} />
     </DrawProvider>
   )
 }
 
-function Open(props: Omit<HostProps, 'workspace' | 'previews'>): ReactElement {
-  const { api, initial, clock, engine, into } = props
+function Open(props: Omit<HostProps, 'workspace' | 'previews' | 'toasts'>): ReactElement {
+  const { api, initial, clock, engine, into, live = false } = props
   const autosave = useAutosave(api, { id: ID, initial, clock, engine: async () => engine })
+  useLive(live ? api : null, { id: ID, pull: autosave.pull })
   into.current = autosave
   return (
     <ConflictDialog

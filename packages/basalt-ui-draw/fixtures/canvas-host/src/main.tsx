@@ -6,6 +6,8 @@ import './styles.css'
 
 type View = 'home' | 'canvas'
 
+const Document = lazy(() => import('./document.tsx'))
+
 const exposeApi = (api: unknown): void => {
   Object.assign(window, { canvasApi: api })
 }
@@ -69,6 +71,19 @@ function Host() {
   )
 }
 
+function Root() {
+  if (params.has('document')) {
+    return (
+      <Suspense>
+        <Document />
+      </Suspense>
+    )
+  }
+  return params.has('bare') ? <Bare /> : <Host />
+}
+
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{params.has('bare') ? <Bare /> : <Host />}</StrictMode>,
+  <StrictMode>
+    <Root />
+  </StrictMode>,
 )

@@ -1,5 +1,6 @@
 // One drawing opened in the editor: it reads the document, shows it in DrawCanvas, saves it against its base revision
-// as it changes and asks the user when someone else saved first. The host composes the rest (tabs, the status line).
+// as it changes, merges in what another writer stores while it is open and asks the user when a save finds someone
+// else was first. The host composes the rest (tabs, the status line).
 
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types'
 import { EmptyState } from 'basalt-ui/page'
@@ -12,6 +13,7 @@ import type { CanvasProps } from './canvas/extensions.js'
 import type { DrawChromeProps } from './chrome/slots.js'
 import { DrawCanvas } from './DrawCanvas.js'
 import { useDraw } from './DrawProvider.js'
+import { useLive } from './live/use-live.js'
 import { ConflictDialog } from './save/ConflictDialog.js'
 import { useAutosave } from './save/use-autosave.js'
 import type { SaveState } from './save/use-autosave.js'
@@ -90,7 +92,10 @@ interface OpenDocumentProps extends DrawDocumentProps {
 function OpenDocument(props: OpenDocumentProps): ReactElement {
   const { id, doc, rev, onStatus, canvas, chrome, className } = props
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+  /** The editor that has loaded `initialData`; only that one takes live changes. */
+  const [initialised, setInitialised] = useState<ExcalidrawImperativeAPI | null>(null)
   const autosave = useAutosave(api, { id, initial: { doc, rev } })
+  useLive(initialised === api ? api : null, { id, pull: autosave.pull })
   const { state } = autosave
 
   useEffect(() => {
@@ -104,7 +109,7 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
         // the file's own elements, appState and files: the editor restores what an older file lacks
         initialData={doc as unknown as ExcalidrawProps['initialData']}
         onApi={setApi}
-        excalidrawProps={mergeCanvasProps(canvas ?? {})}
+        excalidrawProps={mergeCanvasProps(canvas ?? {}, { onInitialize: setInitialised })}
         chrome={chrome}
       />
       <ConflictDialog
