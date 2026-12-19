@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: An element deleted on an open canvas and brought back by another writer now shows again; the canvas's own saved deletion no longer outvotes it.
+time: 2026-12-19T22:06:00.000000+01:00

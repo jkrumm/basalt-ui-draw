@@ -154,13 +154,25 @@ function adopt(editor: SaveApi, engine: SaveEngine, doc: DrawingFile) {
   return engine.restoreElements(doc.elements as never, null)
 }
 
-/** Puts the merge of the scene and the other writer's elements into the editor, outside its undo history. */
-function mergeInto(editor: SaveApi, engine: SaveEngine, remote: ReturnType<typeof adopt>): void {
-  const merged = engine.reconcileElements(
-    editor.getSceneElementsIncludingDeleted(),
-    remote as never,
-    editor.getAppState(),
-  )
+const visibleIds = (elements: readonly { id: string; isDeleted: boolean }[]): Set<string> =>
+  new Set(elements.filter((element) => !element.isDeleted).map((element) => element.id))
+
+/**
+ * Puts the merge of the scene and the other writer's elements into the editor, outside its undo history. `base`
+ * names the elements of the revision this editor builds on: a tombstone of an element it lacks is a deletion that
+ * is saved already (a save drops deleted elements), so it must not outvote a writer that brings the element back.
+ */
+function mergeInto(
+  editor: SaveApi,
+  engine: SaveEngine,
+  remote: ReturnType<typeof adopt>,
+  base: ReadonlySet<string>,
+): void {
+  const returning = new Set(remote.map((element) => element.id))
+  const local = editor
+    .getSceneElementsIncludingDeleted()
+    .filter((element) => !element.isDeleted || base.has(element.id) || !returning.has(element.id))
+  const merged = engine.reconcileElements(local as never, remote as never, editor.getAppState())
   editor.updateScene({ elements: merged, captureUpdate: engine.CaptureUpdateAction.NEVER })
 }
 
@@ -178,6 +190,8 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   let latest: Snapshot | null = null
   let baseRev: Rev = initial.rev
   let savedHash = hashOf(initial.doc.elements, initial.doc.files)
+  /** The elements of the revision `baseRev` names, deleted ones left out. */
+  let baseIds = visibleIds(initial.doc.elements)
   let state: SaveState = { kind: 'saved' }
   let pending: Pending | null = null
   let timer: unknown
@@ -268,6 +282,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
       if (result.ok) {
         baseRev = result.rev
         savedHash = hash
+        baseIds = visibleIds(doc.elements)
         set({ kind: 'saved', at: clock.now() })
         queueStoredPreview(result.rev, scene, engine)
         return
@@ -320,12 +335,13 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (pending !== other) return // a pull answered it meanwhile
     const remote = adopt(editor, engine, other.doc)
     // the base moves only once the scene holds the answer: a throwing merge leaves the conflict waiting
-    if (choice === 'merge') mergeInto(editor, engine, remote)
+    if (choice === 'merge') mergeInto(editor, engine, remote, baseIds)
     if (choice === 'theirs') {
       editor.updateScene({ elements: remote, captureUpdate: engine.CaptureUpdateAction.NEVER })
     }
     pending = null
     baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
+    baseIds = visibleIds(other.doc.elements)
 
     if (choice === 'theirs') {
       savedHash = hashOf(remote, other.doc.files)
@@ -357,9 +373,10 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (other === null || api !== editor) return false
     // nothing awaits from here on, so no save can start between the merge and the new base
     const remote = adopt(editor, engine, other.doc)
-    mergeInto(editor, engine, remote) // first: a throwing merge must leave the base on what the scene holds
+    mergeInto(editor, engine, remote, baseIds) // first: a throwing merge must leave the base on what the scene holds
     pending = null
     baseRev = other.rev
+    baseIds = visibleIds(other.doc.elements)
     savedHash = hashOf(remote, other.doc.files)
     if (hashOf(editor.getSceneElementsIncludingDeleted(), editor.getFiles()) === savedHash) {
       clearTimer()
