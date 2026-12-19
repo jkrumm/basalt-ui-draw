@@ -412,6 +412,31 @@ describe('update', () => {
     expect(!result.ok && result.errors[0]?.index).toBe(1)
   })
 
+  test('a result that validateDrawing would refuse is never returned', () => {
+    // The per-field rules and the last gate agree: a broken result is refused either way.
+    const result = applyOps(flow(), [
+      {
+        op: 'update',
+        id: 'AR',
+        set: {
+          points: [
+            [0, 0],
+            [1, 'x'],
+          ],
+        },
+      },
+    ])
+    expect(result.ok).toBe(false)
+  })
+
+  test('a fault already in the input is not blamed on the operations', () => {
+    const doc = flow()
+    find(doc, 'B').width = 'wide' as unknown as number
+    expect(
+      applyOps(doc, [{ op: 'update', id: 'A', set: { strokeColor: '#f00' } }], options()).ok,
+    ).toBe(true)
+  })
+
   test('it cannot set id, type, version or versionNonce', () => {
     const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
     for (const key of ['id', 'type', 'version', 'versionNonce']) {

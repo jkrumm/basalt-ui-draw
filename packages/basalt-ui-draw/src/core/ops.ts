@@ -3,6 +3,7 @@
 // mergeable: each element an operation touches gets version + 1 and a new versionNonce, which is what the
 // canvas's merge (reconcileElements keeps the copy with the higher version) needs to accept the edit.
 // Pure: no DOM and no Node, so a browser, a server and a worker apply the same operations the same way.
+import { validateDrawing } from './format'
 import type { DrawingElement, DrawingFile } from './format'
 
 /** Overrides of the default style; a key is a look field (`strokeColor`, `fontSize`, `roundness`, ...), never a structural one (box, bindings, points, text): those are refused. */
@@ -77,7 +78,7 @@ export interface ApplyOptions {
   style?: DrawingStyle
 }
 
-/** `index` is the position of the failing operation; -1 is a fault of `options`. */
+/** `index` is the position of the failing operation; -1 is a fault of `options` or of the result as a whole. */
 export interface OpError {
   index: number
   message: string
@@ -1074,6 +1075,16 @@ export function applyOps(
         return { ok: false, errors: [{ index, message: error.message }] }
       throw error
     }
+  }
+  // The last gate: whatever the checks above let through, the result is a file validateDrawing accepts.
+  const before = new Set(validateDrawing(doc).map((p) => p.path + ' ' + p.message))
+  const broken = validateDrawing(copy).filter((p) => !before.has(p.path + ' ' + p.message))
+  if (broken.length > 0) {
+    const errors = broken.map((p) => ({
+      index: -1,
+      message: 'the result is not a valid drawing: ' + p.path + ' ' + p.message,
+    }))
+    return { ok: false, errors }
   }
   return { ok: true, doc: copy, changed: [...run.changed] }
 }
