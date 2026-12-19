@@ -121,7 +121,7 @@ export function createSearchIndex(): SearchIndex {
     search(query, options = {}) {
       if (query.trim() === '') return []
       const { limit = DEFAULT_LIMIT, folder } = options
-      const prefix = folder === undefined ? undefined : `${folder}/`
+      const prefix = folder ? `${folder}/` : undefined
       const results = miniSearch.search(query, {
         filter: (result) => prefix === undefined || String(result.id).startsWith(prefix),
       })

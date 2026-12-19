@@ -62,6 +62,11 @@ describe('searchWorkspace over a workspace', () => {
     expect(hits[0]?.name).toBe('login flow')
   })
 
+  test('an empty folder is the root, so every drawing is searched', async () => {
+    const hits = await searchWorkspace(await fixture(), 'login', { folder: '' })
+    expect(ids(hits)).toEqual(['arch/login-flow.excalidraw', 'notes/ideas.excalidraw'])
+  })
+
   test('a folder keeps only the drawings inside it', async () => {
     const hits = await searchWorkspace(await fixture(), 'login', { folder: 'notes' })
     expect(ids(hits)).toEqual(['notes/ideas.excalidraw'])
@@ -86,6 +91,15 @@ describe('searchWorkspace over a workspace', () => {
   test('the snippet is the text around the matching word', async () => {
     const hits = await searchWorkspace(await fixture(), 'schema')
     expect(hits[0]?.snippet).toContain('Database schema')
+  })
+
+  test('a long text is cut to 80 characters around a match late in it', async () => {
+    const ws = createMemoryWorkspace()
+    const long = `${'filler words '.repeat(15)}needle here ${'more filler '.repeat(10)}`
+    await ws.save('notes/long.excalidraw', drawing(long), null)
+    const hits = await searchWorkspace(ws, 'needle')
+    expect(hits[0]?.snippet).toContain('needle here')
+    expect(hits[0]?.snippet.length).toBeLessThanOrEqual(80)
   })
 
   test('an empty index in a fresh workspace finds nothing', async () => {
@@ -127,7 +141,7 @@ describe('the index', () => {
 
   test('buildSearchIndex indexes every drawing at any concurrency', async () => {
     const ws = await fixture()
-    for (const concurrency of [1, 8]) {
+    for (const concurrency of [0, 1, 8]) {
       const index = await buildSearchIndex(ws, { concurrency })
       expect(index.size).toBe(3)
     }
