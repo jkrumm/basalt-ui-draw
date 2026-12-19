@@ -18,7 +18,9 @@ const ATTRS = ['class', 'dir', 'lang', 'style'] as const
 type Saved = Record<(typeof ATTRS)[number], string | null>
 
 const sheets = new Set<CSSStyleSheet>()
+/** How many editors are open, and what html and body held before the first of them. */
 let open = 0
+let saved: Saved[] = []
 
 const roots = (): HTMLElement[] => [document.documentElement, document.body]
 
@@ -48,30 +50,33 @@ function isEditorSheet(sheet: CSSStyleSheet): boolean {
  */
 export async function captureSheets<T>(load: () => Promise<T>): Promise<T> {
   const before = new Set<CSSStyleSheet>(Array.from(document.styleSheets))
-  const result = await load()
-  for (const sheet of Array.from(document.styleSheets)) {
-    if (before.has(sheet) || !isEditorSheet(sheet)) continue
-    sheet.disabled = true
-    sheets.add(sheet)
+  try {
+    return await load()
+  } finally {
+    // also after a failed import: the stylesheet may have arrived before the script that failed
+    for (const sheet of Array.from(document.styleSheets)) {
+      if (before.has(sheet) || !isEditorSheet(sheet)) continue
+      sheet.disabled = true
+      sheets.add(sheet)
+    }
   }
-  return result
 }
 
 /**
- * Call before the editor renders. Returns `leave`, to call after it unmounted (once; a second call does
- * nothing).
+ * Call before an editor renders. Returns `leave`, to call after it unmounted (once; a second call does nothing).
+ * With several editors open, html and body are saved at the first and restored at the last.
  */
 export function enterEditor(): () => void {
-  const saved = roots().map(save)
+  if (open === 0) saved = roots().map(save) // before the first editor: later ones would save its writes
   open += 1
   for (const sheet of sheets) sheet.disabled = false
   let left = false
   return () => {
     if (left) return
     left = true
-    roots().forEach((el, index) => restore(el, saved[index]!))
     open -= 1
     if (open > 0) return
+    roots().forEach((el, index) => restore(el, saved[index]!))
     for (const sheet of sheets) sheet.disabled = true
   }
 }

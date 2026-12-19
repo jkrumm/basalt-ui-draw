@@ -19,7 +19,7 @@ export interface DrawCanvasProps {
   excalidrawProps?: Partial<ExcalidrawProps> | undefined
   /** The editor's children (a menu, a welcome screen): elements of the engine's own components. */
   children?: ReactNode | undefined
-  /** Where the host serves the editor's fonts; `scripts/copy-fonts.mjs` fills it. */
+  /** Where the host serves the editor's fonts; `scripts/copy-fonts.mjs` fills it. Read once: the first mount's value is the page's. */
   assetPath?: string | undefined
   className?: string | undefined
 }
@@ -42,6 +42,8 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
     assetPath = DEFAULT_ASSET_PATH,
     className,
   } = props
+  // Read once: the editor loads once per page and keeps the path it was given.
+  const [fontsAt] = useState(assetPath)
   const [load, setLoad] = useState<Load>({ status: 'loading', attempt: 0 })
   const { attempt } = load
 
@@ -51,7 +53,7 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
     if (attempt > 0) resetEngine() // Retry: forget the failed import
     void (async () => {
       try {
-        const engine = await loadEngine(assetPath)
+        const engine = await loadEngine(fontsAt)
         if (!live) return
         leave = enterEditor() // before the editor renders: it saves what the editor will write
         setLoad({ status: 'ready', attempt, engine })
@@ -63,7 +65,7 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
       live = false
       leave?.() // a passive cleanup: after the editor unmounted
     }
-  }, [assetPath, attempt])
+  }, [fontsAt, attempt])
 
   const retry = (): void => setLoad({ status: 'loading', attempt: attempt + 1 })
 

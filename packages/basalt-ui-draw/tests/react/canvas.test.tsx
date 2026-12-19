@@ -9,6 +9,7 @@ import {
   runExportTransforms,
 } from '../../src/react/canvas/extensions.js'
 import type { ExportScene } from '../../src/react/canvas/extensions.js'
+import { enterEditor } from '../../src/react/canvas/isolation.js'
 
 // The editor itself runs in a browser (tests/browser/canvas-browser.test.ts); here the engine module is replaced
 // by a stand-in that records when it is asked for and what the editor writes to html.
@@ -95,6 +96,20 @@ describe('DrawCanvas', () => {
     await waitFor(() => expect(document.documentElement.hasAttribute('dir')).toBe(false))
     expect(document.documentElement.getAttribute('lang')).toBe('en')
     expect(apis.at(-1)).toBeNull()
+  })
+})
+
+describe('enterEditor', () => {
+  test('with two editors open, html is restored when the last one leaves, to what it held before the first', () => {
+    const html = document.documentElement
+    const first = enterEditor()
+    html.setAttribute('dir', 'rtl') // what the editor writes
+    const second = enterEditor() // saves nothing: the first holds the snapshot
+    first()
+    expect(html.getAttribute('dir')).toBe('rtl')
+    second()
+    expect(html.hasAttribute('dir')).toBe(false)
+    expect(html.getAttribute('lang')).toBe('en')
   })
 })
 
