@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A shape library of eight architecture shapes comes with the editor and keeps the shapes you add on this device (useLibrary); three drawing templates (TemplateMenu); a settings dialog for the default style, grid, grid size and snapping to objects (useDrawSettings, SettingsDialog, SettingsMenuItem). The basalt chrome now opens the shape library and the canvas search.
+time: 2026-12-19T22:10:00.000000+01:00

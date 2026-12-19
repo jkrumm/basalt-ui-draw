@@ -58,3 +58,8 @@
   --shadow-island: var(--basalt-shadow-overlay);
 }
 /* stylelint-enable property-disallowed-list */
+
+/* The editor writes the empty library's hint in the outline colour, which is a hairline here. */
+.excalidraw .library-menu-items__no-items__hint {
+  color: var(--basalt-ink-muted);
+}

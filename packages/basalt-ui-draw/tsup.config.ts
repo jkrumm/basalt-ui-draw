@@ -12,4 +12,8 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   dts: false,
+  // The `with { type: 'json' }` of a JSON import must survive: Node's loader refuses one without it.
+  esbuildOptions(options) {
+    options.supported = { ...options.supported, 'import-attributes': true }
+  },
 })

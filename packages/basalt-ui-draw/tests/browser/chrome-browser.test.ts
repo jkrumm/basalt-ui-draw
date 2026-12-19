@@ -118,6 +118,7 @@ describe('the main menu', () => {
       .allTextContents()
     expect(labels.map((label) => label.trim())).toEqual([
       'Find on canvas',
+      'Shape library',
       'Help',
       'Reset the drawing',
       'Canvas background',

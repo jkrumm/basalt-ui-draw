@@ -9,6 +9,8 @@ type View = 'home' | 'canvas'
 const Document = lazy(() => import('./document.tsx'))
 const Files = lazy(() => import('./files.tsx'))
 
+const Library = lazy(() => import('./library.tsx'))
+
 const exposeApi = (api: unknown): void => {
   Object.assign(window, { canvasApi: api })
 }
@@ -77,6 +79,13 @@ function Root() {
     return (
       <Suspense>
         <Files />
+      </Suspense>
+    )
+  }
+  if (params.has('library')) {
+    return (
+      <Suspense>
+        <Library />
       </Suspense>
     )
   }

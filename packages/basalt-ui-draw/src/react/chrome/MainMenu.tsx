@@ -1,7 +1,8 @@
-// The editor's main menu, cut down to what this tool keeps: find, help, reset, the page colour and the look. Files,
+// The editor's main menu, cut down to what this tool keeps: find, the shape library, help, reset, the page colour and the look. Files,
 // export, the command palette, the scheme and collaboration are the app's or other parts'.
 
 import { useControl } from 'basalt-ui'
+import { Library } from 'lucide-react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ReactElement, ReactNode } from 'react'
 import type { Engine } from '../canvas/engine.js'
@@ -38,6 +39,12 @@ export function DrawMainMenu({ engine, api, menuExtra }: DrawMainMenuProps): Rea
   return (
     <MainMenu>
       <MainMenu.DefaultItems.SearchMenu />
+      <MainMenu.Item
+        icon={<Library />}
+        onSelect={() => api?.toggleSidebar({ name: 'default', tab: 'library', force: true })}
+      >
+        Shape library
+      </MainMenu.Item>
       <MainMenu.DefaultItems.Help />
       {!viewMode && (
         <MainMenu.Item onSelect={() => api !== null && resetDrawing(api, engine)}>

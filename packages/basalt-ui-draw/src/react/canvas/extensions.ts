@@ -28,10 +28,33 @@ function chain(handlers: Handler[], reduce: (results: unknown[]) => unknown): Ha
   }
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && !isThenable(value)
+
+/** Two parts' `initialData` as one: their keys side by side, their library items concatenated. */
+function mergeInitialData(current: unknown, next: unknown): Record<string, unknown> {
+  if (!isPlainObject(current) || !isPlainObject(next)) {
+    throw new Error('mergeCanvasProps: initialData is set by two parts, and one is no plain object')
+  }
+  const merged: Record<string, unknown> = { ...current }
+  for (const [key, value] of Object.entries(next)) {
+    if (key === 'libraryItems' && Array.isArray(merged[key]) && Array.isArray(value)) {
+      merged[key] = [...(merged[key] as unknown[]), ...(value as unknown[])]
+      continue
+    }
+    if (key in merged && process.env.NODE_ENV !== 'production') {
+      throw new Error(`mergeCanvasProps: initialData.${key} is set by two parts`)
+    }
+    merged[key] = value
+  }
+  return merged
+}
+
 /**
  * One props object from several parts, in order. `onChange`, `onLibraryChange`, `onPointerUpdate` and `onInitialize` run
- * each part's function; `onPaste` runs each and lets the editor paste only if all returned true. Any other
- * prop given by two parts throws in development (the later one wins in production).
+ * each part's function; `onPaste` runs each and lets the editor paste only if all returned true.
+ * `initialData` objects are combined key by key, their `libraryItems` in order. Any other prop (or
+ * `initialData` key) given by two parts throws in development (the later one wins in production).
  */
 export function mergeCanvasProps(...parts: CanvasProps[]): CanvasProps {
   const merged: Record<string, unknown> = {}
@@ -41,6 +64,10 @@ export function mergeCanvasProps(...parts: CanvasProps[]): CanvasProps {
       if (value === undefined) continue
       if ((CHAINED as readonly string[]).includes(name)) {
         handlers.set(name, [...(handlers.get(name) ?? []), value as Handler])
+        continue
+      }
+      if (name === 'initialData' && name in merged) {
+        merged[name] = mergeInitialData(merged[name], value)
         continue
       }
       if (name in merged && process.env.NODE_ENV !== 'production') {

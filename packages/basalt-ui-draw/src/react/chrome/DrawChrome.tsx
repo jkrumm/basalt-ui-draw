@@ -36,12 +36,14 @@ export function DrawChrome({
   menuExtra,
   footerExtra,
 }: DrawChromeHostProps): ReactElement {
-  const { Footer } = engine
+  const { DefaultSidebar, Footer } = engine
   return (
     <>
       <DrawMainMenu engine={engine} api={api} menuExtra={menuExtra} />
       {footerExtra !== undefined && <Footer>{footerExtra}</Footer>}
       <DrawWelcomeScreen engine={engine} />
+      {/* the engine leaves its sidebar out with its default UI: the library and the search live there */}
+      <DefaultSidebar />
       {api !== null && <Tools engine={engine} api={api} />}
     </>
   )
