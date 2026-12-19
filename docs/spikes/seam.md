@@ -2,7 +2,7 @@
 
 Does an Elysia plugin exported by the package keep its route types and OpenAPI in an app on basalt-server's pinned Elysia?
 
-Proven on a packed tarball (`bun pm pack`), not a workspace link: a link hides the declaration problems a consumer meets. The plugin is built the way the real package is built (`tsup` with `bundle: false`, then `tsc --emitDeclarationOnly --declarationMap`). Code: `spikes/seam/plugin` (three routes standing for the real set) and `spikes/seam/app` (installs the tarball). Outside `make check`.
+Proven on a packed tarball (`bun pm pack`), not a workspace link: a link hides the declaration problems a consumer meets. The plugin is built the way the real package is built (`tsup` with `bundle: false`, then `tsc --emitDeclarationOnly --declarationMap`). Code: `spikes/seam/plugin` (three routes standing for the real set) and `spikes/seam/app` (installs the tarball). Outside `make check`: the app's test file is named `openapi.check.ts`, not `*.test.ts`, so the root `bun test` does not find it (its dependencies exist only after a manual install); run it with `bun run test` in `spikes/seam/app`.
 
 | Measure | Result | Consequence |
 |-|-|-|
@@ -13,7 +13,7 @@ Proven on a packed tarball (`bun pm pack`), not a workspace link: a link hides t
 
 | Id | Measure | Observed | Outcome | Consequence |
 |-|-|-|-|-|
-| S1 | route types and OpenAPI of the plugin reach the consuming app, typecheck green in both | plugin `tsc --noEmit` rc=0; app `tsc --noEmit` rc=0; app `bun test` 1 pass, 0 fail (5 expects); `find app/node_modules -path '*/elysia/package.json' \| wc -l` prints 1 | yes | `basalt-ui-draw/elysia` is the one route source (draw-core-routes) |
+| S1 | route types and OpenAPI of the plugin reach the consuming app, typecheck green in both | plugin `tsc --noEmit` rc=0; app `tsc --noEmit` rc=0; app `bun test ./test/openapi.check.ts` 1 pass, 0 fail (5 expects); `find app/node_modules -path '*/elysia/package.json' \| wc -l` prints 1 | yes | `basalt-ui-draw/elysia` is the one route source (draw-core-routes) |
 
 ## Setup
 
@@ -32,7 +32,7 @@ Proven on a packed tarball (`bun pm pack`), not a workspace link: a link hides t
 ## Reproduce
 
 ```sh
-cd spikes/seam/plugin && bun install && bun run build && ./node_modules/.bin/tsc --noEmit && bun pm pack
-cd ../app && bun install && ./node_modules/.bin/tsc --noEmit && bun test
+cd spikes/seam/plugin && bun install && bun run build && ./node_modules/.bin/tsc --noEmit -p tsconfig.check.json && bun pm pack
+cd ../app && bun install && ./node_modules/.bin/tsc --noEmit && bun run test
 find node_modules -path '*/elysia/package.json' | wc -l
 ```

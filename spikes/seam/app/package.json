@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test ./test/openapi.check.ts"
   },
   "dependencies": {
     "@elysia/eden": "2.0.0-rc.1",
