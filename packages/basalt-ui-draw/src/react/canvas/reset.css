@@ -1,0 +1,11 @@
+/*
+ * Tailwind's preflight sets `line-height: 1.5` on html; the editor's panels and menus are laid out for the
+ * browser's `normal` and sit about 10 px out of place under it (docs/spikes/engine.md, M3). Everything else
+ * of preflight leaves the editor as the reference build draws it: the editor's own sheet is unlayered and
+ * wins. Measured against the reference build (6 states, 1280 x 800): 0 to 0.24 % of pixels differ, from
+ * 0.09 to 1.75 % without this sheet; `:where` keeps the specificity at 0, so an editor rule always wins.
+ */
+:where(.excalidraw) {
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- the editor's layout is built for the browser's normal line height; no basalt-ui gap (the case is local to the editor) */
+  line-height: normal;
+}

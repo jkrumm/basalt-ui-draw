@@ -1,4 +1,6 @@
 export * from './actions.js'
+export * from './canvas/extensions.js'
+export * from './DrawCanvas.js'
 export * from './DrawProvider.js'
 export * from './DrawSearch.js'
 export * from './DrawTree.js'

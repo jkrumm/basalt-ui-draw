@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: DrawCanvas opens a drawing in an Excalidraw editor that loads on first mount, so a route that never mounts it requests no byte of the editor. It leaves the html and body of the page as it found them, fills its parent, shows a skeleton while loading and a Retry state when the import fails. The editor is an optional peer; scripts/copy-fonts.mjs copies its fonts into the host's /draw-assets, and mergeCanvasProps lets several parts add props to the one editor.
+time: 2026-12-19T18:45:00.000000+01:00

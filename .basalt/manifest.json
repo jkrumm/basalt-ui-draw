@@ -55,6 +55,12 @@
     "1800x1200",
     "390x844"
   ],
+  "classPrefixes": [
+    "excalidraw"
+  ],
+  "bespoke": [
+    "packages/basalt-ui-draw/src/react/canvas"
+  ],
   "harnesses": [
     "claude-code"
   ],

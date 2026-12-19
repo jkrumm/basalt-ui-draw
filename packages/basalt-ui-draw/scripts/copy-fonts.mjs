@@ -1,0 +1,40 @@
+#!/usr/bin/env bun
+/**
+ * Copies the editor's fonts (every folder, the CJK one included) into `<dir>/fonts`.
+ *
+ *   bun node_modules/basalt-ui-draw/scripts/copy-fonts.mjs <dir>
+ *
+ * The host's build runs it for the directory `DrawCanvas`'s `assetPath` points at (default `/draw-assets/`,
+ * so `public/draw-assets`). The package tarball carries no fonts: 13 MB, 12 of them CJK, fetched only when a
+ * drawing uses them.
+ */
+import { cpSync, existsSync, mkdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+
+const target = process.argv[2]
+if (target === undefined) {
+  console.error('usage: copy-fonts.mjs <dir>')
+  process.exit(1)
+}
+
+const FONTS = join('node_modules', '@excalidraw', 'excalidraw', 'dist', 'prod', 'fonts')
+
+/** The nearest node_modules above `start` that holds the editor. */
+function find(start) {
+  for (let dir = resolve(start); ; dir = dirname(dir)) {
+    const candidate = join(dir, FONTS)
+    if (existsSync(candidate)) return candidate
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+const source = find(process.cwd()) ?? find(import.meta.dirname)
+if (source === undefined) {
+  console.error('copy-fonts: @excalidraw/excalidraw is not installed')
+  process.exit(1)
+}
+
+const out = join(resolve(target), 'fonts')
+mkdirSync(out, { recursive: true })
+cpSync(source, out, { recursive: true })
+console.log(`copy-fonts: ${source} -> ${out}`)

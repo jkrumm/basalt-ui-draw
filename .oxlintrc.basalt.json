@@ -406,7 +406,9 @@
               "z-overlay",
               "z-panel",
               "z-sticky",
-              "z-toast"
+              "z-toast",
+              "excalidraw*",
+              "*:excalidraw*"
             ],
             "message": "\"{{className}}\" is no class or variant this project's Tailwind knows. Token names are not classes: canvas is bg-background, raised is bg-popover, hover is bg-accent, hairline is border-border, ink is text-foreground, ink-muted is text-muted-foreground, ink-faint is text-faint. Nearest spelling: {{suggestions|none}}. A radius is rounded-ctrl or rounded-chip; a card surface is owned by Card and Inset; no class or variant is declared per app."
           }
@@ -1558,6 +1560,32 @@
         "react/jsx-key": [
           "error"
         ]
+      }
+    },
+    {
+      "files": [
+        "packages/basalt-ui-draw/src/react/canvas/**"
+      ],
+      "rules": {
+        "basalt/import-boundary": [
+          "error",
+          {
+            "formsOff": [
+              "hotkeys",
+              "rival-chart"
+            ]
+          }
+        ],
+        "basalt/primitive-bypass": [
+          "error",
+          {
+            "formsOff": [
+              "svg-data-marks",
+              "html-data-marks"
+            ]
+          }
+        ],
+        "shadcn/require-static-classes": "off"
       }
     }
   ]

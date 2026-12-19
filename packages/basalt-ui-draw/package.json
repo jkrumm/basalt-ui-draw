@@ -15,6 +15,7 @@
   "files": [
     "dist/",
     "src/",
+    "scripts/",
     "skill/"
   ],
   "type": "module",
@@ -65,19 +66,25 @@
   },
   "devDependencies": {
     "@elysia/openapi": "2.0.0-rc.1",
+    "@excalidraw/excalidraw": "0.18.0-0d9da45",
     "@shadcn/lint": "0.2.5",
     "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.4.5",
+    "@vitejs/plugin-react": "6.3.1",
     "basalt-config": "1.1.2",
     "elysia": "2.0.0-rc.5",
     "fake-indexeddb": "6.2.9",
     "lucide-react": "1.93.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
+    "playwright-core": "1.66.0",
     "postcss-html": "2.0.1",
-    "stylelint": "18.2.0"
+    "stylelint": "18.2.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.4"
   },
   "peerDependencies": {
+    "@excalidraw/excalidraw": "0.18.0-0d9da45",
     "basalt-ui": "^3.35.0",
     "elysia": "2.0.0-rc.5",
     "lucide-react": "^1.93.0",
@@ -86,6 +93,9 @@
     "tailwindcss": "^4.3.5"
   },
   "peerDependenciesMeta": {
+    "@excalidraw/excalidraw": {
+      "optional": true
+    },
     "basalt-ui": {
       "optional": true
     },

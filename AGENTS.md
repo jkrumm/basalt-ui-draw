@@ -34,6 +34,12 @@ bumps the minor.
   - `node`, `cli`: no `react`, `react-dom`, `basalt-ui` or `@excalidraw/*`.
   - `elysia`: no `react`, `node:` or `bun:`.
   - The root export (`src/index.ts`) re-exports core only.
+- **The editor** (`@excalidraw/excalidraw`) is imported by `src/react/canvas/engine.ts` alone, lazily; every other
+  file in `src` imports it as `import type`, so a route that does not mount `DrawCanvas` requests none of it. Its
+  stylesheets are switched off after the last editor unmounts (`canvas/isolation.ts`), because they declare custom
+  properties on `:root`. A part adds editor props through `mergeCanvasProps`, never by editing `DrawCanvas`.
+  `budgets.json` holds the lazy chunk's gzip sizes (the spike's numbers times 1.05) and
+  `tests/browser/canvas-browser.test.ts` builds `fixtures/canvas-host`, so it needs Chrome.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in

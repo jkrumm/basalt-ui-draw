@@ -1,0 +1,119 @@
+// The editor, opened lazily. A route that never mounts this pays nothing for it: the editor is imported by
+// canvas/engine.ts alone, on the first mount.
+
+import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types'
+import { EmptyState } from 'basalt-ui/page'
+import { Skeleton } from 'basalt-ui/ui/skeleton'
+import { useEffect, useState } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import { DEFAULT_ASSET_PATH, loadEngine, resetEngine } from './canvas/engine.js'
+import type { Engine } from './canvas/engine.js'
+import { mergeCanvasProps } from './canvas/extensions.js'
+import { enterEditor } from './canvas/isolation.js'
+
+export interface DrawCanvasProps {
+  initialData?: ExcalidrawProps['initialData'] | undefined
+  /** The editor's imperative API once it is ready; `null` when it unmounts. */
+  onApi?: ((api: ExcalidrawImperativeAPI | null) => void) | undefined
+  /** More props for the editor; `mergeCanvasProps` combines the parts' own. */
+  excalidrawProps?: Partial<ExcalidrawProps> | undefined
+  /** The editor's children (a menu, a welcome screen): elements of the engine's own components. */
+  children?: ReactNode | undefined
+  /** Where the host serves the editor's fonts; `scripts/copy-fonts.mjs` fills it. */
+  assetPath?: string | undefined
+  className?: string | undefined
+}
+
+type Load =
+  | { status: 'loading'; attempt: number }
+  | { status: 'failed'; attempt: number }
+  | { status: 'ready'; attempt: number; engine: Engine }
+
+/**
+ * The drawing canvas. It fills its parent and owns no scroll: give the parent a size. While the editor
+ * loads it draws a skeleton of the parent's size; a failed import shows Retry.
+ */
+export function DrawCanvas(props: DrawCanvasProps): ReactElement {
+  const {
+    initialData,
+    onApi,
+    excalidrawProps,
+    children,
+    assetPath = DEFAULT_ASSET_PATH,
+    className,
+  } = props
+  const [load, setLoad] = useState<Load>({ status: 'loading', attempt: 0 })
+  const { attempt } = load
+
+  useEffect(() => {
+    let live = true
+    let leave: (() => void) | undefined
+    if (attempt > 0) resetEngine() // Retry: forget the failed import
+    void (async () => {
+      try {
+        const engine = await loadEngine(assetPath)
+        if (!live) return
+        leave = enterEditor() // before the editor renders: it saves what the editor will write
+        setLoad({ status: 'ready', attempt, engine })
+      } catch {
+        if (live) setLoad({ status: 'failed', attempt })
+      }
+    })()
+    return () => {
+      live = false
+      leave?.() // a passive cleanup: after the editor unmounted
+    }
+  }, [assetPath, attempt])
+
+  const retry = (): void => setLoad({ status: 'loading', attempt: attempt + 1 })
+
+  return (
+    <div
+      data-slot="draw-canvas"
+      className={`relative size-full min-h-0 overflow-hidden ${className ?? ''}`}
+    >
+      {load.status === 'loading' && <Skeleton height="100%" aria-busy="true" />}
+      {load.status === 'failed' && (
+        <EmptyState
+          tier="section"
+          bare
+          title="The editor did not load"
+          cause="The drawing editor could not be fetched."
+          action={{ label: 'Retry', onClick: retry }}
+        />
+      )}
+      {load.status === 'ready' && (
+        <Editor
+          engine={load.engine}
+          initialData={initialData}
+          onApi={onApi}
+          excalidrawProps={excalidrawProps}
+        >
+          {children}
+        </Editor>
+      )}
+    </div>
+  )
+}
+
+type EditorProps = Pick<
+  DrawCanvasProps,
+  'initialData' | 'onApi' | 'excalidrawProps' | 'children'
+> & {
+  engine: Engine
+}
+
+function Editor({
+  engine,
+  initialData,
+  onApi,
+  excalidrawProps,
+  children,
+}: EditorProps): ReactElement {
+  const { Excalidraw } = engine
+  const props = mergeCanvasProps(excalidrawProps ?? {}, {
+    ...(initialData === undefined ? {} : { initialData }),
+    onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => onApi?.(api),
+  })
+  return <Excalidraw {...props}>{children}</Excalidraw>
+}
