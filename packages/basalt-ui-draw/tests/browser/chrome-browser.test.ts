@@ -140,6 +140,26 @@ describe('the main menu', () => {
     await page.close()
   }, 60_000)
 
+  test('switching the look keeps the page background the user chose', async () => {
+    const page = await openChrome()
+    await page.evaluate(() => {
+      window.canvasApi.updateScene({ appState: { viewBackgroundColor: '#e7f5ff' } })
+    })
+    await page.getByTestId('main-menu-trigger').click()
+    await page.getByRole('menuitem', { name: 'Look: clean or hand-drawn' }).click()
+    await page.waitForFunction(
+      () => localStorage.getItem('basalt:draw:look')?.includes('hand-drawn') === true,
+    )
+    await page.waitForTimeout(300)
+    const background = await page.evaluate(
+      () =>
+        (window.canvasApi.getAppState() as unknown as { viewBackgroundColor: string })
+          .viewBackgroundColor,
+    )
+    expect(background).toBe('#e7f5ff')
+    await page.close()
+  }, 60_000)
+
   test('reset empties the drawing as one undo step and shows the welcome screen again', async () => {
     const page = await openChrome()
     await drawRectangle(page)
@@ -244,10 +264,6 @@ describe('the properties panel', () => {
       widths[key] = drawn[drawn.length - 1]!.strokeWidth
       await page.keyboard.press('Escape')
     }
-    await page
-      .getByRole('radio', { name: 'Bold' })
-      .click()
-      .catch(() => undefined)
     expect(widths).toEqual({ thin: 1, medium: 2, bold: 4 })
     await page.close()
   }, 90_000)

@@ -25,18 +25,28 @@ export const look: Persisted<Look> = persisted<Look>('draw:look', {
 /**
  * Sets what the next shape is drawn with. Roughness and font are read from the loaded engine, never written as
  * numbers here; a file stores its own current values, so call this after it loaded and the user's look wins.
+ * `scope: 'shape'` writes only the roughness and the font: a switch of the look after load leaves the stroke colour
+ * and the page background the user chose.
  */
 export function applyLook(
   api: Pick<ExcalidrawImperativeAPI, 'updateScene'>,
   engine: Pick<Engine, 'FONT_FAMILY'>,
   value: Look,
+  scope: 'all' | 'shape' = 'all',
 ): void {
-  const palette = drawPalette()
   const handDrawn = value === 'hand-drawn'
+  const shape = {
+    currentItemRoughness: handDrawn ? 1 : 0,
+    currentItemFontFamily: handDrawn ? engine.FONT_FAMILY.Excalifont : engine.FONT_FAMILY.Nunito,
+  }
+  if (scope === 'shape') {
+    api.updateScene({ appState: shape })
+    return
+  }
+  const palette = drawPalette()
   api.updateScene({
     appState: {
-      currentItemRoughness: handDrawn ? 1 : 0,
-      currentItemFontFamily: handDrawn ? engine.FONT_FAMILY.Excalifont : engine.FONT_FAMILY.Nunito,
+      ...shape,
       currentItemStrokeColor: palette.stroke,
       viewBackgroundColor: palette.background,
     },

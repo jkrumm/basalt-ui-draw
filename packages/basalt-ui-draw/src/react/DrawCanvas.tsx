@@ -5,7 +5,7 @@ import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excal
 import { useControl, useResolvedTokens } from 'basalt-ui'
 import { EmptyState } from 'basalt-ui/page'
 import { Skeleton } from 'basalt-ui/ui/skeleton'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { DEFAULT_ASSET_PATH, loadEngine, resetEngine } from './canvas/engine.js'
 import type { Engine } from './canvas/engine.js'
@@ -127,8 +127,12 @@ function Editor({
   const [value] = useControl(look)
   // Set once the editor loaded its file: a file stores its own current values, and the user's look wins.
   const [loaded, setLoaded] = useState<ExcalidrawImperativeAPI | null>(null)
+  // The first application per editor sets the whole look; a later switch of the look keeps the colours the user chose.
+  const lookedAt = useRef<ExcalidrawImperativeAPI | null>(null)
   useEffect(() => {
-    if (loaded !== null) applyLook(loaded, engine, value)
+    if (loaded === null) return
+    applyLook(loaded, engine, value, lookedAt.current === loaded ? 'shape' : 'all')
+    lookedAt.current = loaded
   }, [loaded, engine, value])
   const props = mergeCanvasProps(
     excalidrawProps ?? {},

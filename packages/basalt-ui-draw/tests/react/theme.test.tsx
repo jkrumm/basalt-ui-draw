@@ -51,6 +51,14 @@ describe('applyLook', () => {
     ])
   })
 
+  test("scope 'shape': only the roughness and the font, so the user's colours stay", () => {
+    const { api, calls } = fakeApi()
+    applyLook(api, engine, 'hand-drawn', 'shape')
+    expect(calls).toEqual([
+      { appState: { currentItemRoughness: 1, currentItemFontFamily: FONT_FAMILY.Excalifont } },
+    ])
+  })
+
   test('touches no element: only appState is passed', () => {
     const { api, calls } = fakeApi()
     applyLook(api, engine, 'hand-drawn')
