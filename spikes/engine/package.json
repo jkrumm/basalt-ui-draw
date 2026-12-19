@@ -1,0 +1,23 @@
+{
+  "name": "basalt-ui-draw-spike-engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "measure": "bun measure.ts",
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.0-0d9da45",
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.1",
+    "basalt-ui": "3.35.0",
+    "pixelmatch": "8.0.0",
+    "playwright-core": "1.66.0",
+    "pngjs": "7.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.4"
+  }
+}

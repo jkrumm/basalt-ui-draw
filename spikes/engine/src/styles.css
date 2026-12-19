@@ -1,0 +1,3 @@
+/* Layer order: the editor's CSS sits below every Tailwind layer. */
+@layer excalidraw, theme, base, components, utilities;
+@import 'basalt-ui/tailwind.css';
