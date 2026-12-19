@@ -158,11 +158,12 @@ describe('the library', () => {
       await hint.waitFor()
       await page.waitForTimeout(500)
       await shot(page, `library-empty-${colorScheme}`)
-      expect(await hint.evaluate((element) => getComputedStyle(element).color)).not.toBe(
-        await hint.evaluate((element) =>
-          getComputedStyle(element).getPropertyValue('--basalt-hairline'),
-        ),
-      )
+      const { drawn, muted } = await hint.evaluate((element) => {
+        const probe = element.appendChild(document.createElement('span'))
+        probe.style.color = 'var(--basalt-ink-muted)'
+        return { drawn: getComputedStyle(element).color, muted: getComputedStyle(probe).color }
+      })
+      expect(drawn).toBe(muted)
       await page.close()
     }
   }, 60_000)

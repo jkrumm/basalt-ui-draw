@@ -142,6 +142,37 @@ describe('useLibrary', () => {
   })
 })
 
+describe('mergeCanvasProps with initialData the editor resolves itself', () => {
+  const library = { initialData: { libraryItems: [item('mine')] } }
+  const scene = { elements: [] }
+  type Source = CanvasProps['initialData']
+  const resolved = async (source: Source): Promise<unknown> =>
+    typeof source === 'function' ? source() : source
+
+  test('a promise and a function are resolved, then combined', async () => {
+    for (const initialData of [Promise.resolve(scene), () => scene, async () => scene]) {
+      for (const parts of [
+        [library, { initialData }],
+        [{ initialData }, library],
+      ] as CanvasProps[][]) {
+        const merged = await resolved(mergeCanvasProps(...parts).initialData)
+        expect(merged).toEqual({ ...scene, libraryItems: library.initialData.libraryItems })
+      }
+    }
+  })
+
+  test('null adds nothing', async () => {
+    expect(mergeCanvasProps(library, { initialData: null }).initialData).toEqual(
+      library.initialData,
+    )
+    expect(mergeCanvasProps({ initialData: null }, library).initialData).toEqual(
+      library.initialData,
+    )
+    const deferred = mergeCanvasProps(library, { initialData: async () => null }).initialData
+    expect(await resolved(deferred)).toEqual(library.initialData)
+  })
+})
+
 describe('useDrawSettings', () => {
   test('applies grid off, size 20 and snap on at load, then each change', () => {
     const { result } = renderHook(useDrawSettings, { wrapper: provider })

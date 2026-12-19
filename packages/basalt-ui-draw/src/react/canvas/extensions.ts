@@ -28,16 +28,17 @@ function chain(handlers: Handler[], reduce: (results: unknown[]) => unknown): Ha
   }
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) && !isThenable(value)
+/** `initialData` the editor resolves itself: a function it calls or a promise it awaits. */
+const isDeferred = (source: unknown): boolean => typeof source === 'function' || isThenable(source)
 
-/** Two parts' `initialData` as one: their keys side by side, their library items concatenated. */
-function mergeInitialData(current: unknown, next: unknown): Record<string, unknown> {
-  if (!isPlainObject(current) || !isPlainObject(next)) {
-    throw new Error('mergeCanvasProps: initialData is set by two parts, and one is no plain object')
-  }
-  const merged: Record<string, unknown> = { ...current }
-  for (const [key, value] of Object.entries(next)) {
+const settle = (source: unknown): unknown => (typeof source === 'function' ? source() : source)
+
+/** Two resolved `initialData` objects as one, their keys side by side; `null` adds nothing. */
+function combineInitialData(current: unknown, next: unknown): unknown {
+  if (current === null || current === undefined) return next
+  if (next === null || next === undefined) return current
+  const merged: Record<string, unknown> = { ...(current as Record<string, unknown>) }
+  for (const [key, value] of Object.entries(next as Record<string, unknown>)) {
     if (key === 'libraryItems' && Array.isArray(merged[key]) && Array.isArray(value)) {
       merged[key] = [...(merged[key] as unknown[]), ...(value as unknown[])]
       continue
@@ -50,10 +51,19 @@ function mergeInitialData(current: unknown, next: unknown): Record<string, unkno
   return merged
 }
 
+/** Two parts' `initialData` as one; where either is deferred, a function that resolves both, then combines them. */
+function mergeInitialData(current: unknown, next: unknown): unknown {
+  if (!isDeferred(current) && !isDeferred(next)) return combineInitialData(current, next)
+  return async () => {
+    const [first, second] = await Promise.all([settle(current), settle(next)])
+    return combineInitialData(first, second)
+  }
+}
+
 /**
  * One props object from several parts, in order. `onChange`, `onLibraryChange`, `onPointerUpdate` and `onInitialize` run
  * each part's function; `onPaste` runs each and lets the editor paste only if all returned true.
- * `initialData` objects are combined key by key, their `libraryItems` in order. Any other prop (or
+ * `initialData` sources (object, promise, function or `null`) are combined key by key, their `libraryItems` in order. Any other prop (or
  * `initialData` key) given by two parts throws in development (the later one wins in production).
  */
 export function mergeCanvasProps(...parts: CanvasProps[]): CanvasProps {
