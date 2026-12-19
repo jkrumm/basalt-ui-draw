@@ -1,5 +1,5 @@
 // A compact text view of a drawing: what an agent reads instead of 900 lines of JSON.
-import type { DrawingElement, DrawingFile } from './format'
+import type { DrawingElement, DrawingFile } from './format.js'
 
 function str(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined

@@ -1,6 +1,6 @@
 // A cheap fingerprint of a scene for autosave: Excalidraw's onChange fires on every render, so compare
 // 14 characters instead of the whole file. Pure JavaScript, no crypto.
-import type { DrawingFile } from './format'
+import type { DrawingFile } from './format.js'
 
 /** cyrb53 (public domain) over UTF-16 code units: 53 bits as a number. */
 function cyrb53(text: string, seed = 0): number {

@@ -1,0 +1,42 @@
+---
+excalidraw-plugin: parsed
+tags: [excalidraw]
+---
+
+==⚠ Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this document. ⚠== You can decompress Drawing data with the command palette: 'Decompress current Excalidraw file'. For more info check in plugin settings under 'Saving'
+
+# Excalidraw Data
+
+## Text Elements
+
+Hello ^label1
+
+## Element Links
+
+rect1: [[Notes/Target]]
+
+## Embedded Files
+
+img1: [[attachments/pic.png]]
+
+%%
+
+## Drawing
+
+```compressed-json
+N4KABGBEAuCeAOBTSAuKiAeBjAhgGwEsATAJxwHdIAacKAN0RIGcCB7AO1TACYaJImrAK4ksyNJAAW0aPCYoA9Asy5CpCgDosrALbVakRHkQ7E7aEy4BtWhFAQHUHOwDmxrgAY+jqC5LD4AEkiSzQrAF1vR0gAMzJTYK52ITw8KIdIfyF2InZEJlCwZNT0/iZERCIuAEZSqCF4IhxoSpq6yEJ2AGsklLTbDLxWLC7WtBj8cvbWeBwsAjgajy8B/h
+
+iCVIBlOHcJQTV9HygmaH9RgHViaEkuXlXj09ZR7dhd49YD9qyXSTyCtvuAkeowAwh9WCQuJAAMTVRBwuGHHyQABGcy6fmEOTBQ0hElOziYsxIZmgSOixChJKw0Gq5IycCQVMQNOcbmQ7QwnnasG5gPIVxuaG4y3akkQBB+ZLQ1VFgIYzDYnBl7QVLA4ADkOGIarVAQQmAARIyIFpVcaTRDtFFYogAUWMpnMhRsRzs9wp5qgeBwKKMdLq0UZ4igLQ
+
+wZI9YAAvoGwPY3fxKRIcCR/OQA5H+MGoSm05BI1H7uEBjGBvHomy3isjpBMQ1gi7IoC4jgEl7iv0a1kcn9Ch32uUxmA9TWGk0zQCa50emh+4ChiMhxM8FNATM5gteTK5TX1lsdiGBB9KQPgYhLkRrrdT2dEC83kfPoDvr98oUR8iTrecRCobD4QB9L8GiIx1ti4J4qGZDsESKakkBUBJt6vr+ghMAIIeYZkpytzVsiW5gAALHh0QCpeQrDgAbCRG
+
+TipK0i3AArO0WFQmhEKSgQ7D4AAKpg0pQGhMQcNAmwEAAXiGIrtMJ5gAGKthsBEfkG/EAIKEC4ypQGI5iMGhCrQAQqgaZK2mQDoxBEO47TaOYOBcYwiQSNStJoZ0iAABISlKNQaNwzHyow6raSpGRqkqWrsDqMp3DWBrGsYE4WiuVqAja2T2o6pJ9n0JbpOWGSViGNH8HWQQhNYTa7vEiDOUUfRfLava9CUgKDl6YX8GOzRDl13pcTODVtVOwyjF
+
+6y6rjW67zIs26lVAe54Peh77Ce7VnheV7CjeTx3geUJrVUTVCD8LUqht34QX+CKAda6JgUQP6QTA0GwSS5hoUhhipAQciINwaHZhIRiEP9aFcmgADMO74XyNZkdtw6w9EdG+fNqrBUqk7IhFmraiG1RQ+0CUmslYCTWlNYZTkDomDl1iRoV8VepAuasOmCFBhhOaphz+YJoWRzFo4paOMzTiuFW7TlQ2VUybV9Vzl2zVvq1nafhUnXtD15P9R0g3
+
+q+0C7jVwlPTLMs3KSjGRLSth3Hsdl17VtFFxZ+Z723sjtoS+53DrtoLXRI/63WhIEYt2T3B1BhLEvBJOs+znMsTzyZ85QOHCjb/AEYxC2QIjFGygXaMMWgBfwKwXEWIzCaugmYALY4HiRtVboNwmJexhArcJiLPjt9EJwptAABCXFEFxLhcBL/Amk60D1ZkLJubGsTDEIhTN74ODwJ49xi8iZhEBPOTT7PkY/fT5jL6Df3lID6/CVgW/w26tZ7wf
+
+RxH8P0Cj2pDO4ocDtkaoCE+gC0zAKThnAyWMOA42iHjdgUUYrDkIiTI0ZMlyWmtLaOmi9cqpBLLQdubN4DwG2L1S+0Q/DEDEpJI2AxIB0AIIgcgY8HpR2en+GIfD+EC2jCAKMQA=
+```
+
+%%

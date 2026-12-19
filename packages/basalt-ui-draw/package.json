@@ -58,6 +58,9 @@
     "test": "bun test",
     "verify": "publint && attw --pack ."
   },
+  "dependencies": {
+    "lz-string": "1.5.0"
+  },
   "devDependencies": {
     "@shadcn/lint": "0.2.5",
     "@tailwindcss/vite": "4.3.5",
