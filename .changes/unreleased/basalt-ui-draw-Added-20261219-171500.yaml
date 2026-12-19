@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A folder tree of the drawings in the React part (DrawTree, over basalt-ui's Tree) lets a person create, rename, move and delete to the trash, and the ids a tab, a favourite or a recent list remembers follow a move. DrawProvider is the one seam every part reads (workspace, hrefFor, previews, storage; useDraw throws outside it); useDrawActions gives create, createFolder, rename, move, trash and restore, each with a typed event (subscribeDrawEvents), and trash offers Undo in a toast; useDrawList keeps the listing fresh on mount, after every action, on focus and every 10 s.
+time: 2026-12-19T17:15:00.000000+01:00

@@ -39,6 +39,8 @@ bumps the minor.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in
   `docs/spikes/<name>.md`.
 - Ideas and formats come only from excaliself, ExcaliDash, the Obsidian plugin and excalidraw-full. Copy no code.
+- The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the
+  first `DrawProvider` is the page's for good, and the React tests share `tests/react/support.tsx`'s `storage` for it.
 - `bunfig.toml` lets the owner's own packages (`basalt-ui`, `basalt-config`, `basalt-server`) install without the 3-day
   hold; every other package keeps the global cooldown.
 
