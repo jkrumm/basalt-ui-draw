@@ -233,6 +233,33 @@ describe('the file store', () => {
     }
   })
 
+  test('after a move the oldest snapshot is the one pruned', async () => {
+    const root = await folder()
+    const workspace = open({ root, historyLimit: 3 })
+    const revs: string[] = []
+    let base: string | null = null
+    for (let version = 0; version < 4; version++) {
+      const saved = await workspace.save('a.excalidraw', drawing(`v${version}`), base)
+      if (!saved.ok) throw new Error('save failed')
+      revs.push(saved.rev)
+      base = saved.rev
+      await new Promise((done) => setTimeout(done, 5))
+    }
+    await workspace.move('a.excalidraw', 'b.excalidraw')
+    const next = await workspace.save('b.excalidraw', drawing('v4'), base)
+    expect(next.ok).toBe(true)
+
+    // v0 was saved first: it goes; v1 to v3 stay.
+    expect(workspace.readRevision('b.excalidraw', revs[0] ?? '')).rejects.toMatchObject({
+      code: 'not-found',
+    })
+    for (const rev of revs.slice(1)) {
+      expect(await revOf(serialiseDrawing(await workspace.readRevision('b.excalidraw', rev)))).toBe(
+        rev,
+      )
+    }
+  })
+
   test('the state folder is <root>/.draw in a plain folder', async () => {
     const root = await folder()
     const workspace = open({ root })

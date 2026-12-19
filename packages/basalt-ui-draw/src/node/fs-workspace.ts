@@ -379,7 +379,7 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     const rev = await revOf(text)
     const { snapshots, hub } = await context()
 
-    const outcome = await locked([id], async (): Promise<SaveResult & { replaced?: true }> => {
+    const outcome = await locked([id], async (): Promise<SaveResult & { replaced?: Rev }> => {
       const current = await load(path)
       if (current === null) {
         if (baseRev !== null) throw new WorkspaceError('not-found', `no drawing ${id}`)
@@ -399,11 +399,13 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
       // The caller may commit minutes later, so the version being replaced is kept first, git folder or not.
       await snapshots.write(id, current.rev, path)
       await writeAtomic(path, text)
-      return { ok: true, rev, replaced: true }
+      return { ok: true, rev, replaced: current.rev }
     })
 
     if (!outcome.ok) return outcome
-    if (outcome.replaced) await snapshots.prune(id, historyLimit)
+    if (outcome.replaced !== undefined) {
+      await snapshots.prune(id, historyLimit, outcome.replaced)
+    }
     hub.report(id, rev)
     return { ok: true, rev }
   }

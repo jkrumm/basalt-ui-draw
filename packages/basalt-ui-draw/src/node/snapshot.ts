@@ -26,8 +26,8 @@ export interface HistorySource {
 export interface SnapshotStore {
   /** Copies the file at `from` to the snapshot of `rev`, keeping its mtime. */
   write(id: DrawingId, rev: Rev, from: string): Promise<void>
-  /** Keeps the newest `limit` snapshots of `id`. */
-  prune(id: DrawingId, limit: number): Promise<void>
+  /** Keeps the newest `limit` snapshots of `id`, and always the one of `keep`. */
+  prune(id: DrawingId, limit: number, keep: Rev): Promise<void>
   /** Moves the snapshots of `from` to `to`. */
   move(from: DrawingId, to: DrawingId): Promise<void>
   source: HistorySource
@@ -50,17 +50,15 @@ async function names(dir: string): Promise<string[]> {
 
 interface Found {
   rev: Rev
-  /** When the snapshotted version was saved: the mtime the copy keeps. */
+  /** When the snapshotted version was saved: the mtime the copy keeps through a move. */
   at: number
-  /** When the snapshot was taken: the copy's own ctime, which `utimes` moves to now. */
-  taken: number
   size: number
 }
 
 export function createSnapshotStore(stateDir: string): SnapshotStore {
   const dirOf = (id: DrawingId): string => join(stateDir, 'history', id)
 
-  /** Newest taken first: a version with an old mtime put into the folder from outside is still the newest snapshot. */
+  /** Newest saved first. */
   const scan = async (id: DrawingId): Promise<Found[]> => {
     const dir = dirOf(id)
     const found: Found[] = []
@@ -69,13 +67,12 @@ export function createSnapshotStore(stateDir: string): SnapshotStore {
       if (rev === undefined) continue
       try {
         const info = await stat(join(dir, name))
-        if (info.isFile())
-          found.push({ rev, at: info.mtimeMs, taken: info.ctimeMs, size: info.size })
+        if (info.isFile()) found.push({ rev, at: info.mtimeMs, size: info.size })
       } catch (error) {
         if (code(error) !== 'ENOENT') throw error
       }
     }
-    return found.toSorted((a, b) => b.taken - a.taken || b.at - a.at)
+    return found.toSorted((a, b) => b.at - a.at)
   }
 
   const write = async (id: DrawingId, rev: Rev, from: string): Promise<void> => {
@@ -87,10 +84,18 @@ export function createSnapshotStore(stateDir: string): SnapshotStore {
     await utimes(target, info.atimeMs / 1000, info.mtimeMs / 1000)
   }
 
-  const prune = async (id: DrawingId, limit: number): Promise<void> => {
-    const stale = (await scan(id)).slice(limit)
+  const prune = async (id: DrawingId, limit: number, keep: Rev): Promise<void> => {
+    const found = await scan(id)
+    let kept = found.slice(0, limit)
+    // The version a save just replaced stays even when its mtime is older than the whole history's.
+    if (!kept.some((entry) => entry.rev === keep)) {
+      const latest = found.find((entry) => entry.rev === keep)
+      if (latest !== undefined) kept = [...kept.slice(0, Math.max(limit - 1, 0)), latest]
+    }
     await Promise.all(
-      stale.map((entry) => rm(join(dirOf(id), `${entry.rev}.excalidraw`), { force: true })),
+      found
+        .filter((entry) => !kept.includes(entry))
+        .map((entry) => rm(join(dirOf(id), `${entry.rev}.excalidraw`), { force: true })),
     )
   }
 
@@ -107,14 +112,11 @@ export function createSnapshotStore(stateDir: string): SnapshotStore {
 
   const source: HistorySource = {
     async list(id, limit) {
-      return (await scan(id))
-        .slice(0, limit)
-        .toSorted((a, b) => b.at - a.at)
-        .map((entry) => ({
-          rev: entry.rev,
-          at: new Date(entry.at).toISOString(),
-          size: entry.size,
-        }))
+      return (await scan(id)).slice(0, limit).map((entry) => ({
+        rev: entry.rev,
+        at: new Date(entry.at).toISOString(),
+        size: entry.size,
+      }))
     },
     async read(id, rev) {
       if (!SNAPSHOT_RE.test(`${rev}.excalidraw`)) return null
