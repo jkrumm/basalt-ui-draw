@@ -28,7 +28,7 @@ import type { Database } from '../db/client.ts'
 import { drawing, folder, revision } from '../db/store-schema.ts'
 import { discard, drawingKey, previewFolder, previewName } from './keys.ts'
 import type { ObjectStore } from './object-store.ts'
-import { assertQuota } from './quota.ts'
+import { assertFolderRoom, assertQuota } from './quota.ts'
 
 /** Revisions kept per drawing, the current one among them. */
 export const HISTORY_KEPT = 20
@@ -176,7 +176,7 @@ export function createServerWorkspace(options: ServerWorkspaceOptions): Workspac
     const commit = () =>
       db.transaction(async (tx) => {
         // Saves of one account run one at a time from here, so no two can pass the quota together.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${accountId}, 0))`)
+        await lockAccount(tx)
         await assertQuota(tx, accountId, bytes.length, replaced)
         const at = new Date(clock())
         const content = { rev, objectKey, sizeBytes: bytes.length, updatedAt: at }
@@ -269,22 +269,40 @@ export function createServerWorkspace(options: ServerWorkspaceOptions): Workspac
     return { doc: await load(id, row.objectKey), rev: row.rev }
   }
 
+  const lockAccount = async (tx: Pick<Database['db'], 'execute'>): Promise<void> => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${accountId}, 0))`)
+  }
+
+  /** Writes a folder row unless it exists; a new one is refused past the cap. Under `lockAccount`. */
+  const addFolder = async (
+    tx: Pick<Database['db'], 'select' | 'insert'>,
+    path: string,
+  ): Promise<void> => {
+    const [existing] = await tx
+      .select()
+      .from(folder)
+      .where(and(eq(folder.accountId, accountId), eq(folder.path, path)))
+    if (existing !== undefined) return
+    await assertFolderRoom(tx, accountId)
+    await tx.insert(folder).values({ accountId, path }).onConflictDoNothing()
+  }
+
   const move = async (from: DrawingId, to: DrawingId): Promise<void> => {
     assertDrawingId(to)
     const row = await stored(from)
     if (from === to) return
+    const parent = ancestors(to).at(-1)
     try {
       await db.transaction(async (tx) => {
+        // The same lock and order as a save: it is taken before any row of the drawing is touched.
+        if (parent !== undefined) await lockAccount(tx)
         const moved = await tx
           .update(drawing)
           .set({ path: to })
           .where(and(live(from), eq(drawing.uid, row.uid)))
           .returning({ uid: drawing.uid })
         if (moved.length === 0) throw notFound(from)
-        const parent = ancestors(to).at(-1)
-        if (parent !== undefined) {
-          await tx.insert(folder).values({ accountId, path: parent }).onConflictDoNothing()
-        }
+        if (parent !== undefined) await addFolder(tx, parent)
       })
     } catch (error) {
       if (isTaken(error)) throw new WorkspaceError('exists', `${to} already exists`)
@@ -296,7 +314,10 @@ export function createServerWorkspace(options: ServerWorkspaceOptions): Workspac
 
   const mkdir = async (path: string): Promise<void> => {
     assertFolder(path)
-    await db.insert(folder).values({ accountId, path }).onConflictDoNothing()
+    await db.transaction(async (tx) => {
+      await lockAccount(tx)
+      await addFolder(tx, path)
+    })
   }
 
   const trash = async (id: DrawingId): Promise<void> => {

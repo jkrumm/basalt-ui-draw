@@ -79,7 +79,8 @@ export async function bootHosted(
     tokens: createTokenService({ db: database.db, clock: Date.now }),
     workspaceFor: (request) =>
       createServerWorkspace({ ...store, accountId: accountOf(request), clock: Date.now }),
-    previewsFor: (request) => createServerPreviews({ objects, accountId: accountOf(request) }),
+    previewsFor: (request) =>
+      createServerPreviews({ db: database.db, objects, accountId: accountOf(request) }),
     stopSchedules: () => sweeping.stop(),
     close: () => database.close(),
   }

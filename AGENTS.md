@@ -38,6 +38,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - `ObjectStore` holds the prefix, and `createFakeObjectStore` is its test double. Nothing hands out a bucket address.
 - A preview is stored under the rev or the scene hash it was put with, and is removed when no kept revision has it.
 - Quotas are in `src/store/quota.ts`, checked under a per-account advisory lock; a breach is `WorkspaceError('quota')`.
+  Folder rows (`mkdir`, the parent of a move) are capped at `MAX_FOLDERS`; a preview put is refused (`not-found`) unless
+  a revision of that drawing has the rev or scene hash, so the kept history bounds previews.
 - `watch` is per process: a second instance during a rollout does not see the first's writes.
 
 - The guard refuses an access token (`src/tokens`) on `/api/auth/*` and `/api/account/*`: a route only a signed-in

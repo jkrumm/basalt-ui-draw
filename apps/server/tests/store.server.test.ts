@@ -12,11 +12,13 @@ import { randomUUID } from 'node:crypto'
 import { createDatabase } from '../src/db/client.ts'
 import type { Database } from '../src/db/client.ts'
 import { createFakeObjectStore, createS3ObjectStore } from '../src/store/object-store.ts'
+import { previewFolder } from '../src/store/keys.ts'
 import { createServerPreviews } from '../src/store/previews.ts'
 import {
   MAX_ACCOUNT_BYTES,
   MAX_DRAWINGS,
   MAX_DRAWING_BYTES,
+  MAX_FOLDERS,
   purgeAccount,
   usage,
 } from '../src/store/quota.ts'
@@ -53,7 +55,7 @@ function account(accountId: string = randomUUID()) {
     clock,
     open,
     workspace: open(accountId),
-    previews: createServerPreviews({ objects, accountId }),
+    previews: createServerPreviews({ db: store.db, objects, accountId }),
     advance: (ms: number) => {
       offset += ms
     },
@@ -262,24 +264,75 @@ test('the save after the last kept revision prunes the first one, with its objec
 test('a preview comes back as it was put, one per scene, and at most 2 MB', async () => {
   const one = account()
   const bytes = new Uint8Array([4, 5, 6])
-  await one.previews.put('a.excalidraw', 'ab12', 'image/png', bytes)
-  expect(await one.previews.get('a.excalidraw', 'ab12')).toEqual({ type: 'image/png', bytes })
-  await one.previews.put('a.excalidraw', 'ab12', 'image/svg+xml', bytes)
-  expect(await one.previews.get('a.excalidraw', 'ab12')).toEqual({ type: 'image/svg+xml', bytes })
+  const rev = await saved(one.workspace, 'a.excalidraw', drawing('a'))
+  await one.previews.put('a.excalidraw', rev, 'image/png', bytes)
+  expect(await one.previews.get('a.excalidraw', rev)).toEqual({ type: 'image/png', bytes })
+  await one.previews.put('a.excalidraw', rev, 'image/svg+xml', bytes)
+  expect(await one.previews.get('a.excalidraw', rev)).toEqual({ type: 'image/svg+xml', bytes })
   expect(await one.keys('previews/')).toHaveLength(1)
-  expect(await one.previews.get('b.excalidraw', 'ab12')).toBeNull()
+  expect(await one.previews.get('b.excalidraw', rev)).toBeNull()
   expect(await one.previews.get('a.excalidraw', '../x')).toBeNull()
   await expect(
-    one.previews.put('a.excalidraw', 'cd34', 'image/png', new Uint8Array(2_097_153)),
+    one.previews.put('a.excalidraw', rev, 'image/png', new Uint8Array(2_097_153)),
   ).rejects.toMatchObject({ code: 'quota' })
 })
+
+test('a preview for a revision the drawing does not have is refused, also from another account', async () => {
+  const one = account()
+  const png = new Uint8Array([1])
+  const rev = await saved(one.workspace, 'a.excalidraw', drawing('a'))
+  await expect(one.previews.put('a.excalidraw', 'ab12', 'image/png', png)).rejects.toMatchObject({
+    code: 'not-found',
+  })
+  await expect(one.previews.put('b.excalidraw', rev, 'image/png', png)).rejects.toMatchObject({
+    code: 'not-found',
+  })
+  const stranger = createServerPreviews({
+    db: store.db,
+    objects: one.objects,
+    accountId: randomUUID(),
+  })
+  await expect(stranger.put('a.excalidraw', rev, 'image/png', png)).rejects.toMatchObject({
+    code: 'not-found',
+  })
+  expect(await one.keys('previews/')).toEqual([])
+  await one.previews.put('a.excalidraw', sceneHash(drawing('a')), 'image/png', png)
+  expect(await one.keys('previews/')).toHaveLength(1)
+})
+
+test('the folder after the last allowed one is refused, by mkdir and by a move, also when two race', async () => {
+  const one = account()
+  for (let index = 0; index < MAX_FOLDERS - 1; index++) await one.workspace.mkdir(`f${index}`)
+  const raced = await Promise.allSettled([
+    one.workspace.mkdir('left'),
+    one.workspace.mkdir('right'),
+  ])
+  expect(raced.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+  expect((await rowsOf(one.accountId))['folder']).toBe(MAX_FOLDERS)
+
+  await expect(one.workspace.mkdir('more')).rejects.toMatchObject({
+    code: 'quota',
+    message: expect.stringContaining(`at most ${MAX_FOLDERS}`),
+  })
+  await one.workspace.mkdir('f0')
+  await saved(one.workspace, 'a.excalidraw', drawing('a'))
+  await expect(one.workspace.move('a.excalidraw', 'new/a.excalidraw')).rejects.toMatchObject({
+    code: 'quota',
+  })
+  expect((await one.workspace.read('a.excalidraw')).rev).toBe(await revFor(drawing('a')))
+  await one.workspace.move('a.excalidraw', 'f0/a.excalidraw')
+  expect((await rowsOf(one.accountId))['folder']).toBe(MAX_FOLDERS)
+}, 60_000)
 
 test('the sweep removes old orphans and due trash, and nothing a revision names', async () => {
   const one = account()
   const live = await saved(one.workspace, 'live.excalidraw', drawing('live'))
   await saved(one.workspace, 'gone.excalidraw', drawing('gone!'))
   await one.previews.put('live.excalidraw', live, 'image/png', new Uint8Array([1]))
-  await one.previews.put('live.excalidraw', 'dead', 'image/png', new Uint8Array([1]))
+  await one.objects.put(
+    `${await previewFolder(one.accountId, 'live.excalidraw')}dead.png`,
+    new Uint8Array([1]),
+  )
   await one.workspace.trash('gone.excalidraw')
   await one.objects.put(`drawings/${one.accountId}/x/old.excalidraw`, new Uint8Array([1]))
   one.advance(24 * HOUR)
@@ -304,7 +357,11 @@ test('purging an account leaves no row and no object of it, and every other acco
   const one = account()
   const otherId = randomUUID()
   const other = one.open(otherId)
-  const otherPreviews = createServerPreviews({ objects: one.objects, accountId: otherId })
+  const otherPreviews = createServerPreviews({
+    db: store.db,
+    objects: one.objects,
+    accountId: otherId,
+  })
   for (const [workspace, previews] of [
     [one.workspace, one.previews],
     [other, otherPreviews],

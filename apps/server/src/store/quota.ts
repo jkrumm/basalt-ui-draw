@@ -1,6 +1,7 @@
 /**
  * What one account may keep, what it keeps, and its removal. Bytes and drawings are those of every row of the
- * account, the trashed ones until they are purged; history is pruned and previews are swept, so neither counts.
+ * account, the trashed ones until they are purged; history is pruned and previews are swept, so neither counts. A
+ * preview is only stored for a revision that exists, so the history bounds them.
  */
 import { WorkspaceError } from 'basalt-ui-draw/core'
 import { count, eq, inArray, sum } from 'drizzle-orm'
@@ -10,6 +11,8 @@ import { deleteAll, drawingsOf, previewsOf } from './keys.ts'
 import type { ObjectStore } from './object-store.ts'
 
 export const MAX_DRAWINGS = 200
+/** Folder rows made by `mkdir` or a move; a folder that holds a drawing needs no row and is not counted. */
+export const MAX_FOLDERS = 500
 export const MAX_ACCOUNT_BYTES = 100 * 1024 * 1024
 export const MAX_DRAWING_BYTES = 5 * 1024 * 1024
 
@@ -62,6 +65,18 @@ export async function assertQuota(
     throw over(
       `an account keeps at most ${MAX_ACCOUNT_BYTES} bytes, the trash included: it uses ${used.bytes} and this save adds ${grown}`,
     )
+  }
+}
+
+/** Throws `quota` when the account has no room for one more folder row. Call it under the account's advisory lock. */
+export async function assertFolderRoom(db: Querier, accountId: string): Promise<void> {
+  const [row] = await db
+    .select({ folders: count() })
+    .from(folder)
+    .where(eq(folder.accountId, accountId))
+  const folders = row?.folders ?? 0
+  if (folders >= MAX_FOLDERS) {
+    throw over(`an account keeps at most ${MAX_FOLDERS} empty folders: it has ${folders}`)
   }
 }
 
