@@ -12,17 +12,25 @@ import type { DrawingElement, DrawingFileEntry } from '../../core/index.js'
 const WARN_AT = 0.8
 const MEASURE_DEBOUNCE_MS = 500
 
-export type SizeApi = Pick<ExcalidrawImperativeAPI, 'onChange' | 'getSceneElements' | 'getFiles'>
+export type SizeApi = Pick<
+  ExcalidrawImperativeAPI,
+  'onChange' | 'getSceneElementsIncludingDeleted' | 'getFiles'
+>
 
 const textEncoder = new TextEncoder()
 
-/** The serialised bytes of the scene: its elements and the files they use, as a save writes them. */
-export function drawingBytes(api: Pick<SizeApi, 'getSceneElements' | 'getFiles'>): number {
-  const elements = api.getSceneElements()
+/**
+ * The serialised bytes of the scene as a save writes it: every element, deleted ones too, and the files the visible
+ * ones use.
+ */
+export function drawingBytes(
+  api: Pick<SizeApi, 'getSceneElementsIncludingDeleted' | 'getFiles'>,
+): number {
+  const elements = api.getSceneElementsIncludingDeleted()
   const files = api.getFiles()
   const used: Record<string, DrawingFileEntry> = {}
   for (const element of elements) {
-    if (element.type !== 'image' || element.fileId === null) continue
+    if (element.type !== 'image' || element.isDeleted || element.fileId === null) continue
     const file = files[element.fileId]
     if (file !== undefined) used[file.id] = file as unknown as DrawingFileEntry
   }

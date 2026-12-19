@@ -8,6 +8,7 @@ import { useRef } from 'react'
 import type { ReactElement } from 'react'
 import type { DrawingFile } from '../../src/core/index.js'
 import {
+  drawingBytes,
   ExportDialog,
   exportName,
   renderExport,
@@ -21,6 +22,7 @@ import type {
   ExportEngine,
   ExportSettings,
   ImageCapApi,
+  SizeApi,
 } from '../../src/react/index.js'
 
 const fixture = (name: string): string =>
@@ -102,6 +104,22 @@ describe('useDropImport', () => {
     expect(drop(new File(['not json'], 'broken.excalidraw'))).toBe(false)
     expect(seen).toEqual([])
     expect(imported).toEqual([])
+  })
+})
+
+describe('drawingBytes', () => {
+  const file = { id: 'f', mimeType: 'image/png', dataURL: `data:,${'a'.repeat(5000)}`, created: 1 }
+  const bytesOf = (...elements: object[]): number =>
+    drawingBytes({
+      getSceneElementsIncludingDeleted: () => elements,
+      getFiles: () => ({ f: file }),
+    } as unknown as SizeApi)
+  const image = { id: 'i', type: 'image', fileId: 'f', isDeleted: false }
+
+  test('counts a deleted element, which a save writes, but not the file only it used', () => {
+    expect(bytesOf({ ...image, isDeleted: true })).toBeGreaterThan(bytesOf())
+    expect(bytesOf({ ...image, isDeleted: true })).toBeLessThan(5000)
+    expect(bytesOf(image)).toBeGreaterThan(5000)
   })
 })
 
