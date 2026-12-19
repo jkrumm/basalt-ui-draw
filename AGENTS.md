@@ -120,6 +120,9 @@ bumps the minor.
   rev. Give `useLive` the editor's API from `onInitialize` on, never from `onApi`: `initialData` is applied after it.
   The merge is `reconcileElements`, so a writer removes an element by tombstone (`applyOps` delete): one dropped from
   the array comes back with the next save.
+- **History** (`src/react/RevisionPanel.tsx`, `history/`): a restore is an ordinary save of the old elements under
+  higher versions (`restoreDoc`). A save drops deleted elements while an open editor keeps them, so the autosaver's merge
+  discards a tombstone the base revision already lacks; without that a restored element stays deleted on the canvas.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in
