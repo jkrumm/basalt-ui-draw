@@ -9,7 +9,6 @@ import type { DrawingFile, DrawingId, Listing } from '../core/index.js'
 import { useDraw } from './DrawProvider.js'
 import type { DrawContextValue } from './DrawProvider.js'
 import {
-  DRAWING_EXTENSION,
   baseName,
   drawingsUnder,
   folderOf,
@@ -52,8 +51,8 @@ function emit(event: DrawEvent): void {
 export interface DrawActions {
   /** A new empty drawing in `folder` (`''` is the top); its id, or `undefined` after a toast that says why not. */
   create(input: { folder: string }): Promise<DrawingId | undefined>
-  /** A new folder in `parent`; it exists for this session only, until a drawing is put in it. */
-  createFolder(input: { parent: string }): Promise<string>
+  /** A new folder in `parent`; it exists for this session only, until a drawing is put in it. `undefined` after a toast that says why not. */
+  createFolder(input: { parent: string }): Promise<string | undefined>
   /** `name` is the new last segment: a drawing's name (the extension is added) or a folder's. */
   rename(id: string, name: string): Promise<void>
   /** Drawings and folders into `folder` (`''` is the top). */
@@ -137,8 +136,8 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
     const followed = folderMoves.filter(
       ({ from }) => !pairs.some((pair) => isUnder(pair.from, from) && !done.has(pair.from)),
     )
+    // A folder's own name may end in .excalidraw, so what is under a followed folder follows it, whatever it is called.
     const inFolder = (id: string): string => {
-      if (id.endsWith(DRAWING_EXTENSION)) return id
       const hit = followed.find(({ from }) => isUnder(id, from))
       return hit === undefined ? id : hit.to + id.slice(hit.from.length)
     }
@@ -173,13 +172,18 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
     }
   }
 
-  async function createFolder({ parent }: { parent: string }): Promise<string> {
-    const listing = await workspace.list()
-    const known = new Set([...listing.folders, ...session.folders.get()])
-    const name = uniqueName('New folder', (candidate) => known.has(joinId(parent, candidate)))
-    const path = joinId(parent, name)
-    session.folders.set(new Set([...session.folders.get(), path]))
-    return path
+  async function createFolder({ parent }: { parent: string }): Promise<string | undefined> {
+    try {
+      const listing = await workspace.list()
+      const known = new Set([...listing.folders, ...session.folders.get()])
+      const name = uniqueName('New folder', (candidate) => known.has(joinId(parent, candidate)))
+      const path = joinId(parent, name)
+      session.folders.set(new Set([...session.folders.get(), path]))
+      return path
+    } catch (error) {
+      notify('error', { message: `Could not create a folder: ${messageOf(error)}` })
+      return undefined
+    }
   }
 
   async function rename(id: string, name: string): Promise<void> {
@@ -214,7 +218,13 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
       const pairs: { from: DrawingId; to: DrawingId }[] = []
       const folderMoves: { from: string; to: string }[] = []
       const failures: Failure[] = []
-      for (const id of ids) {
+      // A drawing selected with its own folder goes with the folder, once.
+      const known = new Set(listing.drawings.map((entry) => entry.id))
+      const selectedFolders = ids.filter((id) => !known.has(id))
+      const roots = new Set(
+        ids.filter((id) => !selectedFolders.some((folder) => folder !== id && isUnder(id, folder))),
+      )
+      for (const id of roots) {
         const { drawings, folders } = resolve([id], listing)
         const to = joinId(folder, baseName(id))
         if (folders.length > 0 && isUnder(folder, id)) {

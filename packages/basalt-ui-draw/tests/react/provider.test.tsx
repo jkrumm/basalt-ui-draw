@@ -147,6 +147,35 @@ describe('moving a drawing', () => {
     ])
   })
 
+  test('a drawing selected with its own folder goes with the folder, once', async () => {
+    await seed(ws.workspace, ['a/x.excalidraw', 'a/y.excalidraw', 'b/z.excalidraw'])
+    const { result } = renderHook(() => useDrawActions(), { wrapper })
+
+    await act(async () => {
+      await result.current.move(['a/x.excalidraw', 'a'], 'b')
+    })
+
+    expect((await ws.workspace.list()).drawings.map((entry) => entry.id)).toEqual([
+      'b/a/x.excalidraw',
+      'b/a/y.excalidraw',
+      'b/z.excalidraw',
+    ])
+    expect(events).toHaveLength(2)
+  })
+
+  test('a folder whose name ends in .excalidraw follows its own rename', async () => {
+    const { result } = renderHook(() => ({ actions: useDrawActions(), list: useDrawList() }), {
+      wrapper,
+    })
+    await act(() => result.current.actions.createFolder({ parent: '' }))
+
+    await act(() => result.current.actions.rename('New folder', 'odd.excalidraw'))
+    expect([...result.current.list.sessionFolders]).toEqual(['odd.excalidraw'])
+
+    await act(() => result.current.actions.rename('odd.excalidraw', 'plain'))
+    expect([...result.current.list.sessionFolders]).toEqual(['plain'])
+  })
+
   test('a folder does not move into itself', async () => {
     await seed(ws.workspace, ['x/a.excalidraw'])
     const { result } = renderHook(() => useDrawActions(), { wrapper })
@@ -227,6 +256,19 @@ describe('creating', () => {
     expect([first, second]).toEqual(['x/Untitled.excalidraw', 'x/Untitled 2.excalidraw'])
     const { doc } = await ws.workspace.read('x/Untitled.excalidraw')
     expect(doc).toMatchObject({ type: 'excalidraw', version: 2, elements: [] })
+  })
+
+  test('a folder that cannot be made says why and returns nothing', async () => {
+    const failing = { ...ws.workspace, list: () => Promise.reject(new Error('storage is gone')) }
+    const { result } = renderHook(() => useDrawActions(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <DrawProvider workspace={failing} storage={storage}>
+          {children}
+        </DrawProvider>
+      ),
+    })
+
+    expect(await act(() => result.current.createFolder({ parent: '' }))).toBeUndefined()
   })
 
   test('a folder is for this session only: the workspace is not asked to keep it', async () => {
