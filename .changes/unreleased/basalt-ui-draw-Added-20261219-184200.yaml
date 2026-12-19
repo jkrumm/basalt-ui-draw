@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: basalt-ui-draw/elysia serves any Workspace over HTTP as one Elysia plugin (drawRoutes, listed by @elysia/openapi under the draw tag) with list, read, save (409 conflict with the stored drawing on a stale base, 413 over 5 MB, 422 with the validation problems), trash, restore, move, mkdir, history, revisions, previews and server-sent change events on /watch. Ids travel in the query string; errors are application/problem+json. The same routes are exported as Web-standard handlers. The core adds the PreviewStore interface and createMemoryPreviewStore.
+time: 2026-12-19T18:42:00.000000+01:00
