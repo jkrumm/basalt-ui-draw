@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A text index over a workspace in the UI-free core: createSearchIndex, buildSearchIndex, refreshSearchIndex and searchWorkspace find the drawings that contain a word, with prefix and typo tolerance, a boost for the name, a folder scope and a snippet around the match. Built on minisearch 7.2.0.
+time: 2026-12-19T15:30:00.000000+01:00
