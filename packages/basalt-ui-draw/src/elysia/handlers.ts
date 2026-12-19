@@ -31,6 +31,8 @@ export const MAX_PREVIEW_BYTES = 2_097_152
 /** The largest JSON body of the small POST routes. */
 const MAX_COMMAND_BYTES = 65_536
 const SCENE_RE = /^[0-9a-f]{1,64}$/
+/** A served preview loads nothing, runs nothing and is sandboxed; an SVG's own inline styles still apply. */
+const PREVIEW_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json'
 
@@ -160,7 +162,8 @@ export const readDrawing: Handler = guarded(async ({ workspace, url }) =>
 /** `PUT /drawing?id&base`: `{ rev }`; 409 `conflict` with the stored `rev` and `doc` on a stale base. */
 export const saveDrawing: Handler = guarded(async ({ workspace, request, url, maxBodyBytes }) => {
   const id = drawingId(url)
-  const base = url.searchParams.get('base')
+  // `base=` with no value is a create, as is no `base` at all.
+  const base = url.searchParams.get('base') || null
   const bytes = await readBody(request, maxBodyBytes ?? MAX_BODY_BYTES)
   const parsed = parseDrawing(new TextDecoder().decode(bytes))
   if (!parsed.ok) {
@@ -251,7 +254,14 @@ export const getPreview: Handler = guarded(async ({ previews, url }) => {
   const found = await store(previews).get(id, scene)
   if (found === null) throw refuse(404, 'not_found', `no preview of ${id} for scene ${scene}`)
   const type: PreviewType = found.type
-  return new Response(new Uint8Array(found.bytes), { headers: { 'content-type': type } })
+  // An SVG is uploaded by a client: opened on its own, it must not run script in the app's origin.
+  return new Response(new Uint8Array(found.bytes), {
+    headers: {
+      'content-type': type,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': PREVIEW_CSP,
+    },
+  })
 })
 
 /** `GET /watch?id`: server-sent events, `ready` first, then `change` `{ id, rev }` per change. */

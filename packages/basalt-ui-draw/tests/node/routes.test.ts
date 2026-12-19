@@ -80,6 +80,14 @@ describe('drawings', () => {
     expect(body['doc']).toEqual(variant(1))
   })
 
+  test('an empty base creates like an absent one', async () => {
+    const { call } = setup()
+
+    const response = await call('PUT', '/drawing?id=e.excalidraw&base=', JSON.stringify(MINIMAL))
+
+    expect(response.status).toBe(200)
+  })
+
   test('a create over an existing drawing is a conflict too', async () => {
     const { save } = setup()
     await save('a.excalidraw', MINIMAL)
@@ -218,6 +226,8 @@ describe('previews', () => {
     const got = await call('GET', '/preview?id=a/b.excalidraw&scene=00ab12')
     expect(got.status).toBe(200)
     expect(got.headers.get('content-type')).toBe('image/svg+xml')
+    expect(got.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(got.headers.get('content-security-policy')).toContain('sandbox')
     expect(await got.text()).toBe(svg)
 
     const missing = await call('GET', '/preview?id=a/b.excalidraw&scene=ffff')
