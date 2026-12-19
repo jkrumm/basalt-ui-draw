@@ -18,10 +18,16 @@ const REPOSITORY_ENV = [
   'GIT_PREFIX',
 ]
 
-/** No git installed, no repository and a failing call all count as "not inside a work tree". */
-function insideGitWorkTree(root: string): Promise<boolean> {
+/** The process environment with every variable that would point git at another repository removed. */
+export function gitEnvironment(): NodeJS.ProcessEnv {
   const env = { ...process.env }
   for (const name of REPOSITORY_ENV) delete env[name]
+  return env
+}
+
+/** No git installed, no repository and a failing call all count as "not inside a work tree". */
+export function insideGitWorkTree(root: string): Promise<boolean> {
+  const env = gitEnvironment()
   return new Promise((done) => {
     execFile(
       'git',

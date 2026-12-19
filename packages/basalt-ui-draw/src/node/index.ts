@@ -1,4 +1,7 @@
 export { createFsWorkspace } from './fs-workspace.js'
 export type { FsWorkspace, FsWorkspaceOptions, HistoryContext } from './fs-workspace.js'
 export type { HistorySource } from './snapshot.js'
+export { gitHistorySource } from './history-git.js'
+export { createFsPreviewStore } from './preview-store.js'
+export type { FsPreviewStoreOptions } from './preview-store.js'
 export { resolveStateDir } from './state-dir.js'

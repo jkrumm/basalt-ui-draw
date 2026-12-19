@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: In a git folder a drawing's history lists its commits beside the snapshots (gitHistorySource, from basalt-ui-draw/node; git runs as a child process without optional locks, and a commit is read by its 40-hex sha). createFsPreviewStore keeps previews in the state folder as previews/<scene hash>.png or .svg, so a move or a rename keeps the picture, and prunes to the newest 1000.
+time: 2026-12-19T19:20:00.000000+01:00

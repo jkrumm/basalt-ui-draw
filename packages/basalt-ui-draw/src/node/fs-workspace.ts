@@ -1,7 +1,8 @@
 // A Workspace over a folder of `*.excalidraw` files: the folder is the store, so an agent that writes a file
 // with its own tools is a writer like any other. A save is atomic (temp file, fsync, rename) and checked against
 // the base revision under a lock file; every overwrite first leaves a snapshot in the state folder (state-dir.ts);
-// a trash keeps a removed drawing for 30 days (trash.ts); `watch` sees an outside rename write (watch.ts).
+// a trash keeps a removed drawing for 30 days (trash.ts); `watch` sees an outside rename write (watch.ts);
+// `history` lists the snapshots and, in a git work tree, the commits (history-git.ts).
 
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
@@ -27,7 +28,8 @@ import type {
 } from '../core/index.js'
 import { createSnapshotStore } from './snapshot.js'
 import type { HistorySource, SnapshotStore } from './snapshot.js'
-import { resolveStateDir } from './state-dir.js'
+import { gitHistorySource } from './history-git.js'
+import { insideGitWorkTree, resolveStateDir } from './state-dir.js'
 import { createTrash, moveFile } from './trash.js'
 import type { Trash } from './trash.js'
 import { createWatchHub } from './watch.js'
@@ -53,7 +55,7 @@ export interface FsWorkspaceOptions {
   historyLimit?: number
   /** Days a trashed drawing is kept; defaults to 30. */
   trashDays?: number
-  /** The sources `history` merges, replacing the default of the snapshots alone. */
+  /** The sources `history` merges, replacing the default: the snapshots, plus the git commits when the root is in a work tree. */
   historySources?: HistorySource[] | ((context: HistoryContext) => HistorySource[])
 }
 
@@ -209,7 +211,10 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     const sources =
       typeof sourceOption === 'function'
         ? sourceOption({ root, stateDir, snapshots: snapshots.source })
-        : (sourceOption ?? [snapshots.source])
+        : (sourceOption ?? [
+            snapshots.source,
+            ...((await insideGitWorkTree(root)) ? [gitHistorySource(root)] : []),
+          ])
     const hub = createWatchHub({
       root,
       pathOf: (id) => join(root, ...id.split('/')),
