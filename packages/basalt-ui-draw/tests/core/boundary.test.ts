@@ -53,7 +53,7 @@ const AREAS: Area[] = [
 /** Strings are matched first and kept, so a `/*` inside a glob does not open a comment. */
 const STRING_OR_COMMENT_RE =
   /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/.*/g
-const STRING_RE = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g
+const INTERPOLATION_RE = /\$\{([^}]*)\}/g
 
 const SPECIFIER_RE = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])([^'"\n]+)\1/g
 
@@ -74,9 +74,14 @@ function specifiers(source: string): string[] {
 
 /** Code with comments and the contents of strings blanked, so a mention in either passes. */
 function code(source: string): string {
-  return source
-    .replace(STRING_OR_COMMENT_RE, (_match, string?: string) => (string === undefined ? ' ' : "''"))
-    .replace(STRING_RE, "''")
+  return source.replace(STRING_OR_COMMENT_RE, (_match, string?: string) => {
+    if (string === undefined) return ' '
+    if (!string.startsWith('`')) return "''"
+    // A template's text is blanked; the code inside its `${...}` is not.
+    return Array.from(string.matchAll(INTERPOLATION_RE), (match) => ` ${match[1] ?? ''} ; `).join(
+      '',
+    )
+  })
 }
 
 function packageOf(specifier: string): string {
@@ -181,6 +186,8 @@ describe('the scan flags a breach and passes a mention', () => {
       'const v = Bun.version',
       'const w = Deno.cwd()',
       'const e = process.env',
+      'const t = `${document.title}`',
+      'const h = `${process.env.HOME}/x`',
     ]) {
       expect(violations(core, file, line)).toHaveLength(1)
       expect(violations(core, file, `// ${line}`)).toEqual([])
@@ -188,6 +195,7 @@ describe('the scan flags a breach and passes a mention', () => {
     }
     expect(violations(core, file, 'export const a = window.name')).toEqual(["x.ts uses 'window'"])
     expect(violations(core, file, 'const processed = 1; const q = o.process.x')).toEqual([])
+    expect(violations(core, file, 'const t = `the window and the document`')).toEqual([])
   })
 
   test('http, browser and react import no node: or bun:', () => {
