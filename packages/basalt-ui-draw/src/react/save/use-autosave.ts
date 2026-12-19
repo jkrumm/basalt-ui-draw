@@ -1,6 +1,7 @@
 // Autosave of one open drawing. Excalidraw's onChange fires on every render (excalidraw issue 3014), so a change is
 // told by the scene hash of the elements and files alone: scroll, zoom and selection never save. Every save names
-// the rev the edit started from (D7); a mismatch is a conflict the user answers, nothing here resolves one alone.
+// the rev the edit started from (D7); a mismatch is a conflict the user answers in the dialog, or that `pull` answers by
+// merging when a change of the drawing is reported.
 
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type {
@@ -228,7 +229,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     files: BinaryFiles,
   ): void => {
     latest = { elements, appState, files }
-    if (pending !== null) return // the dialog decides; the changes stay in the editor
+    if (pending !== null) return // the dialog or a pull decides; the changes stay in the editor
     const hash = hashOf(elements, files)
     if (inFlight !== null) {
       // exactly one more save follows the one in flight, also when the scene went back to what was saved before it

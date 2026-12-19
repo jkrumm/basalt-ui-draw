@@ -1,4 +1,4 @@
 project: basalt-ui-draw
 kind: Added
-body: 'An open drawing is a live view: a change another writer stores (an agent, a second tab) shows on the canvas without a reload, merged outside the undo history, with a toast; unsaved local changes are kept and saved on top (useLive, mounted by DrawDocument; useAutosave gained pull).'
+body: 'An open drawing is a live view: a change another writer stores (an agent, a second tab) shows on the canvas without a reload, merged outside the undo history, with a toast; unsaved local changes are kept and saved on top (useLive, mounted by DrawDocument; useAutosave gained pull). Only a tombstone (applyOps delete) removes an element from an open drawing: one dropped from the file's array comes back with the next save.'
 time: 2026-12-19T20:49:41.54558+01:00
