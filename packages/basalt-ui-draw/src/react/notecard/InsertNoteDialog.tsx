@@ -12,12 +12,10 @@ import { Input } from 'basalt-ui/ui/input'
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import { loadEngine } from '../canvas/engine.js'
+import { SEARCH_DEBOUNCE_MS } from '../find/use-search.js'
 import { insertNoteCard } from './embed.js'
 import type { InsertEngine } from './embed.js'
 import type { NoteHost } from './notes.js'
-
-/** How long a typed query rests before the host is asked. */
-const SEARCH_DELAY_MS = 150
 
 interface Hit {
   id: string
@@ -44,7 +42,7 @@ function useNoteSearch(host: NoteHost, query: string, enabled: boolean) {
           if (live) setFound({ query, hits: [], failed: true })
         },
       )
-    }, SEARCH_DELAY_MS)
+    }, SEARCH_DEBOUNCE_MS)
     return () => {
       live = false
       clearTimeout(timer)

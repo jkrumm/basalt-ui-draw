@@ -3,6 +3,8 @@
 // Outcome `placeholder`: for the export copy only, never in the saved file, each note card becomes an image
 // element of the same place and size, a PNG title card (the title and the first three lines of the note) drawn
 // on an offscreen canvas in the palette's colours and added to `files`.
+// The editor's own export menu does not run the transforms: a host's export path awaits `prepare(elements)` and then
+// calls `runExportTransforms` on the scene it hands the editor (fixtures/notecard-host shows the order).
 // Decided: the card draws what its cards on the page last read, and `prepare` reads the rest first, because an
 // export transform is synchronous and the host's `resolve` is not. Revert: make `ExportTransform` accept a promise.
 

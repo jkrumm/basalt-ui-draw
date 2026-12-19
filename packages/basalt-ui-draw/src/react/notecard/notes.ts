@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 export interface NoteContent {
   title: string
   markdown: string
-  /** Where the note lives; the card's title links here, and `NoteHost.open` is what a click calls. */
+  /** Where the note lives. The package does not read it: a click on the card's title calls `NoteHost.open`. */
   href: string
 }
 
