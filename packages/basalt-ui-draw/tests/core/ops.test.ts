@@ -393,6 +393,15 @@ describe('update', () => {
     expect(result.ok && result.changed).toEqual([])
   })
 
+  test('a reference to an element an earlier operation deleted is refused', () => {
+    const result = applyOps(flow(), [
+      { op: 'delete', id: 'B' },
+      { op: 'update', id: 'AR', set: { endBinding: { elementId: 'B', focus: 0, gap: 8 } } },
+    ])
+    expect(result.ok).toBe(false)
+    expect(!result.ok && result.errors[0]?.index).toBe(1)
+  })
+
   test('it cannot set id, type, version or versionNonce', () => {
     const base = run(empty(), [{ op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0 }])
     for (const key of ['id', 'type', 'version', 'versionNonce']) {

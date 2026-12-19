@@ -5,7 +5,7 @@
 // Pure: no DOM and no Node, so a browser, a server and a worker apply the same operations the same way.
 import type { DrawingElement, DrawingFile } from './format'
 
-/** Overrides of the default style; a key may be any element field (`strokeColor`, `fontSize`, `roundness`, ...). */
+/** Overrides of the default style; a key is a look field (`strokeColor`, `fontSize`, `roundness`, ...), never a structural one (box, bindings, points, text): those are refused. */
 export type DrawingStyle = Readonly<Record<string, unknown>>
 
 export type AddType = 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'line' | 'arrow' | 'frame'
@@ -224,8 +224,14 @@ const STRING_FIELDS: ReadonlySet<string> = new Set([
 ])
 
 /** What is wrong with a value for an element field, by the rules validateDrawing holds a file to. */
-function fieldProblems(key: string, value: unknown, used: ReadonlySet<string>): string[] {
-  const refersToElement = (id: unknown): boolean => typeof id === 'string' && used.has(id)
+function fieldProblems(
+  key: string,
+  value: unknown,
+  used: ReadonlySet<string>,
+  gone: ReadonlySet<string> = new Set(),
+): string[] {
+  const refersToElement = (id: unknown): boolean =>
+    typeof id === 'string' && used.has(id) && !gone.has(id)
   if (NUMBER_FIELDS.has(key)) {
     return typeof value === 'number' && Number.isFinite(value) ? [] : ['must be a number']
   }
@@ -320,6 +326,8 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
   const errors: OpError[] = []
   const used = new Set<string>()
   const alive = new Map<string, string>()
+  /** Ids an earlier operation of this list deleted: nothing may newly point at them. */
+  const gone = new Set<string>()
   for (const element of doc.elements) {
     used.add(element.id)
     if (!element.isDeleted) alive.set(element.id, element.type)
@@ -399,7 +407,7 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
           for (const [key, value] of Object.entries(set)) {
             if (IMMUTABLE.has(key)) fail('set cannot change ' + key)
             else
-              for (const problem of fieldProblems(key, value, used))
+              for (const problem of fieldProblems(key, value, used, gone))
                 fail('set.' + key + ' ' + problem)
           }
         }
@@ -407,7 +415,10 @@ function validate(doc: DrawingFile, ops: unknown): OpError[] {
       }
       case 'delete': {
         const id = raw['id']
-        if (ref('id', id) !== undefined) alive.delete(id as string)
+        if (ref('id', id) !== undefined) {
+          alive.delete(id as string)
+          gone.add(id as string)
+        }
         break
       }
       case 'connect': {
