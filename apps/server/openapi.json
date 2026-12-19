@@ -1891,6 +1891,18 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "The image (image/png or image/svg+xml)",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "title": "PreviewImage",
+                  "description": "The image (image/png or image/svg+xml)"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Response for status 400",
             "content": {
@@ -1974,6 +1986,18 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "A server-sent event stream (text/event-stream)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "title": "EventStream",
+                  "description": "A server-sent event stream (text/event-stream)"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Response for status 400",
             "content": {

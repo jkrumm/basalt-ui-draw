@@ -23,12 +23,14 @@ A basalt-server app that serves the package's routes and the web build (`WEB_DIR
 it answers the API alone). Local mode (the default) is a folder, `DRAW_DIR`, with **no sign-in**: `src/http/guard.ts`
 refuses a `Host` that is not a loopback name or in `DRAW_ALLOWED_HOSTS`, and a write from another `Origin`; a bind
 beyond loopback needs `DRAW_TRUST_NETWORK=1`, which the image sets (publish its port on `127.0.0.1` only) and which also
-drops the port half of the `Host` check. `src/core/env.ts` lists every variable; `src/main.ts` alone reads
+drops the port half of the `Host` check. The image has no git, so it treats every folder as a plain one: snapshots and
+the trash go to `<folder>/.draw`. `src/core/env.ts` lists every variable; `src/main.ts` alone reads
 `process.env`. Hosted mode is a stub. No Effect code (the Workspace seam is promise-based), so it declares no `effect`.
 
 - `openapi.json` is committed and a test fails on drift: `bun run --cwd apps/server spec` rewrites it.
 - A route with a `response` map takes its whole answer list from it: `@elysia/openapi` drops `detail.responses`. A
-  200 that is no JSON is a titled `t.Unknown` that `src/http/openapi.ts` maps to its content type.
+  200 that is no JSON is a titled `t.Unknown` with `$schema` (without it the generator drops the answer) that
+  `src/http/openapi.ts` maps to its content type.
 - `make image` builds `basalt-ui-draw:local` (not part of `make check`). Its install omits peers and hoists, so a new
   runtime dependency of the package goes in `dependencies`.
 

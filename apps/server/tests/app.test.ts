@@ -117,4 +117,12 @@ test('openapi: /api/openapi.json equals the committed document', async () => {
   expect(await checkContract({ app, ...OPENAPI_INFO, file: COMMITTED, write })).toEqual([])
   const served = await (await call('/api/openapi.json')).json()
   expect(served).toEqual(await Bun.file(COMMITTED).json())
+  // The generator drops a schema it cannot read without a word, so the two non-JSON answers are named.
+  const answer = (type: string) => ({ responses: { 200: { content: { [type]: {} } } } })
+  expect(served).toMatchObject({
+    paths: {
+      '/api/watch': { get: answer('text/event-stream') },
+      '/api/preview': { get: answer('image/*') },
+    },
+  })
 })

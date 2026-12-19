@@ -13,7 +13,7 @@ export const OPENAPI_INFO = {
     ConflictProblem: PROBLEM_TYPE,
     InvalidDrawingProblem: PROBLEM_TYPE,
     EventStream: 'text/event-stream',
-    PreviewImage: 'image/png',
+    PreviewImage: 'image/*',
   },
   /** The error answers that are no problem document: health while draining. */
   nonProblem: ['GET /health 503', 'GET /api/health 503'],
