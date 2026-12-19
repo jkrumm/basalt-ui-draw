@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: "A note card, an embeddable element that draws a note's Markdown: `NoteCard`, the `NoteHost` contract (resolve, search, open), `useNoteCardProps` for `mergeCanvasProps`, `InsertNoteDialog` and `InsertNoteCardMenuItem`, and `registerNoteCardExport`, which exports a card as a PNG title card because the editor's export cannot draw it. The card reads the note when it renders, so it follows the note's text; the Markdown part of basalt-ui loads on the first card."
+time: 2026-12-19T20:20:00.000000+01:00

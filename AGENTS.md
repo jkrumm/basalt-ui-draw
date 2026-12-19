@@ -63,6 +63,11 @@ bumps the minor.
   module as a function (`engine`) and a `Clock`, so `tests/react/save-support.tsx` runs them on a fake API, a fake
   engine and a clock the test moves. A scene is told by `hashOf` (visible elements, files an image uses; `appState` never).
   The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`.
+- **The note card** is an embeddable element with `customData.noteId` and a `note:<id>` link, drawn by `renderEmbeddable`
+  (`useNoteCardProps(host)` gives the props; a host that sets `validateEmbeddable` or `renderEmbeddable` itself makes
+  `mergeCanvasProps` throw). The editor's export cannot draw it (spike M5), so `registerNoteCardExport(host)` swaps each card
+  for a PNG title card in the export copy only; its transform is synchronous, so a caller awaits `prepare(elements)` first.
+  `NOTE_CARD_EXPORT` is the spike's outcome and `tests/browser/notecard-browser.test.ts` fails if the spike table differs.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in
