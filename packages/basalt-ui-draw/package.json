@@ -54,8 +54,8 @@
     "./styles.css": "./dist/react/styles.css"
   },
   "scripts": {
-    "build": "tsup && tsc --emitDeclarationOnly --declarationMap && bun scripts/copy-assets.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json",
+    "build": "tsup && tsc --emitDeclarationOnly --declarationMap && bun scripts/copy-assets.mjs && bun scripts/build-export-page.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json && tsc --noEmit -p tsconfig.export.json",
     "test": "bun test",
     "verify": "publint && attw --pack ."
   },
@@ -66,6 +66,7 @@
   },
   "devDependencies": {
     "@elysia/openapi": "2.0.0-rc.1",
+    "@excalidraw/cli": "1.4.0",
     "@excalidraw/excalidraw": "0.18.0-0d9da45",
     "@shadcn/lint": "0.2.5",
     "@tailwindcss/vite": "4.3.5",
@@ -84,15 +85,20 @@
     "vite": "8.4.4"
   },
   "peerDependencies": {
+    "@excalidraw/cli": "^1.4.0",
     "@excalidraw/excalidraw": "0.18.0-0d9da45",
     "basalt-ui": "^3.35.0",
     "elysia": "2.0.0-rc.5",
     "lucide-react": "^1.93.0",
+    "playwright-core": "^1.66.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5"
   },
   "peerDependenciesMeta": {
+    "@excalidraw/cli": {
+      "optional": true
+    },
     "@excalidraw/excalidraw": {
       "optional": true
     },
@@ -103,6 +109,9 @@
       "optional": true
     },
     "lucide-react": {
+      "optional": true
+    },
+    "playwright-core": {
       "optional": true
     },
     "react": {

@@ -1,0 +1,192 @@
+import { describe, expect, test } from 'bun:test'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { findingsOf } from '../../src/cli/commands/render.js'
+import { tempFolder } from './run.js'
+
+const folder = tempFolder()
+const FIXTURES = resolve(import.meta.dir, 'fixtures')
+const fileOf = (name: string): string => join(folder.root, name)
+const copy = (name: string): void => copyFileSync(join(FIXTURES, name), fileOf(name))
+
+const BROWSERS = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/opt/google/chrome/chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/usr/bin/microsoft-edge',
+]
+const withoutBrowser = !BROWSERS.some((path) => existsSync(path))
+/** Starting and closing a browser takes seconds; the official CLI takes ten to close Google Chrome. */
+const SLOW = 120_000
+
+describe('the arguments of render, check and mermaid', () => {
+  test('a wrong flag is a usage error before a browser starts', () => {
+    copy('two-boxes.excalidraw')
+    for (const args of [
+      ['--as', 'gif'],
+      ['--scale', '5'],
+      ['--scale', 'x'],
+      ['--preview', '--out', 'x.svg'],
+      ['--preview', '--dark'],
+      ['--out', fileOf('two-boxes.excalidraw')],
+    ]) {
+      const result = folder.run(['render', 'two-boxes.excalidraw', ...args])
+
+      expect(result.exit).toBe(2)
+      expect(result.stderr.trim().split('\n')).toHaveLength(1)
+      expect(result.stderr).toContain('run basalt-ui-draw render --help')
+    }
+  })
+
+  test('a missing drawing is exit 4', () => {
+    expect(folder.run(['render', 'none.excalidraw']).exit).toBe(4)
+    expect(folder.run(['check', 'none.excalidraw']).exit).toBe(4)
+  })
+
+  test('mermaid needs --from, and refuses an id that is taken', () => {
+    copy('two-boxes.excalidraw')
+
+    expect(folder.run(['mermaid', 'flow']).exit).toBe(2)
+    const taken = folder.run(['mermaid', 'two-boxes', '--from', join(FIXTURES, 'flow.mmd')])
+    expect(taken).toEqual({
+      exit: 1,
+      stdout: '',
+      stderr: 'two-boxes.excalidraw already exists: run basalt-ui-draw show two-boxes.excalidraw\n',
+    })
+  })
+
+  test('a missing browser is one line that names one', () => {
+    copy('two-boxes.excalidraw')
+    const env = { EXCALIDRAW_BROWSER_PATH: fileOf('no-browser') }
+    for (const command of ['render', 'check']) {
+      const result = folder.run([command, 'two-boxes.excalidraw'], { env })
+
+      expect(result.exit).toBe(1)
+      expect(result.stdout).toBe('')
+      expect(result.stderr.trim().split('\n')).toHaveLength(1)
+      expect(result.stderr).toContain('a Chrome, Edge or Firefox is needed')
+    }
+  })
+})
+
+describe('the findings of a check', () => {
+  test('a finding names its first element, and an unfinished check is a warning', () => {
+    const report = JSON.stringify({
+      issues: [
+        {
+          type: 'shape_overlap',
+          severity: 'warning',
+          elementIds: ['a', 'b'],
+          message: 'a covers\nb',
+        },
+        { type: 'check_incomplete', severity: 'warning', message: 'too many elements' },
+      ],
+    })
+
+    expect(findingsOf(report)).toEqual({
+      findings: [
+        {
+          rule: 'shape_overlap',
+          elementId: 'a',
+          elementIds: ['a', 'b'],
+          severity: 'warning',
+          message: 'a covers b',
+        },
+      ],
+      incomplete: ['too many elements'],
+    })
+  })
+})
+
+describe('with a browser', () => {
+  test.skipIf(withoutBrowser)(
+    'render writes a PNG, and an SVG that carries its fonts',
+    () => {
+      copy('unbound-arrow.excalidraw')
+      const png = folder.run(['render', 'unbound-arrow.excalidraw', '--out', fileOf('o.png')])
+      const svg = folder.run([
+        'render',
+        'unbound-arrow.excalidraw',
+        '--as',
+        'svg',
+        '--out',
+        fileOf('o.svg'),
+      ])
+
+      expect(png).toEqual({ exit: 0, stdout: `${fileOf('o.png')}\n`, stderr: '' })
+      expect(readFileSync(fileOf('o.png')).subarray(1, 4).toString()).toBe('PNG')
+      expect(svg.exit).toBe(0)
+      const text = readFileSync(fileOf('o.svg'), 'utf8')
+      expect(text).toStartWith('<svg')
+      expect(text).toContain('url(data:font/woff2')
+      expect(text).not.toContain('url(https:')
+    },
+    SLOW,
+  )
+
+  test.skipIf(withoutBrowser)(
+    'render --preview writes the SVG under the cache folder, keyed by the scene',
+    () => {
+      copy('two-boxes.excalidraw')
+      const env = { XDG_CACHE_HOME: fileOf('cache') }
+      const result = folder.run(['render', 'two-boxes.excalidraw', '--preview'], { env })
+
+      expect(result.exit).toBe(0)
+      const path = result.stdout.trim()
+      expect(path).toStartWith(fileOf('cache/basalt-ui-draw/previews/'))
+      expect(path).toEndWith('.svg')
+      expect(readFileSync(path, 'utf8')).toStartWith('<svg')
+    },
+    SLOW,
+  )
+
+  test.skipIf(withoutBrowser)(
+    'render refuses a background that is no colour',
+    () => {
+      copy('two-boxes.excalidraw')
+      const result = folder.run(['render', 'two-boxes.excalidraw', '--background', 'nonsense'])
+
+      expect(result.exit).toBe(1)
+      expect(result.stderr).toContain('nonsense is not a CSS colour')
+    },
+    SLOW,
+  )
+
+  test.skipIf(withoutBrowser)(
+    'check is silent on a clean drawing and names an unbound arrow',
+    () => {
+      copy('two-boxes.excalidraw')
+      copy('unbound-arrow.excalidraw')
+
+      expect(folder.run(['check', 'two-boxes.excalidraw'])).toEqual({
+        exit: 0,
+        stdout: '',
+        stderr: '',
+      })
+      const unbound = folder.run(['check', 'unbound-arrow.excalidraw'])
+      expect(unbound.exit).toBe(1)
+      expect(unbound.stdout).toStartWith('unbound-arrow.excalidraw:ar1: unbound_arrow_end: ')
+    },
+    SLOW,
+  )
+
+  test.skipIf(withoutBrowser)(
+    'mermaid creates a drawing from a definition, and refuses one it cannot read',
+    () => {
+      const made = folder.run(['mermaid', 'flow', '--from', join(FIXTURES, 'flow.mmd')])
+
+      expect(made).toEqual({ exit: 0, stdout: 'created flow.excalidraw\n', stderr: '' })
+      const outline = folder.run(['show', 'flow.excalidraw']).stdout
+      expect(outline).toContain('"Start"')
+      expect(outline).toContain('"End"')
+
+      writeFileSync(fileOf('bad.mmd'), 'nonsense')
+      const bad = folder.run(['mermaid', 'bad', '--from', fileOf('bad.mmd')])
+      expect(bad.exit).toBe(1)
+      expect(bad.stderr.trim().split('\n')).toHaveLength(1)
+      expect(existsSync(fileOf('bad.excalidraw'))).toBe(false)
+    },
+    SLOW,
+  )
+})

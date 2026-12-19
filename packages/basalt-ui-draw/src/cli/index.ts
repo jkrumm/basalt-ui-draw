@@ -23,7 +23,8 @@ function usage(message: string): CliError {
 
 function help(): string {
   const lines = COMMANDS.map((command) => [`${command.name} ${command.usage}`, command.summary])
-  const width = Math.max(...lines.map(([call]) => call?.length ?? 0))
+  // A long usage runs over instead of pushing every summary out with it.
+  const width = Math.min(44, Math.max(...lines.map(([call]) => call?.length ?? 0)))
   return [
     'basalt-ui-draw <command>: a folder of .excalidraw drawings',
     ...lines.map(([call, summary]) => `  ${call?.padEnd(width)}  ${summary}`),
@@ -155,11 +156,12 @@ async function main(argv: string[]): Promise<number> {
     const root = await rootOf(flags['root'])
     const workspace = createFsWorkspace({ root })
     try {
-      printOutput(await command.run({ root, workspace, args, flags }), format)
+      const output = await command.run({ root, workspace, args, flags })
+      printOutput(output, format)
+      return output.exit ?? EXIT.ok
     } finally {
       workspace.close()
     }
-    return EXIT.ok
   } catch (error) {
     const { message, exit } = failure(error, command)
     process.stderr.write(`${message.replace(/\s*[\r\n]+\s*/g, ' ')}\n`)

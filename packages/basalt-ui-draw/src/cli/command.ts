@@ -36,6 +36,8 @@ export interface Output {
   json: unknown
   /** Lines for stderr beside a result that succeeded. */
   warnings?: string[]
+  /** `ok` by default; a result can be printed and still fail, as findings do. */
+  exit?: ExitCode
 }
 
 export interface Command {

@@ -53,8 +53,13 @@ bumps the minor.
   - The root export (`src/index.ts`) re-exports core only.
 - **The CLI** (`src/cli`) is published to run under Node 22, so it uses no `Bun.` API. A content write goes through
   `saveDrawing`, and every error is one line that ends with the next command to run.
-- **The editor** (`@excalidraw/excalidraw`) is imported by `src/react/canvas/engine.ts` alone, lazily; every other
-  file in `src` imports it as `import type`, so a route that does not mount `DrawCanvas` requests none of it. Its
+- **Render, check, mermaid** (the choices are `docs/spikes/render.md`): `renderDrawing` (`src/node/render.ts`) drives
+  `export-page/`, bundled by `scripts/build-export-page.mjs` into `dist/export`, so a run from source needs a build. The
+  page is served from memory and every other request is refused; its fonts come from the installed editor, and
+  Chromium is killed, not closed (closing Google Chrome takes 10 s). `check` and `mermaid` run `@excalidraw/cli` under
+  Node (`src/cli/excalidraw.ts`), about 11 s each with Google Chrome. Both take `EXCALIDRAW_BROWSER_PATH`.
+- **The editor** (`@excalidraw/excalidraw`) is imported by `src/react/canvas/engine.ts` and `export-page/` alone, in
+  `engine.ts` lazily; every other file in `src` imports it as `import type`, so a route that does not mount `DrawCanvas` requests none of it. Its
   stylesheets are switched off after the last editor unmounts (`canvas/isolation.ts`), because they declare custom
   properties on `:root`. A part adds editor props through `mergeCanvasProps`, never by editing `DrawCanvas`.
   `budgets.json` holds the lazy chunk's gzip sizes (the spike's numbers times 1.05) and

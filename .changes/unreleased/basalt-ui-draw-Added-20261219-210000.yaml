@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: 'The CLI shows an agent what it drew: render writes a drawing as PNG or SVG (--dark, --scale, --background, --preview) with the package''s own export page in an installed Chrome, Edge or Firefox, check lints the layout (one line per finding, exit 1) and mermaid creates a drawing from a Mermaid definition. render needs the optional peers playwright-core and @excalidraw/excalidraw, check and mermaid need @excalidraw/cli and Node 22; renderDrawing is exported from basalt-ui-draw/node.'
+time: 2026-12-19T21:00:00.000000+01:00
