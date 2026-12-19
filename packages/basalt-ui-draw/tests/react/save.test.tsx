@@ -1,0 +1,295 @@
+import '../setup/dom'
+import { afterEach, describe, expect, test } from 'bun:test'
+import { act, cleanup, render, within } from '@testing-library/react'
+import { WorkspaceError } from '../../src/core/index.js'
+import type { Workspace } from '../../src/core/index.js'
+import { SaveStatus, wordOf } from '../../src/react/save/SaveStatus.js'
+import type { UseAutosave } from '../../src/react/save/use-autosave.js'
+import { spied } from './support.js'
+import {
+  Host,
+  ID,
+  ManualClock,
+  el,
+  fakeApi,
+  fakeEngine,
+  recordingPreviews,
+  seeded,
+} from './save-support.js'
+
+afterEach(() => {
+  cleanup()
+})
+
+/** Lets the promises a save chains run to their end. */
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 5; i++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 3)))
+}
+
+async function open(options: { workspace?: (inner: Workspace) => Workspace } = {}) {
+  const { inner, rev, doc } = await seeded()
+  const spy = spied(inner)
+  const workspace = options.workspace?.(spy.workspace) ?? spy.workspace
+  const editor = fakeApi()
+  const clock = new ManualClock()
+  const fake = fakeEngine()
+  const previews = recordingPreviews()
+  const into: { current: UseAutosave | null } = { current: null }
+  const props = { workspace, initial: { doc, rev }, clock, engine: fake.engine, previews, into }
+  const view = render(<Host {...props} api={editor.api} />)
+  await settle()
+  const saves = (): number => spy.calls.filter((call) => call.startsWith('save(')).length
+  const state = (): string => into.current?.state.kind ?? 'none'
+  return { editor, clock, fake, previews, into, view, saves, state, inner, rev, props }
+}
+
+describe('autosave', () => {
+  test('five changes within 1400 ms make exactly 1 save', async () => {
+    const t = await open()
+    for (let i = 1; i <= 5; i++) {
+      await act(async () => {
+        t.editor.edit([el('a', { version: i + 1, versionNonce: i })])
+        t.clock.advance(i === 5 ? 0 : 350)
+      })
+    }
+    expect(t.state()).toBe('unsaved')
+    await act(async () => t.clock.advance(1499))
+    await settle()
+    expect(t.saves()).toBe(0)
+    await act(async () => t.clock.advance(1))
+    await settle()
+    expect(t.saves()).toBe(1)
+    expect(t.state()).toBe('saved')
+  })
+
+  test('a scroll-only change makes 0 saves', async () => {
+    const t = await open()
+    await act(async () => {
+      t.editor.edit([], { scrollX: 400, scrollY: 90, zoom: { value: 2 } })
+      t.clock.advance(10_000)
+    })
+    await settle()
+    expect(t.saves()).toBe(0)
+    expect(t.state()).toBe('saved')
+  })
+
+  test('the save carries the base rev, and the next one the rev the last returned', async () => {
+    const seen: (string | null)[] = []
+    const returned: string[] = []
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: async (id, doc, base) => {
+          seen.push(base)
+          const result = await inner.save(id, doc, base)
+          if (result.ok) returned.push(result.rev)
+          return result
+        },
+      }),
+    })
+    for (const version of [2, 3]) {
+      await act(async () => {
+        t.editor.edit([el('a', { version, versionNonce: version })])
+        t.clock.advance(1500)
+      })
+      await settle()
+    }
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBe(t.rev)
+    expect(seen[1]).toBe(returned[0])
+    expect(seen[1]).not.toBe(t.rev)
+    expect(t.state()).toBe('saved')
+  })
+
+  test('a change during a save queues exactly one more', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let first = true
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: async (id, doc, base) => {
+          if (first) {
+            first = false
+            await gate
+          }
+          return inner.save(id, doc, base)
+        },
+      }),
+    })
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+      t.clock.advance(1500)
+    })
+    expect(t.state()).toBe('saving')
+    await act(async () => {
+      t.editor.edit([el('a', { version: 3 })])
+      t.editor.edit([el('a', { version: 4 })])
+      t.clock.advance(5000) // the debounce runs out while the first save is still open
+    })
+    release()
+    await settle()
+    await act(async () => t.clock.advance(1500))
+    await settle()
+    expect(t.saves()).toBe(2)
+    expect(t.state()).toBe('saved')
+    const read = await t.inner.read(ID)
+    expect(read.doc.elements[0]?.version).toBe(4)
+  })
+
+  test('the states go unsaved, saving, saved with the time', async () => {
+    const t = await open()
+    const seen: string[] = []
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+    })
+    seen.push(t.state())
+    await act(async () => t.clock.advance(1500))
+    await settle()
+    seen.push(t.state())
+    expect(seen).toEqual(['unsaved', 'saved'])
+    expect(t.into.current?.state).toEqual({ kind: 'saved', at: 1500 })
+  })
+
+  test('an error shows its reason, keeps the changes and the next change saves again', async () => {
+    let fail = true
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: async (id, doc, base) => {
+          if (fail) throw new WorkspaceError('quota', 'The drawing is over the 5 MB limit')
+          return inner.save(id, doc, base)
+        },
+      }),
+    })
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+      t.clock.advance(1500)
+    })
+    await settle()
+    expect(t.into.current?.state).toEqual({
+      kind: 'error',
+      message: 'The drawing is over the 5 MB limit',
+    })
+    expect(t.editor.elements()).toHaveLength(1)
+    fail = false
+    await act(async () => {
+      t.editor.edit([el('a', { version: 3 })])
+      t.clock.advance(1500)
+    })
+    await settle()
+    expect(t.state()).toBe('saved')
+    expect((await t.inner.read(ID)).doc.elements[0]?.version).toBe(3)
+  })
+
+  test('Retry saves again without a new change', async () => {
+    let fail = true
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: async (id, doc, base) => {
+          if (fail) throw new Error('offline')
+          return inner.save(id, doc, base)
+        },
+      }),
+    })
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+      t.clock.advance(1500)
+    })
+    await settle()
+    expect(t.state()).toBe('error')
+    fail = false
+    await act(async () => void t.into.current?.retry())
+    await settle()
+    expect(t.state()).toBe('saved')
+  })
+
+  test('the page going hidden saves at once, and the unmount does too', async () => {
+    const t = await open()
+    await act(async () => t.editor.edit([el('a', { version: 2 })]))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await settle()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    expect(t.saves()).toBe(1)
+    await act(async () => t.editor.edit([el('a', { version: 3 })]))
+    t.view.unmount()
+    await settle()
+    expect(t.saves()).toBe(2)
+  })
+
+  test('while unsaved the browser is asked to confirm leaving', async () => {
+    const t = await open()
+    const leave = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(leave()).toBe(false)
+    await act(async () => t.editor.edit([el('a', { version: 2 })]))
+    expect(leave()).toBe(true)
+    await act(async () => t.clock.advance(1500))
+    await settle()
+    expect(leave()).toBe(false)
+  })
+})
+
+describe('preview', () => {
+  test('is stored by the saved rev in idle time, after the save', async () => {
+    const t = await open()
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+      t.clock.advance(1500)
+    })
+    await settle()
+    expect(t.previews.puts).toEqual([])
+    await act(async () => t.clock.runIdle())
+    await settle()
+    const stored = (await t.inner.read(ID)).rev
+    expect(t.previews.puts).toEqual([{ id: ID, rev: stored }])
+  })
+
+  test('a failed render is silent, and the next save draws it again', async () => {
+    const t = await open()
+    t.fake.failPreviews()
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+      t.clock.advance(1500)
+    })
+    await settle()
+    await act(async () => t.clock.runIdle())
+    await settle()
+    expect(t.fake.exports()).toBe(1)
+    expect(t.previews.puts).toEqual([])
+    expect(t.state()).toBe('saved')
+  })
+})
+
+describe('SaveStatus', () => {
+  const time = (at: number): string => `t${at}`
+
+  test('says each state in one word, politely', () => {
+    expect(wordOf({ kind: 'saved' }, time)).toBe('Saved')
+    expect(wordOf({ kind: 'saved', at: 5 }, time)).toBe('Saved t5')
+    expect(wordOf({ kind: 'saving' }, time)).toBe('Saving')
+    expect(wordOf({ kind: 'unsaved' }, time)).toBe('Unsaved changes')
+    expect(wordOf({ kind: 'conflict' }, time)).toBe('Conflict')
+    expect(wordOf({ kind: 'error', message: 'Offline' }, time)).toBe('Not saved: Offline')
+    const view = render(<SaveStatus state={{ kind: 'unsaved' }} />)
+    const live = view.container.querySelector('[aria-live="polite"]')
+    expect(live?.textContent).toBe('Unsaved changes')
+  })
+
+  test('an error offers Retry', () => {
+    let retried = 0
+    const view = render(
+      <SaveStatus state={{ kind: 'error', message: 'Offline' }} onRetry={() => (retried += 1)} />,
+    )
+    within(view.container).getByRole('button', { name: 'Retry' }).click()
+    expect(retried).toBe(1)
+  })
+})

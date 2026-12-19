@@ -40,6 +40,10 @@ bumps the minor.
   properties on `:root`. A part adds editor props through `mergeCanvasProps`, never by editing `DrawCanvas`.
   `budgets.json` holds the lazy chunk's gzip sizes (the spike's numbers times 1.05) and
   `tests/browser/canvas-browser.test.ts` builds `fixtures/canvas-host`, so it needs Chrome.
+- **Save** (`src/react/save`): `createAutosaver` holds the logic and the `useAutosave` hook wires it; both take the editor
+  module as a function (`engine`) and a `Clock`, so `tests/react/save-support.tsx` runs them on a fake API, a fake
+  engine and a clock the test moves. A scene is told by `hashOf` (visible elements, files an image uses; `appState` never).
+  The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - A spike lives in `spikes/<name>/`, outside the workspaces and outside `make check`, with its table in

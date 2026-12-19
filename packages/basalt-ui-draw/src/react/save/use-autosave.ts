@@ -1,0 +1,382 @@
+// Autosave of one open drawing. Excalidraw's onChange fires on every render (excalidraw issue 3014), so a change is
+// told by the scene hash of the elements and files alone: scroll, zoom and selection never save. Every save names
+// the rev the edit started from (D7); a mismatch is a conflict the user answers, nothing here resolves one alone.
+
+import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
+import type {
+  BinaryFileData,
+  BinaryFiles,
+  AppState,
+  ExcalidrawImperativeAPI,
+} from '@excalidraw/excalidraw/types'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { sceneHash } from '../../core/index.js'
+import type {
+  DrawingElement,
+  DrawingFile,
+  DrawingFileEntry,
+  DrawingId,
+  Rev,
+  Workspace,
+} from '../../core/index.js'
+import { loadEngine } from '../canvas/engine.js'
+import type { Engine } from '../canvas/engine.js'
+import type { PreviewStore } from '../DrawProvider.js'
+import { useDraw } from '../DrawProvider.js'
+import { storePreview } from './preview.js'
+
+/** The debounce between the last change and its save. */
+export const DEBOUNCE_MS = 1500
+
+/** What saving needs of the editor module; `loadEngine` is the real one. */
+export type SaveEngine = Pick<
+  Engine,
+  | 'reconcileElements'
+  | 'restoreElements'
+  | 'serializeAsJSON'
+  | 'exportScene'
+  | 'CaptureUpdateAction'
+>
+
+/** The part of the editor's API autosave reads and writes. */
+export type SaveApi = Pick<
+  ExcalidrawImperativeAPI,
+  | 'onChange'
+  | 'getSceneElementsIncludingDeleted'
+  | 'getAppState'
+  | 'getFiles'
+  | 'updateScene'
+  | 'addFiles'
+>
+
+export type SaveState =
+  | { kind: 'saved'; at?: number }
+  | { kind: 'saving' }
+  | { kind: 'unsaved' }
+  | { kind: 'conflict' }
+  | { kind: 'error'; message: string }
+
+/** The three answers to a conflict. */
+export type ConflictChoice = 'merge' | 'mine' | 'theirs'
+
+/** The clock autosave runs on; tests hand in their own. */
+export interface Clock {
+  now(): number
+  setTimeout(run: () => void, ms: number): unknown
+  clearTimeout(handle: unknown): void
+  /** Runs `run` when the browser is idle. */
+  idle(run: () => void): void
+}
+
+const realClock: Clock = {
+  now: () => Date.now(),
+  setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+  idle(run) {
+    const { requestIdleCallback } = globalThis as {
+      requestIdleCallback?: (cb: () => void, options: { timeout: number }) => number
+    }
+    if (requestIdleCallback === undefined) globalThis.setTimeout(run, 0)
+    else requestIdleCallback(run, { timeout: 5000 })
+  },
+}
+
+export interface AutosaverOptions {
+  workspace: Workspace
+  id: DrawingId
+  /** The document as read and its rev: the base of the first save. */
+  initial: { doc: DrawingFile; rev: Rev }
+  previews?: PreviewStore | undefined
+  debounceMs?: number | undefined
+  engine?: (() => Promise<SaveEngine>) | undefined
+  clock?: Clock | undefined
+}
+
+export interface Autosaver {
+  getState(): SaveState
+  subscribe(listener: () => void): () => void
+  /** Follows an editor: starts watching its changes. Returns the stop. */
+  attach(api: SaveApi): () => void
+  /** Saves what is unsaved now; resolves when that save, and the one a change during it queued, ended. */
+  flush(): Promise<void>
+  /** Answers a conflict. Does nothing without one. */
+  resolve(choice: ConflictChoice): Promise<void>
+  /** Starts the page listeners (hide, leave); returns the stop, which flushes. */
+  start(): () => void
+}
+
+interface Snapshot {
+  elements: readonly ExcalidrawElement[]
+  appState: AppState
+  files: BinaryFiles
+}
+
+/** The document the other writer left behind. */
+interface Pending {
+  rev: Rev
+  doc: DrawingFile
+}
+
+const isImage = (element: { type: string }): boolean => element.type === 'image'
+
+/**
+ * The scene hash of the visible elements and the files they use. A file no element uses is left out, so the
+ * editor holding on to an image a conflict removed does not read as a change.
+ */
+export function hashOf(
+  elements: readonly { id: string; type: string; isDeleted: boolean }[],
+  files: Readonly<Record<string, unknown>> | null | undefined,
+): string {
+  const visible = elements.filter((element) => !element.isDeleted)
+  const used = new Set(visible.filter(isImage).map((e) => (e as { fileId?: unknown }).fileId))
+  const kept = Object.fromEntries(Object.entries(files ?? {}).filter(([key]) => used.has(key)))
+  return sceneHash({
+    type: 'excalidraw',
+    version: 2,
+    elements: visible as unknown as DrawingElement[],
+    files: kept as Record<string, DrawingFileEntry>,
+  })
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function createAutosaver(options: AutosaverOptions): Autosaver {
+  const { workspace, id, initial, previews } = options
+  const debounceMs = options.debounceMs ?? DEBOUNCE_MS
+  const getEngine = options.engine ?? (loadEngine as () => Promise<SaveEngine>)
+  const clock = options.clock ?? realClock
+
+  let api: SaveApi | null = null
+  let latest: Snapshot | null = null
+  let baseRev: Rev = initial.rev
+  let savedHash = hashOf(initial.doc.elements, initial.doc.files)
+  let state: SaveState = { kind: 'saved' }
+  let pending: Pending | null = null
+  let timer: unknown
+  let inFlight: Promise<void> | null = null
+  let queued = false
+  let previewToken = 0
+  const listeners = new Set<() => void>()
+
+  const set = (next: SaveState): void => {
+    state = next
+    for (const listener of listeners) listener()
+  }
+
+  const clearTimer = (): void => {
+    if (timer === undefined) return
+    clock.clearTimeout(timer)
+    timer = undefined
+  }
+
+  const schedule = (): void => {
+    clearTimer()
+    timer = clock.setTimeout(() => {
+      timer = undefined
+      void flush()
+    }, debounceMs)
+  }
+
+  /** The live editor, else the last scene it reported (the editor is gone when the page leaves). */
+  const snapshot = (): Snapshot | null => {
+    if (api === null) return latest
+    try {
+      return {
+        elements: api.getSceneElementsIncludingDeleted(),
+        appState: api.getAppState(),
+        files: api.getFiles(),
+      }
+    } catch {
+      return latest
+    }
+  }
+
+  const onChange = (
+    elements: readonly ExcalidrawElement[],
+    appState: AppState,
+    files: BinaryFiles,
+  ): void => {
+    latest = { elements, appState, files }
+    if (pending !== null) return // the dialog decides; the changes stay in the editor
+    if (hashOf(elements, files) === savedHash) {
+      // back at what is saved: nothing is left to write
+      if (state.kind === 'unsaved' && inFlight === null) {
+        clearTimer()
+        set({ kind: 'saved' })
+      }
+      return
+    }
+    if (inFlight !== null) {
+      queued = true // exactly one more save follows the one in flight
+      return
+    }
+    if (state.kind !== 'unsaved') set({ kind: 'unsaved' })
+    schedule()
+  }
+
+  const queueStoredPreview = (rev: Rev, scene: Snapshot, engine: SaveEngine): void => {
+    if (previews === undefined) return
+    const token = ++previewToken
+    clock.idle(() => {
+      if (token !== previewToken) return // a newer save came first: its preview is the one worth drawing
+      void storePreview({ id, rev, scene, engine, previews })
+    })
+  }
+
+  async function persist(scene: Snapshot, hash: string): Promise<void> {
+    set({ kind: 'saving' })
+    try {
+      const engine = await getEngine()
+      const doc = JSON.parse(
+        engine.serializeAsJSON(scene.elements, scene.appState, scene.files, 'local'),
+      ) as DrawingFile
+      const result = await workspace.save(id, doc, baseRev)
+      if (result.ok) {
+        baseRev = result.rev
+        savedHash = hash
+        set({ kind: 'saved', at: clock.now() })
+        queueStoredPreview(result.rev, scene, engine)
+        return
+      }
+      pending = result.conflict
+      set({ kind: 'conflict' })
+    } catch (error) {
+      set({ kind: 'error', message: messageOf(error) })
+    }
+  }
+
+  async function save(): Promise<void> {
+    clearTimer()
+    if (pending !== null) return
+    if (inFlight !== null) {
+      queued = true
+      return inFlight
+    }
+    if (state.kind === 'saved') return // nothing changed since: a page hide must not rewrite an untouched drawing
+    const scene = snapshot()
+    if (scene === null) return
+    const hash = hashOf(scene.elements, scene.files)
+    if (hash === savedHash) {
+      if (state.kind === 'unsaved' || state.kind === 'error') set({ kind: 'saved' })
+      return
+    }
+    inFlight = persist(scene, hash).finally(() => {
+      inFlight = null
+      if (!queued) return
+      queued = false
+      if (pending !== null) return
+      if (state.kind === 'saved') set({ kind: 'unsaved' })
+      schedule()
+    })
+    return inFlight
+  }
+
+  async function flush(): Promise<void> {
+    await save()
+    // a change during that save queued one more: it runs now, not after the debounce
+    if (timer !== undefined && pending === null) await save()
+  }
+
+  async function resolve(choice: ConflictChoice): Promise<void> {
+    const other = pending
+    if (other === null || api === null) return
+    const editor = api
+    const engine = await getEngine()
+    const remote = engine.restoreElements(other.doc.elements as never, null)
+    const known = editor.getFiles()
+    const missing = Object.values(other.doc.files ?? {}).filter((file) => !(file.id in known))
+    if (missing.length > 0) editor.addFiles(missing as unknown as BinaryFileData[])
+    const capture = engine.CaptureUpdateAction.NEVER
+    pending = null
+    baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
+
+    if (choice === 'theirs') {
+      editor.updateScene({ elements: remote, captureUpdate: capture })
+      savedHash = hashOf(remote, other.doc.files)
+      set({ kind: 'saved', at: clock.now() })
+      return
+    }
+    if (choice === 'merge') {
+      const merged = engine.reconcileElements(
+        editor.getSceneElementsIncludingDeleted(),
+        remote as never,
+        editor.getAppState(),
+      )
+      editor.updateScene({ elements: merged, captureUpdate: capture })
+    }
+    set({ kind: 'unsaved' })
+    await flush()
+  }
+
+  const attach = (editor: SaveApi): (() => void) => {
+    api = editor
+    const stop = editor.onChange(onChange)
+    return () => {
+      stop()
+      if (api === editor) api = null
+    }
+  }
+
+  const start = (): (() => void) => {
+    const onHide = (): void => {
+      if (document.visibilityState === 'hidden') void flush()
+    }
+    const onLeave = (event: BeforeUnloadEvent): void => {
+      if (state.kind === 'saved') return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('beforeunload', onLeave)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('beforeunload', onLeave)
+      void flush()
+    }
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    attach,
+    flush,
+    resolve,
+    start,
+  }
+}
+
+export interface UseAutosaveOptions {
+  id: DrawingId
+  initial: { doc: DrawingFile; rev: Rev }
+  debounceMs?: number | undefined
+  engine?: (() => Promise<SaveEngine>) | undefined
+  clock?: Clock | undefined
+}
+
+export interface UseAutosave {
+  state: SaveState
+  flush(): Promise<void>
+  /** Saves again after an error. */
+  retry(): Promise<void>
+  resolve(choice: ConflictChoice): Promise<void>
+}
+
+/**
+ * Saves the open drawing of `id` as it changes. Give it the editor's API once it is ready; one hook per
+ * mounted drawing (key the host by `id`). `flush` is for a host that must be sure the drawing is saved.
+ */
+export function useAutosave(api: SaveApi | null, options: UseAutosaveOptions): UseAutosave {
+  const { workspace, previews } = useDraw()
+  const [saver] = useState(() => createAutosaver({ workspace, previews, ...options }))
+  const state = useSyncExternalStore(saver.subscribe, saver.getState)
+
+  useEffect(() => saver.start(), [saver])
+  useEffect(() => (api === null ? undefined : saver.attach(api)), [saver, api])
+
+  return { state, flush: saver.flush, retry: saver.flush, resolve: saver.resolve }
+}
