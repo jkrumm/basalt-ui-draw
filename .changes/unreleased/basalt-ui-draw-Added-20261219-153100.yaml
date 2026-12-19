@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A store of drawings in the browser's IndexedDB (createIdbWorkspace, from basalt-ui-draw/browser) that passes the same Workspace conformance cases as the other stores. Saves are atomic compare-and-set, a listing of drawings never loads their bodies, trashed drawings are kept 30 days, history keeps 50 snapshots, and a change reaches the other tabs of the same browser through a BroadcastChannel.
+time: 2026-12-19T15:31:00.000000+01:00
