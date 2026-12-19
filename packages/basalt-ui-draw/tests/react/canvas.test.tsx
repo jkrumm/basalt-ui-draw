@@ -9,7 +9,7 @@ import {
   runExportTransforms,
 } from '../../src/react/canvas/extensions.js'
 import type { ExportScene } from '../../src/react/canvas/extensions.js'
-import { enterEditor } from '../../src/react/canvas/isolation.js'
+import { captureSheets, enterEditor } from '../../src/react/canvas/isolation.js'
 
 // The editor itself runs in a browser (tests/browser/canvas-browser.test.ts); here the engine module is replaced
 // by a stand-in that records when it is asked for and what the editor writes to html.
@@ -96,6 +96,24 @@ describe('DrawCanvas', () => {
     await waitFor(() => expect(document.documentElement.hasAttribute('dir')).toBe(false))
     expect(document.documentElement.getAttribute('lang')).toBe('en')
     expect(apis.at(-1)).toBeNull()
+  })
+})
+
+describe('captureSheets', () => {
+  test('switches the editor sheets off after a failed import too', async () => {
+    const style = document.createElement('style')
+    const load = async (): Promise<void> => {
+      style.textContent = '.excalidraw { --zIndex-modal: 10; }'
+      document.head.append(style)
+      throw new Error('chunk failed')
+    }
+    await expect(captureSheets(load)).rejects.toThrow('chunk failed')
+    expect(style.sheet?.disabled).toBe(true)
+    const leave = enterEditor()
+    expect(style.sheet?.disabled).toBe(false)
+    leave()
+    expect(style.sheet?.disabled).toBe(true)
+    style.remove()
   })
 })
 
