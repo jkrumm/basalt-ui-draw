@@ -11,6 +11,8 @@ import { createContext, useContext, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { DrawingId, Rev, Workspace } from '../core/index.js'
 import { recentStore } from './home/recent.js'
+import type { SaveState } from './save/use-autosave.js'
+import { tabsStore } from './tabs/tab-state.js'
 
 /** Where a host keeps the thumbnails of drawings, by the rev they were drawn from. */
 export interface PreviewStore {
@@ -44,18 +46,27 @@ function watched<T>(initial: T): Watched<T> {
   }
 }
 
+/** A drawing open in an editor, as far as another part may save it. */
+export interface OpenDrawing {
+  flush(): Promise<void>
+  getState(): SaveState
+}
+
 /** What the parts of one provider share between themselves; none of it leaves the page. */
 export interface DrawSession {
   /** Folders made in this session: the workspace stores drawings, not empty folders. */
   folders: Watched<ReadonlySet<string>>
   /** Raised after every action, so a list reloads at once instead of at its next tick. */
   listStale: { emit(): void; subscribe(cb: () => void): () => void }
+  /** The drawings open in a `DrawDocument` now, so a tab saves one before it closes. */
+  documents: Map<DrawingId, OpenDrawing>
 }
 
 function createSession(): DrawSession {
   const listeners = new Set<() => void>()
   return {
     folders: watched<ReadonlySet<string>>(new Set()),
+    documents: new Map(),
     listStale: {
       emit() {
         for (const listener of listeners) listener()
@@ -73,7 +84,10 @@ export interface DrawProviderProps {
   /** The page of a drawing; the default is `/d/<encoded id>`. */
   hrefFor?: ((id: DrawingId) => LinkHref) | undefined
   previews?: PreviewStore | undefined
-  /** Where the tree's favourites, hidden nodes and open folders live; the device's `localStorage` without it. */
+  /**
+   * Where the tree's favourites, hidden nodes and open folders, the recents and the tabs live; the device's
+   * `localStorage` without it.
+   */
   storage?: StorageLike | undefined
   /**
    * Mounts basalt-ui's `ToastHost`, which shows "Moved to trash" and its Undo. Leave it off where the app
@@ -95,6 +109,8 @@ export interface DrawContextValue {
   prefs: TreePrefs
   /** The recently opened drawings; `recordOpened` writes it, a move rewrites it. */
   recents: ReturnType<typeof recentStore>
+  /** The open tabs; `DrawTabs` writes it, a move rewrites it. */
+  tabs: ReturnType<typeof tabsStore>
   session: DrawSession
 }
 
@@ -110,6 +126,7 @@ export function DrawProvider(props: DrawProviderProps): ReactElement {
     hrefFor,
     prefs: treePrefs(TREE_PREFS_KEY, storage === undefined ? {} : { storage }),
     recents: recentStore(storage),
+    tabs: tabsStore(storage),
     session,
     ...(previews !== undefined && { previews }),
     ...(storage !== undefined && { storage }),

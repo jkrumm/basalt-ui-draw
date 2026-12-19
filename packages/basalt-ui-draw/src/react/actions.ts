@@ -8,6 +8,7 @@ import { WorkspaceError } from '../core/index.js'
 import type { DrawingFile, DrawingId, Listing } from '../core/index.js'
 import { useDraw } from './DrawProvider.js'
 import type { DrawContextValue } from './DrawProvider.js'
+import { renameTabs } from './tabs/tab-state.js'
 import {
   baseName,
   drawingsUnder,
@@ -113,7 +114,7 @@ function resolve(ids: readonly string[], listing: Listing): Resolved {
 }
 
 export function createDrawActions(draw: DrawContextValue): DrawActions {
-  const { workspace, prefs, recents, session } = draw
+  const { workspace, prefs, recents, tabs, session } = draw
   const stale = (): void => session.listStale.emit()
 
   async function relocate(
@@ -150,6 +151,10 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
     if (opened.some(({ id }) => renamed(id) !== id)) {
       recents.set(opened.map((entry) => ({ ...entry, id: renamed(entry.id) })))
     }
+
+    const held = tabs.get()
+    const followedTabs = renameTabs(held, renamed)
+    if (followedTabs !== held) tabs.set(followedTabs)
 
     const folders = session.folders.get()
     if ([...folders].some((path) => renamed(path) !== path)) {

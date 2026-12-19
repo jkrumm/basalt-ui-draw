@@ -139,6 +139,12 @@ bumps the minor.
   import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's
   popup. A host's Tailwind needs the basalt parts the chrome imports (`fixtures/canvas-host/src/parts.ts` lists them,
   because `basalt()` reads only the imports under its Vite root).
+- **Tabs** (`src/react/DrawTabs.tsx`, `tabs/tab-state.ts`): the route says which drawing is shown (`activeId`), and the
+  strip only asks the host to navigate. A move rewrites the stored ids in `createDrawActions`, not in the strip, which
+  may not be mounted; a trashed or missing drawing is read from the listing, never stored. A tab closes only after
+  `session.documents` (filled by `DrawDocument`) says its drawing is saved; the one exception is a drawing gone for
+  good, which takes no save: its tab closes with a toast that the last changes were lost. basalt-ui's part takes no
+  item in its list menu, so reopening is a command (`drawTabCommands`).
 - **Live view** (`src/react/live`): `useLive` only triggers; the merge is the autosaver's `pull`, which owns the base
   rev. Give `useLive` the editor's API from `onInitialize` on, never from `onApi`: `initialData` is applied after it.
   The merge is `reconcileElements`, so a writer removes an element by tombstone (`applyOps` delete): one dropped from

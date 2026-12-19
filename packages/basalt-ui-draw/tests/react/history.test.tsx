@@ -155,9 +155,9 @@ describe('RevisionPanel', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
     })
 
-    await waitFor(() => expect(ws.calls.some((call) => call.startsWith('save('))).toBe(true))
+    // a call is recorded before it resolves, so wait for what was stored
+    await waitFor(async () => expect(shown((await ws.workspace.read(ID)).doc)).toEqual(['a']))
     expect(ws.calls.filter((call) => call.startsWith('save('))).toHaveLength(1)
-    expect(shown((await ws.workspace.read(ID)).doc)).toEqual(['a'])
     await waitFor(() => expect(ui().queryAllByText('Current')).toHaveLength(1))
   })
 })

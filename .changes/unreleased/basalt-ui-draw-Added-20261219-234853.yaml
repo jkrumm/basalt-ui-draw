@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: DrawTabs keeps the open drawings in tabs that can be pinned, reordered and closed, follow a rename or a move, offer Restore for a trashed drawing and keep their order across reloads; drawTabCommands adds Reopen closed tab to the command palette.
+time: 2026-12-19T23:48:53.459302+01:00

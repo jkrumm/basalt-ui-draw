@@ -12,6 +12,7 @@ import { mergeCanvasProps } from './canvas/extensions.js'
 import type { CanvasProps } from './canvas/extensions.js'
 import type { DrawChromeProps } from './chrome/slots.js'
 import { DrawCanvas } from './DrawCanvas.js'
+import { subscribeDrawEvents } from './actions.js'
 import { useDraw } from './DrawProvider.js'
 import { useLive } from './live/use-live.js'
 import { usePhoneProps } from './phone/use-phone-props.js'
@@ -59,6 +60,16 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
   }, [workspace, id, key])
 
   const load = read?.key === key ? read : null
+  const failed = load?.status === 'failed'
+
+  // a drawing that did not open because it was in the trash opens once it is restored
+  useEffect(() => {
+    if (!failed) return
+    return subscribeDrawEvents((event) => {
+      if (event.type === 'restored' && event.id === id) setAttempt((n) => n + 1)
+    })
+  }, [failed, id])
+
   if (load === null) return <Skeleton height="100%" aria-busy="true" />
   if (load.status === 'failed') {
     return (
@@ -92,12 +103,13 @@ interface OpenDocumentProps extends DrawDocumentProps {
 
 function OpenDocument(props: OpenDocumentProps): ReactElement {
   const { id, doc, rev, onStatus, canvas, chrome, className } = props
+  const { session } = useDraw()
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   /** The editor that has loaded `initialData`; only that one takes live changes. */
   const [initialised, setInitialised] = useState<ExcalidrawImperativeAPI | null>(null)
   const autosave = useAutosave(api, { id, initial: { doc, rev } })
   useLive(initialised === api ? api : null, { id, pull: autosave.pull })
-  const { state } = autosave
+  const { state, flush, getState } = autosave
   const phone = usePhoneProps(id)
   // a host that sets view mode itself (a read-only reader) keeps it, and gets no Edit button
   const ownViewMode = canvas?.viewModeEnabled !== undefined
@@ -105,6 +117,19 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
   useEffect(() => {
     onStatus?.(state)
   }, [state, onStatus])
+
+  useEffect(() => {
+    const open = { flush, getState }
+    session.documents.set(id, open)
+    return () => {
+      // the entry outlives an editor whose last save did not land, so closing its tab retries it and can say so
+      void flush().then(() => {
+        if (getState().kind === 'saved' && session.documents.get(id) === open) {
+          session.documents.delete(id)
+        }
+      })
+    }
+  }, [session, id, flush, getState])
 
   return (
     <>

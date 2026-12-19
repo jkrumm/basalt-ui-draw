@@ -446,6 +446,8 @@ export interface UseAutosaveOptions {
 
 export interface UseAutosave {
   state: SaveState
+  /** The state now, also after an await in a handler, where `state` is the one of the last render. */
+  getState(): SaveState
   flush(): Promise<void>
   /** Saves again after an error. */
   retry(): Promise<void>
@@ -476,5 +478,12 @@ export function useAutosave(api: SaveApi | null, options: UseAutosaveOptions): U
       })
     })
 
-  return { state, flush: saver.flush, retry: saver.flush, resolve, pull: saver.pull }
+  return {
+    state,
+    getState: saver.getState,
+    flush: saver.flush,
+    retry: saver.flush,
+    resolve,
+    pull: saver.pull,
+  }
 }
