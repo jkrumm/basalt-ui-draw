@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: A drawing's saved page colour is kept when it opens; the palette's white now fills only a new drawing.
+time: 2026-12-19T23:16:00.000000+01:00
