@@ -10,7 +10,7 @@ import {
   recordOpened,
   useDraw,
 } from '../../src/react/index.js'
-import type { DrawContextValue, PreviewStore } from '../../src/react/index.js'
+import type { DrawContextValue, DrawHomeView, PreviewStore } from '../../src/react/index.js'
 import { seed, spied, storage } from './support.js'
 import type { Spied } from './support.js'
 
@@ -28,11 +28,11 @@ function Probe(): null {
   return null
 }
 
-const mount = (previews?: PreviewStore) =>
+const mount = (previews?: PreviewStore, view?: DrawHomeView) =>
   render(
     <DrawProvider workspace={ws.workspace} storage={storage} previews={previews}>
       <Probe />
-      <DrawHome onOpen={(id) => void opened.push(id)} />
+      <DrawHome onOpen={(id) => void opened.push(id)} view={view} />
     </DrawProvider>,
   )
 
@@ -207,6 +207,33 @@ describe('DrawHome', () => {
     await ui().findByText('No drawings yet')
     const trashed = await ws.workspace.list({ trash: true })
     expect(trashed.drawings.map((entry) => entry.id)).toEqual(['b.excalidraw'])
+  })
+
+  test('the favorites view lists the starred drawings alone', async () => {
+    await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw'])
+    treePrefs('draw', { storage }).set((old) => ({ ...old, favorites: ['b.excalidraw'] }))
+    mount(undefined, 'favorites')
+
+    await ui().findByRole('link', { name: 'b' })
+    expect(names('Favorites')).toEqual(['b'])
+    expect(ui().queryByRole('region', { name: 'All drawings' })).toBeNull()
+    expect(ui().queryByRole('searchbox', { name: 'Filter by name' })).toBeNull()
+  })
+
+  test('the recent view lists the opened drawings alone, and says so when there are none', async () => {
+    await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw'])
+    mount(undefined, 'recent')
+    await ui().findByText('Nothing opened yet')
+
+    await act(async () => {
+      recordOpened('a.excalidraw')
+    })
+
+    const links = within(
+      await ui().findByRole('navigation', { name: 'Recently opened' }),
+    ).getAllByRole('link')
+    expect(links).toHaveLength(1)
+    expect(ui().queryByRole('region', { name: 'All drawings' })).toBeNull()
   })
 
   test('an empty workspace starts the first drawing', async () => {

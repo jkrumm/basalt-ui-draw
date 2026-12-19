@@ -21,9 +21,14 @@ import { DrawCard } from './home/DrawCard.js'
 import { useHomeModel } from './home/use-home-model.js'
 import type { HomeDrawing, HomeModel, HomeSort, HomeViewMode } from './home/use-home-model.js'
 
+/** What the page lists: every drawing with the toolbar, or only the recently opened, or only the favourites. */
+export type DrawHomeView = 'all' | 'recent' | 'favorites'
+
 export interface DrawHomeProps {
   /** A person chose a drawing: a row of the table, the menu's Open, or the new one they made. */
   onOpen: (id: DrawingId) => void
+  /** Which list the page shows; a host gives `/recent` and `/favorites` a page each. Default `all`. */
+  view?: DrawHomeView | undefined
 }
 
 const SORTS: { value: HomeSort; label: string }[] = [
@@ -130,7 +135,7 @@ function Toolbar({ model, onCreate }: { model: HomeModel; onCreate: () => void }
   )
 }
 
-export function DrawHome({ onOpen }: DrawHomeProps): ReactElement {
+export function DrawHome({ onOpen, view = 'all' }: DrawHomeProps): ReactElement {
   const { hrefFor } = useDraw()
   const model = useHomeModel()
   const actions = useDrawActions()
@@ -183,6 +188,50 @@ export function DrawHome({ onOpen }: DrawHomeProps): ReactElement {
     />
   )
 
+  const rename = (
+    <RenameDialog
+      key={renaming?.id}
+      drawing={renaming}
+      onClose={() => setRenaming(null)}
+      onRename={(id, name) => void actions.rename(id, name)}
+    />
+  )
+
+  if (view === 'favorites') {
+    return (
+      <div className="flex flex-col gap-6">
+        {model.favourites.length === 0 ? (
+          <EmptyState title="No favorites yet" cause="Star a drawing and it is listed here." />
+        ) : (
+          <Section title="Favorites">
+            <CardGrid min="tile">{model.favourites.map(card)}</CardGrid>
+          </Section>
+        )}
+        {rename}
+      </div>
+    )
+  }
+
+  if (view === 'recent') {
+    return model.recent.length === 0 ? (
+      <EmptyState title="Nothing opened yet" cause="The drawings you open are listed here." />
+    ) : (
+      <Section title="Recently opened">
+        <RecentList
+          label="Recently opened"
+          className="max-w-regular"
+          items={model.recent.map((drawing) => ({
+            id: drawing.id,
+            label: drawing.name,
+            sub: drawing.folder ?? undefined,
+            at: drawing.openedAt,
+            href: hrefFor(drawing.id),
+          }))}
+        />
+      </Section>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <Toolbar model={model} onCreate={create} />
@@ -231,12 +280,7 @@ export function DrawHome({ onOpen }: DrawHomeProps): ReactElement {
           </Section>
         </>
       )}
-      <RenameDialog
-        key={renaming?.id}
-        drawing={renaming}
-        onClose={() => setRenaming(null)}
-        onRename={(id, name) => void actions.rename(id, name)}
-      />
+      {rename}
     </div>
   )
 }

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: DrawHome takes a `view` prop (`all`, `recent` or `favorites`), so a host gives the recently opened drawings and the favorites a page each.
+time: 2026-12-19T21:50:00.000000+01:00
