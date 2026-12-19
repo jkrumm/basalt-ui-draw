@@ -1,0 +1,60 @@
+/*
+ * The editor wears basalt's colours. The editor styles itself with custom properties on `.excalidraw`; this sheet
+ * points them at basalt's own, which already switch with the scheme on html, so there is no dark block here and no
+ * colour literal. The editor's dark mode is a filter on its canvas (`--theme-filter`), which it keeps.
+ *
+ * The selector is doubled: the editor's own dark block sits on the root plus its dark class, two classes, and
+ * comes first in the cascade; two classes from a sheet that loads after it win without naming the dark class.
+ */
+/* stylelint-disable property-disallowed-list -- these are the editor's own `--color-*` names, set to basalt tokens and derived from none; no basalt-ui gap (the case is local to the editor) */
+.excalidraw.excalidraw {
+  --color-primary: var(--basalt-brand);
+  --color-primary-hover: color-mix(in srgb, var(--basalt-brand) 88%, var(--basalt-ink));
+  --color-primary-darker: color-mix(in srgb, var(--basalt-brand) 78%, var(--basalt-ink));
+  --color-primary-darkest: color-mix(in srgb, var(--basalt-brand) 66%, var(--basalt-ink));
+  --color-primary-light: color-mix(in srgb, var(--basalt-brand) 14%, var(--basalt-raised));
+  --color-primary-light-darker: color-mix(in srgb, var(--basalt-brand) 24%, var(--basalt-raised));
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-active: var(--color-primary-darker);
+  --color-selection: var(--basalt-brand);
+  --color-icon-white: var(--basalt-on-brand);
+  --color-surface-primary-container: var(--color-primary-light);
+  --color-on-primary-container: var(--basalt-ink);
+
+  --island-bg-color: var(--basalt-raised);
+  --popup-bg-color: var(--basalt-raised);
+  --sidebar-bg-color: var(--basalt-raised);
+  --input-bg-color: var(--basalt-field);
+  --default-bg-color: var(--basalt-canvas);
+  --color-surface-lowest: var(--basalt-raised);
+  --color-surface-mid: var(--basalt-card);
+  --color-surface-low: var(--basalt-hover);
+  --color-surface-high: var(--basalt-hover);
+  --input-hover-bg-color: var(--basalt-hover);
+  --popup-secondary-bg-color: var(--basalt-hover);
+
+  --text-primary-color: var(--basalt-ink);
+  --popup-text-color: var(--basalt-ink);
+  --color-on-surface: var(--basalt-ink);
+  --link-color: var(--basalt-brand);
+  --link-color-hover: var(--color-primary-hover);
+
+  --border-color: var(--basalt-hairline);
+  --default-border-color: var(--basalt-hairline);
+  --dialog-border-color: var(--basalt-hairline);
+  --sidebar-border-color: var(--basalt-hairline);
+  --input-border-color: var(--basalt-hairline);
+  --color-border-outline: var(--basalt-hairline);
+  --color-border-outline-variant: var(--basalt-hairline);
+
+  /* The editor's danger is a solid (a destructive button); its success and warning are tints behind text. */
+  --color-danger: var(--basalt-bad);
+  --color-success: color-mix(in srgb, var(--basalt-good) 18%, var(--basalt-raised));
+  --color-warning: color-mix(in srgb, var(--basalt-warn) 18%, var(--basalt-raised));
+
+  --border-radius-md: var(--basalt-radius-ctrl);
+  --border-radius-lg: var(--basalt-radius-card);
+  --ui-font: var(--basalt-font-sans);
+  --shadow-island: var(--basalt-shadow-overlay);
+}
+/* stylelint-enable property-disallowed-list */

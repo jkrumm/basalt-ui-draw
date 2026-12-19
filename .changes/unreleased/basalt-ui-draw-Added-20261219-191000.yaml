@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: The editor wears basalt colours in light and dark, and starts with clean lines and a normal font (Nunito). One stored setting, `look` (`draw:look`, from `basalt-ui-draw/react`), switches new shapes to hand-drawn (roughness 1, Excalifont); existing shapes are never restyled. `mergeCanvasProps` chains `onInitialize`.
+time: 2026-12-19T19:10:00.000000+01:00

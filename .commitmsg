@@ -1,0 +1,5 @@
+feat: the editor wears basalt colours in light and dark, starts clean with a normal font, and one stored setting switches new shapes to hand-drawn
+
+Decided: the palette is BP's light side (blue, orange, red, turquoise, green via p()), since basalt exports no derived chart pair. Revert: point drawPalette at other families.
+Decided: editor-theme.css doubles its selector (.excalidraw.excalidraw) so it beats the editor's dark block by order, and maps the editor's success and warning to tints of good and warn over raised (they sit behind text there). Revert: drop the doubling or those two lines.
+Decided: mergeCanvasProps chains onInitialize, and the look is applied from it so a file's own current values lose to the user's. Revert: drop it from CHAINED.

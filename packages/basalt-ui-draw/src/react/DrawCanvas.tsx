@@ -2,6 +2,7 @@
 // canvas/engine.ts alone, on the first mount.
 
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from '@excalidraw/excalidraw/types'
+import { useControl, useResolvedTokens } from 'basalt-ui'
 import { EmptyState } from 'basalt-ui/page'
 import { Skeleton } from 'basalt-ui/ui/skeleton'
 import { useEffect, useState } from 'react'
@@ -10,6 +11,7 @@ import { DEFAULT_ASSET_PATH, loadEngine, resetEngine } from './canvas/engine.js'
 import type { Engine } from './canvas/engine.js'
 import { mergeCanvasProps } from './canvas/extensions.js'
 import { enterEditor } from './canvas/isolation.js'
+import { applyLook, look } from './theme/look.js'
 
 export interface DrawCanvasProps {
   initialData?: ExcalidrawProps['initialData'] | undefined
@@ -113,9 +115,22 @@ function Editor({
   children,
 }: EditorProps): ReactElement {
   const { Excalidraw } = engine
+  const scheme = useResolvedTokens()?.scheme
+  const [value] = useControl(look)
+  // Set once the editor loaded its file: a file stores its own current values, and the user's look wins.
+  const [loaded, setLoaded] = useState<ExcalidrawImperativeAPI | null>(null)
+  useEffect(() => {
+    if (loaded !== null) applyLook(loaded, engine, value)
+  }, [loaded, engine, value])
   const props = mergeCanvasProps(excalidrawProps ?? {}, {
     ...(initialData === undefined ? {} : { initialData }),
-    onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => onApi?.(api),
+    // the editor applies its own dark filter to the canvas; basalt's variables switch the chrome themselves
+    ...(scheme === undefined ? {} : { theme: scheme }),
+    onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => {
+      if (api === null) setLoaded(null)
+      onApi?.(api)
+    },
+    onInitialize: (api: ExcalidrawImperativeAPI) => setLoaded(api),
   })
   return <Excalidraw {...props}>{children}</Excalidraw>
 }

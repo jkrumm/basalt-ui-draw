@@ -7,7 +7,13 @@ import type { AppState, BinaryFiles, ExcalidrawProps } from '@excalidraw/excalid
 export type CanvasProps = Partial<ExcalidrawProps>
 
 /** Props whose handlers are chained in order; any other prop set by two parts is a mistake. */
-const CHAINED = ['onChange', 'onPaste', 'onLibraryChange', 'onPointerUpdate'] as const
+const CHAINED = [
+  'onChange',
+  'onPaste',
+  'onLibraryChange',
+  'onPointerUpdate',
+  'onInitialize',
+] as const
 
 type Handler = (...args: unknown[]) => unknown
 
@@ -23,7 +29,7 @@ function chain(handlers: Handler[], reduce: (results: unknown[]) => unknown): Ha
 }
 
 /**
- * One props object from several parts, in order. `onChange`, `onLibraryChange` and `onPointerUpdate` run
+ * One props object from several parts, in order. `onChange`, `onLibraryChange`, `onPointerUpdate` and `onInitialize` run
  * each part's function; `onPaste` runs each and lets the editor paste only if all returned true. Any other
  * prop given by two parts throws in development (the later one wins in production).
  */

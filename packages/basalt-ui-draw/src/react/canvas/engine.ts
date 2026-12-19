@@ -22,6 +22,7 @@ async function load(assetPath: string): Promise<Engine> {
   return captureSheets(async () => {
     await import('@excalidraw/excalidraw/index.css')
     await import('./reset.css')
+    await import('../theme/editor-theme.css') // after the editor's own sheet: it overrides the editor's variables
     return import('@excalidraw/excalidraw')
   })
 }
