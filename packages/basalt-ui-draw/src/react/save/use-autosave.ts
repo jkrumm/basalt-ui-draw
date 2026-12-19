@@ -156,6 +156,8 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   let pending: Pending | null = null
   let timer: unknown
   let inFlight: Promise<void> | null = null
+  /** The scene hash of the save in flight. */
+  let inFlightHash = ''
   let queued = false
   let previewToken = 0
   const listeners = new Set<() => void>()
@@ -200,16 +202,18 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   ): void => {
     latest = { elements, appState, files }
     if (pending !== null) return // the dialog decides; the changes stay in the editor
-    if (hashOf(elements, files) === savedHash) {
+    const hash = hashOf(elements, files)
+    if (inFlight !== null) {
+      // exactly one more save follows the one in flight, also when the scene went back to what was saved before it
+      if (hash !== inFlightHash) queued = true
+      return
+    }
+    if (hash === savedHash) {
       // back at what is saved: nothing is left to write
-      if (state.kind === 'unsaved' && inFlight === null) {
+      if (state.kind === 'unsaved') {
         clearTimer()
         set({ kind: 'saved' })
       }
-      return
-    }
-    if (inFlight !== null) {
-      queued = true // exactly one more save follows the one in flight
       return
     }
     if (state.kind !== 'unsaved') set({ kind: 'unsaved' })
@@ -262,6 +266,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
       if (state.kind === 'unsaved' || state.kind === 'error') set({ kind: 'saved' })
       return
     }
+    inFlightHash = hash
     inFlight = persist(scene, hash).finally(() => {
       inFlight = null
       if (!queued) return

@@ -53,7 +53,7 @@ async function conflicted() {
   })
   await settle()
   const saves = (): number => spy.calls.filter((call) => call.startsWith('save(')).length
-  return { inner, editor, into, saves, remoteRev: theirs.rev }
+  return { inner, editor, into, saves, clock, remoteRev: theirs.rev }
 }
 
 const ids = (elements: readonly { id: string }[]): string[] => elements.map((e) => e.id).toSorted()
@@ -68,6 +68,10 @@ describe('a conflict', () => {
     await act(async () => {
       t.editor.edit([el('local', { x: 6, version: 2 })])
     })
+    await settle()
+    expect(t.into.current?.state.kind).toBe('conflict')
+    expect(dialog().getByText('This drawing changed elsewhere')).not.toBeNull()
+    await act(async () => t.clock.advance(10_000))
     await settle()
     expect(t.saves()).toBe(1)
     expect(ids(t.editor.elements())).toEqual(['local'])

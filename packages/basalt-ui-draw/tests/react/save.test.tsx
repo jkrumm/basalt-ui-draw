@@ -138,6 +138,70 @@ describe('autosave', () => {
     expect(read.doc.elements[0]?.version).toBe(4)
   })
 
+  test('a scene that goes back to the saved one while a save is in flight is saved again', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let first = true
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: async (id, doc, base) => {
+          if (first) {
+            first = false
+            await gate
+          }
+          return inner.save(id, doc, base)
+        },
+      }),
+    })
+    await act(async () => {
+      t.editor.edit([el('b')]) // the drawing was saved with no element
+      t.clock.advance(1500)
+    })
+    expect(t.state()).toBe('saving')
+    await act(async () => t.editor.edit([])) // undone before the save returns
+    release()
+    await settle()
+    await act(async () => t.clock.advance(1500))
+    await settle()
+    expect(t.saves()).toBe(2)
+    expect(t.state()).toBe('saved')
+    expect((await t.inner.read(ID)).doc.elements).toEqual([])
+  })
+
+  test('a flush during a save also writes the change that save left queued, without waiting for the debounce', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let first = true
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: async (id, doc, base) => {
+          if (first) {
+            first = false
+            await gate
+          }
+          return inner.save(id, doc, base)
+        },
+      }),
+    })
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })])
+      t.clock.advance(1500)
+    })
+    await act(async () => t.editor.edit([el('a', { version: 3 })])) // during the save in flight
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    release()
+    await settle() // the clock never moves: only the flush can have written version 3
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    expect(t.saves()).toBe(2)
+    expect((await t.inner.read(ID)).doc.elements[0]?.version).toBe(3)
+    expect(t.state()).toBe('saved')
+  })
+
   test('the states go unsaved, saving, saved with the time', async () => {
     const t = await open()
     const seen: string[] = []
