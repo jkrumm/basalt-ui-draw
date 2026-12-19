@@ -1,0 +1,16 @@
+{
+  "name": "basalt-ui-draw-spike-live",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "measure": "bun human.ts",
+    "probe": "bun watch-probe.ts"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "playwright-core": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.4"
+  }
+}
