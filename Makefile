@@ -19,16 +19,16 @@ check: typegen ## Run all local validation: typegen, then fmt check, lint, typec
 image: ## Build the server's container image as basalt-ui-draw:local
 	docker build -f apps/server/Dockerfile -t basalt-ui-draw:local --build-arg GIT_SHA=$$(git rev-parse HEAD) .
 
-# The public instance: CI deploys the web app on a push to master that touches it (docs/hosting.md).
+# The public instance: CI deploys the web app (Worker) and the server (RollHook) on a push to master that touches them (docs/hosting.md).
 SITE := https://draw.basalt-ui.com
 
-deploy: ## Nothing to run by hand: CI deploys the web app on a push to master
+deploy: ## Nothing to run by hand: CI deploys the web app and the server on a push to master
 	@echo 'deployed by CI on push'
 
-version: ## Print the commit the live web app was built from, read from its /commit.txt
-	@curl -fsS --max-time 20 $(SITE)/commit.txt
+version: ## Print the commit the live server was built from, the version field of /api/health
+	@curl -fsS --max-time 20 $(SITE)/api/health | jq -r .version
 
-verify: ## Check the live web app: / and a deep link answer, the served commit is current for the web paths, /api is off or up
+verify: ## Check the live app: / and a deep link answer, the web commit is current, /api is off or up (its commit current, deployed, /api/me 401)
 	@bash scripts/verify-web.sh "$(SITE)"
 
 # PKG has no default: a release names its package (docs/release.md).

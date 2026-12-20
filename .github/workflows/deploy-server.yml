@@ -1,0 +1,44 @@
+# Deploys the server (the container behind draw.basalt-ui.com/api) through RollHook on a push to master that touches it.
+# No stored secret: the action proves the run to RollHook with GitHub's OIDC token (docs/hosting.md).
+name: deploy-server
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - apps/server/**
+      # The image bakes the web build.
+      - apps/web/**
+      - packages/basalt-ui-draw/**
+      - bun.lock
+      - package.json
+      - .github/workflows/deploy-server.yml
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+# A deploy is never cancelled half way; the next one waits.
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A hosted runner image can ship a revoked Docker Hub login that fails every anonymous pull with a 401.
+      - name: Drop a stale Docker Hub login
+        run: docker logout
+      - uses: jkrumm/rollhook-action@118bb365901628d38c3c1b965ffd45e5135caca9 # v1.9.0
+        with:
+          url: ${{ vars.ROLLHOOK_URL }}
+          image_name: basalt-ui-draw
+          dockerfile: apps/server/Dockerfile
+          context: .
+          build_args: GIT_SHA=${{ github.sha }}

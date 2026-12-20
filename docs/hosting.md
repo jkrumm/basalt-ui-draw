@@ -17,8 +17,15 @@ once per account).
 |-|-|-|
 | `CLOUDFLARE_API_TOKEN` | secret | the deploy token (1Password `common/cloudflare`, `DEPLOY_API_TOKEN`), with Secrets Store edit |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | the account id |
-| `EDGE_SECRET` | secret | the value the server expects in `x-draw-edge`; unset until draw-host-server |
+| `EDGE_SECRET` | secret | the value the server expects in `x-draw-edge` (1Password `vps/basalt-ui-draw`) |
 | `API_ORIGIN` | repository variable | the server's origin; empty switches the API off |
+| `ROLLHOOK_URL` | repository variable | the RollHook address `deploy-server.yml` deploys through |
+
+## The server
+
+`.github/workflows/deploy-server.yml` runs `jkrumm/rollhook-action` on a push to master that touches the server, the web app, the package, `bun.lock` or `package.json`, and on dispatch: the action builds `apps/server/Dockerfile` with `GIT_SHA`, pushes the image and has RollHook roll it out, proving itself with the run's OIDC token. `rollhook verify basalt-ui-draw --sha <sha>` exits 0 when that commit runs healthy; `rollhook jobs --app basalt-ui-draw --limit 1` and `rollhook logs <job id>` say why a deploy was refused.
+
+The origin sits on a public name (`ORIGIN_HOST` in 1Password, a CNAME on the VPS tunnel), so `EDGE_SECRET` is required in hosted mode: the server answers 403 `edge_required` to every path but `/health` (the container's probe) unless `x-draw-edge` matches. The Worker sets it; a client's own header never reaches the origin. `/api/health` is the public health path through the Worker.
 
 ## Legal links
 

@@ -26,16 +26,21 @@ Before changing anything under `apps/server/`, Read `apps/server/AGENTS.md`. Bef
 
 ## Deploy and verify
 
-The web app is live at https://draw.basalt-ui.com on a Cloudflare Worker (`infra/`, Alchemy, stack `draw`, stage `prod`
-only). A push to master that touches `apps/web`, `packages/basalt-ui-draw`, `infra` or `bun.lock` deploys it through
-`.github/workflows/deploy-web.yml`; `make deploy` runs nothing, and nobody deploys by hand. `infra/worker.ts` runs first
-only for `/api/*` and answers 404 with `x-draw-api: off` until the repository variable `API_ORIGIN` is set. Topology,
-secrets and rollback: [docs/hosting.md](docs/hosting.md).
+Two things are live at https://draw.basalt-ui.com. The web app is a Cloudflare Worker (`infra/`, Alchemy, stack `draw`, stage
+`prod` only): a push to master that touches `apps/web`, `packages/basalt-ui-draw`, `infra` or `bun.lock` deploys it through
+`.github/workflows/deploy-web.yml`. `infra/worker.ts` runs first only for `/api/*`: it proxies to the server (`API_ORIGIN`)
+with `x-draw-edge` set to `EDGE_SECRET`, and answers 404 with `x-draw-api: off` while `API_ORIGIN` is unset. The server
+is the container `basalt-ui-draw` on the VPS: a push that touches `apps/server`, `apps/web`, `packages/basalt-ui-draw`,
+`bun.lock` or `package.json` deploys it through RollHook (`.github/workflows/deploy-server.yml`, no stored secret,
+repository variable `ROLLHOOK_URL`). In hosted mode the server refuses every path but `/health` without `x-draw-edge`
+(`src/http/edge-guard.ts`). `make deploy` runs nothing, and nobody deploys by hand. Topology, secrets and rollback:
+[docs/hosting.md](docs/hosting.md).
 
-`make version` prints the commit the live app was built from, read from `/commit.txt`. `make verify`
-(`scripts/verify-web.sh`) needs `/`, a deep link and `/commit.txt` to answer, the served commit to be an ancestor of
-`origin/master` with no deploy path changed since, and `/api/health` to be 200 or `x-draw-api: off`. It runs after the
-deploy finishes, so right after a merge it fails until the workflow is green.
+`make version` prints the `version` of `/api/health`, the commit the live server was built from. `make verify`
+(`scripts/verify-web.sh`) needs `/`, a deep link and `/commit.txt` to answer, the served web commit to be an ancestor of
+`origin/master` with no web deploy path changed since, and `/api/health` to be 200 or `x-draw-api: off`; on a 200 it also
+needs `status` ok, the version to equal the last commit that touched the server's paths, `rollhook verify` to pass and
+`/api/me` to answer 401. It runs after the deploys finish, so right after a merge it fails until both workflows are green.
 
 ## Release
 

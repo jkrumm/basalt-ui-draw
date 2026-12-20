@@ -29,6 +29,18 @@ status="$(curl -s -o /dev/null -D - --max-time 20 "$site/api/health")"
 code="$(printf '%s' "$status" | head -n1 | awk '{print $2}')"
 if [ "$code" = 200 ]; then
   echo "ok  /api/health 200"
+  # The server is on: it answers ok, runs the last commit that touched what its image holds, RollHook agrees and /api/me wants a sign-in.
+  body="$(curl_ok "$site/api/health")"
+  [ "$(printf '%s' "$body" | jq -r .status)" = ok ] || { echo "verify: /api/health status is not ok: $body" >&2; exit 1; }
+  version="$(printf '%s' "$body" | jq -r .version)"
+  expected="$(git log -1 --format=%H origin/master -- apps/server apps/web packages/basalt-ui-draw bun.lock package.json .github/workflows/deploy-server.yml)"
+  [ "$version" = "$expected" ] || { echo "verify: the server runs $version, the last commit that touches it is $expected" >&2; exit 1; }
+  echo "ok  server commit $version"
+  rollhook verify basalt-ui-draw --sha "$version" >/dev/null || { echo "verify: rollhook verify basalt-ui-draw --sha $version failed" >&2; exit 1; }
+  echo "ok  rollhook verify"
+  me="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$site/api/me")"
+  [ "$me" = 401 ] || { echo "verify: /api/me answered $me, not 401" >&2; exit 1; }
+  echo "ok  /api/me 401"
 elif [ "$code" = 404 ] && printf '%s' "$status" | grep -qi '^x-draw-api: off'; then
   echo "ok  /api/health 404 (x-draw-api: off)"
 else
