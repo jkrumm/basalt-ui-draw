@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,8 +18,6 @@ describe('copy-fonts', () => {
   test('copies the editor fonts but never the GPL-era Liberation Sans', async () => {
     const out = await mkdtemp(join(tmpdir(), 'draw-fonts-'))
     temporary.push(out)
-    await mkdir(join(out, 'fonts', 'Liberation'), { recursive: true })
-    await writeFile(join(out, 'fonts', 'Liberation', 'LiberationSans-Regular.woff2'), 'stale 1.05')
     const run = Bun.spawnSync(['bun', SCRIPT, out], { cwd: PACKAGE_DIR })
     expect(run.exitCode).toBe(0)
 

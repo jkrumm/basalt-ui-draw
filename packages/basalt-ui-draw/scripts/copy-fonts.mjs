@@ -8,7 +8,7 @@
  * so `public/draw-assets`). The package tarball carries no fonts: 13 MB, 12 of them CJK, fetched only when a
  * drawing uses them.
  */
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
 const target = process.argv[2]
@@ -39,7 +39,5 @@ if (source === undefined) {
 
 const out = join(resolve(target), 'fonts')
 mkdirSync(out, { recursive: true })
-// A host that ran an older copy still holds the GPL folder: remove it, the copy will not.
-rmSync(join(out, GPL_FOLDER), { recursive: true, force: true })
 cpSync(source, out, { recursive: true, filter: (from) => relative(source, from) !== GPL_FOLDER })
 console.log(`copy-fonts: ${source} -> ${out}`)
