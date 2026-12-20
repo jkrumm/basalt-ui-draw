@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "fonts": "bun node_modules/basalt-ui-draw/scripts/copy-fonts.mjs public/draw-assets && cp fonts/LiberationSans-Regular.woff2 public/draw-assets/fonts/Liberation/ && cp ../../NOTICE public/draw-assets/NOTICE.txt",
+    "fonts": "bun node_modules/basalt-ui-draw/scripts/copy-fonts.mjs public/draw-assets && mkdir -p public/draw-assets/fonts/Liberation && cp fonts/LiberationSans-Regular.woff2 public/draw-assets/fonts/Liberation/ && cp ../../NOTICE public/draw-assets/NOTICE.txt",
     "dev": "bun run fonts && vite",
     "build": "bun run fonts && vite build",
     "typecheck": "vite build --logLevel error --outDir node_modules/.typegen --emptyOutDir && tsc --noEmit"

@@ -9,7 +9,7 @@
  * drawing uses them.
  */
 import { cpSync, existsSync, mkdirSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const target = process.argv[2]
 if (target === undefined) {
@@ -18,6 +18,9 @@ if (target === undefined) {
 }
 
 const FONTS = join('node_modules', '@excalidraw', 'excalidraw', 'dist', 'prod', 'fonts')
+
+/** The editor's Liberation Sans is the 1.05 release, GPL v2 with a font exception: a host gets none from here. The web app ships 2.1.5 (OFL) itself. */
+const GPL_FOLDER = 'Liberation'
 
 /** The nearest node_modules above `start` that holds the editor. */
 function find(start) {
@@ -36,5 +39,5 @@ if (source === undefined) {
 
 const out = join(resolve(target), 'fonts')
 mkdirSync(out, { recursive: true })
-cpSync(source, out, { recursive: true })
+cpSync(source, out, { recursive: true, filter: (from) => relative(source, from) !== GPL_FOLDER })
 console.log(`copy-fonts: ${source} -> ${out}`)

@@ -91,5 +91,5 @@ Drawings are standard `.excalidraw` JSON files; the Obsidian Excalidraw plugin's
 
 ## Licence
 
-Apache-2.0. The package holds no font: the editor's fonts, which `copy-fonts.mjs` copies from your install, have their own licences, and their Liberation Sans is the older GPL release with a font exception (the image and the web app ship 2.1.5, OFL).
+Apache-2.0. The package holds no font: the editor's fonts, which `copy-fonts.mjs` copies from your install, have their own licences. `copy-fonts.mjs` leaves out the editor's Liberation Sans, the older GPL release with a font exception; the image and the web app ship 2.1.5 (OFL) themselves.
 Built on [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT, the Excalidraw authors); see [NOTICE](https://github.com/jkrumm/basalt-ui-draw/blob/master/NOTICE) for it and its fonts, and [the dependency licences](https://github.com/jkrumm/basalt-ui-draw/blob/master/docs/licences.md).
