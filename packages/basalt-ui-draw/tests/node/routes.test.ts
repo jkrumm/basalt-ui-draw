@@ -374,3 +374,46 @@ test('the OpenAPI document lists every route under the draw tag', async () => {
   }
   expect(doc.paths['/api/drawing']?.['put']?.responses).toHaveProperty('409')
 })
+
+describe('OpenAPI', () => {
+  type Operation = Record<string, unknown> & { tags: string[]; summary: string }
+
+  async function operations(options: Partial<DrawRoutesOptions>): Promise<Operation[]> {
+    const { app } = setup(options)
+    const response = await app.handle(new Request('http://draw.test/openapi/json'))
+    const { paths } = (await response.json()) as {
+      paths: Record<string, Record<string, Operation>>
+    }
+    return Object.values(paths).flatMap((item) => Object.values(item))
+  }
+
+  test('without options every operation is tagged draw and names no security', async () => {
+    const all = await operations({})
+
+    expect(all).toHaveLength(12)
+    for (const operation of all) {
+      expect(operation.tags).toEqual(['draw'])
+      expect(operation).not.toHaveProperty('security')
+    }
+  })
+
+  test("the host's tags, description and security are on every operation", async () => {
+    const all = await operations({
+      prefix: '/draw',
+      tags: ['Draw'],
+      detail: { description: 'The drawings of the account' },
+      security: [{ bearer: [] }],
+    })
+
+    expect(all).toHaveLength(12)
+    for (const operation of all) {
+      expect(operation).toMatchObject({
+        tags: ['Draw'],
+        description: 'The drawings of the account',
+        security: [{ bearer: [] }],
+      })
+      expect(operation.summary).toBeString()
+    }
+    expect(all.filter((operation) => 'requestBody' in operation)).toHaveLength(5)
+  })
+})

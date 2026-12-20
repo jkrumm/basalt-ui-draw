@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: 'New `drawRoutes` options `tags`, `detail` and `security` apply to every OpenAPI operation. `security` only documents; your guard still checks credentials. Without these options, nothing changes: operations stay under the `draw` tag.'
+time: 2026-12-20T11:40:00+01:00

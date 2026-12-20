@@ -1,1 +1,3 @@
-The first release. It reads, changes, lints and renders plain `.excalidraw` files from a UI-free core, React parts in the look of basalt-ui and a CLI for agents. A server image and a web app at draw.basalt-ui.com run the same parts.
+# OpenAPI options for `drawRoutes`
+
+`drawRoutes` can now put your OpenAPI tags, description and security requirement on every operation, so you can drop repeated route definitions.

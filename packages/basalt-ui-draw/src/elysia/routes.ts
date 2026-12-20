@@ -1,5 +1,6 @@
 // The Elysia plugin: every route of handlers.ts under one prefix, with its schemas, so `@elysia/openapi` lists it
-// under the `draw` tag and an Eden client reads its types. It checks no credentials: the app's guard runs first.
+// under the `draw` tag (or the host's `tags`) and an Eden client reads its types. It checks no credentials: the app's
+// guard runs first.
 
 import { Elysia, t } from 'elysia'
 import type { PreviewStore, Workspace } from '../core/index.js'
@@ -55,9 +56,21 @@ export interface DrawRoutesOptions {
   maxBodyBytes?: number
   /** Default 5000. */
   heartbeatMs?: number
+  /** The OpenAPI tags of every route. Default `['draw']`. */
+  tags?: string[]
+  /** OpenAPI fields every route carries; each route keeps its own summary and request body. */
+  detail?: {
+    description?: string
+    deprecated?: boolean
+    externalDocs?: { url: string; description?: string }
+    hide?: boolean
+  }
+  /**
+   * The OpenAPI security requirement of every route, `[{ bearer: [] }]` say. It only documents: the host declares
+   * the scheme in its document's components, and its guard still checks the credentials.
+   */
+  security?: Array<Record<string, string[]>>
 }
-
-const TAGS = ['draw']
 
 /** A body the handler reads itself (`parse: 'none'`), documented for OpenAPI only. */
 function requestBody<C extends Record<string, { schema: object }>>(content: C) {
@@ -71,6 +84,12 @@ const IMAGE = { schema: { type: 'string', format: 'binary' } } as const
 const NO_CONTENT = t.Void({ description: 'No content' })
 
 export function drawRoutes(options: DrawRoutesOptions) {
+  const shared = {
+    ...options.detail,
+    tags: options.tags ?? ['draw'],
+    ...(options.security && { security: options.security }),
+  }
+
   const serve =
     (handler: Handler) =>
     async ({ request }: { request: Request }): Promise<Response> => {
@@ -95,7 +114,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/drawings',
       {
-        detail: { tags: TAGS, summary: 'List the drawings and folders, or the trash' },
+        detail: { ...shared, summary: 'List the drawings and folders, or the trash' },
         query: ListQuery,
         response: { 200: Listing, 400: Problem },
       },
@@ -104,7 +123,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/drawing',
       {
-        detail: { tags: TAGS, summary: 'Read a drawing and its rev' },
+        detail: { ...shared, summary: 'Read a drawing and its rev' },
         query: IdQuery,
         response: { 200: ReadAnswer, 400: Problem, 404: Problem, 422: Problem },
       },
@@ -115,7 +134,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
       {
         parse: 'none',
         detail: {
-          tags: TAGS,
+          ...shared,
           summary: 'Save a drawing; base is the rev the edit started from, absent to create',
           requestBody: jsonBody(Drawing),
         },
@@ -134,7 +153,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .delete(
       '/drawing',
       {
-        detail: { tags: TAGS, summary: 'Move a drawing to the trash' },
+        detail: { ...shared, summary: 'Move a drawing to the trash' },
         query: IdQuery,
         response: { 204: NO_CONTENT, 400: Problem, 404: Problem },
       },
@@ -145,7 +164,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
       {
         parse: 'none',
         detail: {
-          tags: TAGS,
+          ...shared,
           summary: 'Bring back the newest trashed copy',
           requestBody: jsonBody(RestoreBody),
         },
@@ -158,7 +177,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
       {
         parse: 'none',
         detail: {
-          tags: TAGS,
+          ...shared,
           summary: 'Move or rename a drawing',
           requestBody: jsonBody(MoveBody),
         },
@@ -170,7 +189,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
       '/mkdir',
       {
         parse: 'none',
-        detail: { tags: TAGS, summary: 'Make an empty folder', requestBody: jsonBody(MkdirBody) },
+        detail: { ...shared, summary: 'Make an empty folder', requestBody: jsonBody(MkdirBody) },
         response: { 204: NO_CONTENT, 400: Problem },
       },
       serve(makeFolder),
@@ -178,7 +197,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/history',
       {
-        detail: { tags: TAGS, summary: 'The saved revisions, newest first' },
+        detail: { ...shared, summary: 'The saved revisions, newest first' },
         query: HistoryQuery,
         response: { 200: HistoryAnswer, 400: Problem, 404: Problem },
       },
@@ -187,7 +206,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/revision',
       {
-        detail: { tags: TAGS, summary: 'Read one saved revision' },
+        detail: { ...shared, summary: 'Read one saved revision' },
         query: RevisionQuery,
         response: { 200: RevisionAnswer, 400: Problem, 404: Problem, 422: Problem },
       },
@@ -198,7 +217,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
       {
         parse: 'none',
         detail: {
-          tags: TAGS,
+          ...shared,
           summary: 'Store the image of a drawing for one scene hash',
           requestBody: requestBody({ 'image/png': IMAGE, 'image/svg+xml': IMAGE }),
         },
@@ -210,7 +229,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/preview',
       {
-        detail: { tags: TAGS, summary: 'The image of a drawing for one scene hash' },
+        detail: { ...shared, summary: 'The image of a drawing for one scene hash' },
         query: PreviewQuery,
         response: { 200: PreviewImage, 400: Problem, 404: Problem },
       },
@@ -220,7 +239,7 @@ export function drawRoutes(options: DrawRoutesOptions) {
       '/watch',
       {
         detail: {
-          tags: TAGS,
+          ...shared,
           summary: 'Server-sent events: ready, then change { id, rev } for each change',
         },
         query: IdQuery,
