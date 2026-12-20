@@ -11,7 +11,7 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 
 ## Validate
 
-`make check` runs `make typegen` (`bun install --frozen-lockfile`, `bun run build`), then `bun run pre`: `fmt:check`
+`make check` runs `make typegen` (`bun install --frozen-lockfile`, the headless-shell install `playwright-core install --only-shell chromium`, `bun run build`), then `bun run pre`: `fmt:check`
 (`bun fmt`), `lint:basalt` (`bun lint` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
 `basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`bun check` per workspace, and the core alone
 with no DOM and no Node types) and `test` (`bun test --parallel=4`), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
