@@ -18,6 +18,7 @@ import { shareRoutes } from '../share/index.ts'
 import type { ShareRoutesOptions } from '../share/index.ts'
 import { tokenRoutes } from '../tokens/index.ts'
 import type { TokenService } from '../tokens/service.ts'
+import { edgeGuard } from './edge-guard.ts'
 import { localGuard } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
 import { HEALTH_PATHS, healthRoutes } from './health.ts'
@@ -42,6 +43,8 @@ export type HostedAppDeps = CommonDeps &
   Pick<DrawRoutesOptions, 'workspaceFor' | 'previewsFor'> &
   Pick<ShareRoutesOptions, 'shares' | 'log'> & {
     readonly signup: SignupMode
+    /** `EDGE_SECRET`: with it every path but `/health` needs `x-draw-edge`. Unset only where a test has no Worker. */
+    readonly edgeSecret?: string
     readonly tokens: TokenService
     readonly usageOf: Parameters<typeof accountRoutes>[0]
     /** The legal pages `/api/config` names; none without it */
@@ -82,6 +85,7 @@ export function createApp(deps: AppDeps) {
 export function createHostedApp(deps: HostedAppDeps) {
   const { workspaceFor, previewsFor } = deps
   const app = root(deps.report)
+    .use(deps.edgeSecret === undefined ? new Elysia() : edgeGuard(deps.edgeSecret))
     .use(sessionGuard(deps))
     .use(healthRoutes(deps.health))
     .use(authRoutes(deps))

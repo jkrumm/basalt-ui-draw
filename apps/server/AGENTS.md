@@ -37,6 +37,9 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - An account is deleted only after every purger of `src/account/purge.ts` ran, and never while none is registered: a
   store of user data registers one at boot.
 - Without `TRUSTED_PROXY_HEADERS` every client shares one rate-limit bucket per path.
+- `EDGE_SECRET` (32+ characters) is required in hosted mode: `src/http/edge-guard.ts` runs before the session guard and
+  answers 403 `edge_required` to every path but `/health` unless `x-draw-edge` matches. `createHostedApp` skips it only
+  without `edgeSecret`, which `bootHosted` always sets.
 - After a change of `src/db/*-schema.ts` run `bunx drizzle-kit generate` in `apps/server`; after a rebase over another
   migration delete yours and generate again. The first migration says `CREATE SCHEMA IF NOT EXISTS`, edited by hand.
 

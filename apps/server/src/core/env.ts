@@ -32,6 +32,8 @@ export type HostedEnv = {
   /** The public origin, as the browser sees it */
   readonly authUrl: string
   readonly authSecret: string
+  /** What the Worker sends as `x-draw-edge`; the server refuses every path but `/health` without it */
+  readonly edgeSecret: string
   readonly githubClientId: string
   readonly githubClientSecret: string
   /** The bucket the drawings and previews are in, reached by the server only */
@@ -85,6 +87,7 @@ const HOSTED_REQUIRED = [
   'S3_BUCKET',
   'S3_KEY_ID',
   'S3_APP_KEY',
+  'EDGE_SECRET',
 ] as const
 
 /** postgres.js throws with the whole URL, password included, so a bad one is refused here, unquoted. */
@@ -120,6 +123,7 @@ const schema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).default(5),
     BETTER_AUTH_URL: z.string().optional(),
     BETTER_AUTH_SECRET: z.string().optional(),
+    EDGE_SECRET: z.string().optional(),
     GITHUB_CLIENT_ID: z.string().optional(),
     GITHUB_CLIENT_SECRET: z.string().optional(),
     S3_ENDPOINT: z.string().optional(),
@@ -160,6 +164,10 @@ const schema = z
         issue('BETTER_AUTH_URL', 'an http or https origin, without a path')
       } else if (url !== undefined && env.APP_ENV === 'prod' && !url.startsWith('https:')) {
         issue('BETTER_AUTH_URL', 'https in prod')
+      }
+      // The shape basalt-server's parseTokens takes: one token, no blanks or commas.
+      if (env.EDGE_SECRET !== undefined && !/^[^\s,]{32,}$/.test(env.EDGE_SECRET)) {
+        issue('EDGE_SECRET', 'at least 32 characters, no blanks or commas')
       }
       const secret = env.BETTER_AUTH_SECRET
       if (secret !== undefined && secret.length < 32) {
@@ -203,6 +211,7 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
             databasePoolMax: env.DATABASE_POOL_MAX,
             authUrl: new URL(env.BETTER_AUTH_URL ?? '').origin,
             authSecret: env.BETTER_AUTH_SECRET ?? '',
+            edgeSecret: env.EDGE_SECRET ?? '',
             githubClientId: env.GITHUB_CLIENT_ID ?? '',
             githubClientSecret: env.GITHUB_CLIENT_SECRET ?? '',
             s3: {

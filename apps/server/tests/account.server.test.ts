@@ -36,6 +36,7 @@ const variables = {
   DATABASE_URL: 'postgres://draw@127.0.0.1:5432/draw',
   BETTER_AUTH_URL: ORIGIN,
   BETTER_AUTH_SECRET: SECRET,
+  EDGE_SECRET: 'e'.repeat(32),
   GITHUB_CLIENT_ID: 'id',
   GITHUB_CLIENT_SECRET: 'secret',
   S3_ENDPOINT: 'https://s3.example.com',

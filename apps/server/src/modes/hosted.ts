@@ -27,6 +27,7 @@ export type HostedMode = Pick<
   | 'isAllowed'
   | 'origin'
   | 'signup'
+  | 'edgeSecret'
   | 'tokens'
   | 'usageOf'
   | 'legal'
@@ -89,6 +90,7 @@ export async function bootHosted(
     isAllowed,
     origin: env.authUrl,
     signup: env.signupMode,
+    edgeSecret: env.edgeSecret,
     tokens: createTokenService({ db: database.db, clock: Date.now }),
     usageOf: (accountId) => usage(database.db, accountId),
     legal: env.legal,

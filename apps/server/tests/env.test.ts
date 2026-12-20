@@ -8,6 +8,7 @@ const hosted = {
   DATABASE_URL: 'postgres://draw@127.0.0.1:5432/draw',
   BETTER_AUTH_URL: 'https://draw.example.com',
   BETTER_AUTH_SECRET: 'x'.repeat(32),
+  EDGE_SECRET: 'e'.repeat(32),
   GITHUB_CLIENT_ID: 'id',
   GITHUB_CLIENT_SECRET: 'secret',
   S3_ENDPOINT: 'https://s3.example.com',
@@ -30,7 +31,7 @@ test('hosted mode admits nobody and trusts no header by default', () => {
 
 test('hosted mode names every missing variable', () => {
   expect(() => parseEnv({ DRAW_MODE: 'hosted' })).toThrow(
-    /DATABASE_URL.*BETTER_AUTH_URL.*BETTER_AUTH_SECRET.*GITHUB_CLIENT_ID.*GITHUB_CLIENT_SECRET.*S3_ENDPOINT.*S3_REGION.*S3_BUCKET.*S3_KEY_ID.*S3_APP_KEY/,
+    /DATABASE_URL.*BETTER_AUTH_URL.*BETTER_AUTH_SECRET.*GITHUB_CLIENT_ID.*GITHUB_CLIENT_SECRET.*S3_ENDPOINT.*S3_REGION.*S3_BUCKET.*S3_KEY_ID.*S3_APP_KEY.*EDGE_SECRET/,
   )
 })
 
@@ -57,6 +58,8 @@ test('prod refuses a public address that is not https, a path on it, and a weak 
   expect(refusal({ BETTER_AUTH_URL: 'http://draw.example.com' })).toThrow('https in prod')
   expect(refusal({ BETTER_AUTH_URL: 'https://draw.example.com/app' })).toThrow('without a path')
   expect(refusal({ BETTER_AUTH_SECRET: 'short' })).toThrow('at least 32')
+  expect(refusal({ EDGE_SECRET: 'short' })).toThrow('EDGE_SECRET')
+  expect(refusal({ EDGE_SECRET: `${'e'.repeat(20)} ${'e'.repeat(20)}` })).toThrow('EDGE_SECRET')
   expect(refusal({ BETTER_AUTH_SECRET: `dev-only-${'x'.repeat(32)}` })).toThrow('dev-only')
   expect(
     parseEnv({

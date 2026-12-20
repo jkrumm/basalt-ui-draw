@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ENTRY = fileURLToPath(new URL('../src/main.ts', import.meta.url))
+const EDGE = 'test-edge-secret-of-enough-length-0123456789'
 const cleanups: (() => unknown)[] = []
 
 afterAll(async () => {
@@ -85,6 +86,7 @@ test('boots hosted mode on an empty database, answers its probe and exits 0 on S
     DATABASE_URL: database.url,
     BETTER_AUTH_URL: 'https://draw.example.com',
     BETTER_AUTH_SECRET: 'test-secret-of-enough-length-0123456789',
+    EDGE_SECRET: EDGE,
     GITHUB_CLIENT_ID: 'client',
     GITHUB_CLIENT_SECRET: 'client-secret',
     // Nothing reaches the bucket at boot: the sweep runs at 03:10 UTC.
@@ -98,11 +100,15 @@ test('boots hosted mode on an empty database, answers its probe and exits 0 on S
   const line = await read(child.stdout.getReader(), /listening on (http:\S+) \(dev, smoke\)/)
   const base = line[1] ?? ''
 
-  expect((await fetch(`${base}/api/health`)).status).toBe(200)
-  expect(await (await fetch(`${base}/api/config`)).json()).toHaveProperty('hosted', true)
-  expect((await fetch(`${base}/api/me`)).status).toBe(401)
+  // Only the container's probe answers without the Worker's header.
+  expect((await fetch(`${base}/health`)).status).toBe(200)
+  expect((await fetch(`${base}/api/health`)).status).toBe(403)
+  const edge = { headers: { 'x-draw-edge': EDGE } }
+  expect((await fetch(`${base}/api/health`, edge)).status).toBe(200)
+  expect(await (await fetch(`${base}/api/config`, edge)).json()).toHaveProperty('hosted', true)
+  expect((await fetch(`${base}/api/me`, edge)).status).toBe(401)
   // A GET of Better Auth reaches it, past the web build's catch-all.
-  expect(await (await fetch(`${base}/api/auth/get-session`)).json()).toBeNull()
+  expect(await (await fetch(`${base}/api/auth/get-session`, edge)).json()).toBeNull()
 
   child.kill('SIGTERM')
   expect(await child.exited).toBe(0)
