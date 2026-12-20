@@ -1,4 +1,5 @@
 import { createHealth } from 'basalt-server/lifecycle'
+import { recordingTelemetry } from 'basalt-server/test'
 import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import { expect, test } from 'bun:test'
 import type { Auth } from '../src/auth/service.ts'
@@ -56,5 +57,19 @@ test('/health, the container probe, answers without the header', async () => {
   expect([response.status, await response.json()]).toEqual([
     200,
     { status: 'ok', version: 'test', reasons: [] },
+  ])
+})
+
+test('a refused request is a server span named by a route, as the route-name lint needs', async () => {
+  const telemetry = recordingTelemetry()
+  try {
+    expect((await call('/api/me')).status).toBe(403)
+    expect((await call('/somewhere/a-stranger-asked-for')).status).toBe(403)
+  } finally {
+    telemetry.stop()
+  }
+  expect(telemetry.spans.map(({ name, attributes }) => [name, attributes['http.route']])).toEqual([
+    ['GET /*', '/*'],
+    ['GET /*', '/*'],
   ])
 })
