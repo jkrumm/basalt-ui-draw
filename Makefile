@@ -6,6 +6,7 @@ help: ## Show targets
 
 typegen: ## Install from the lockfile and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
 	bun install --frozen-lockfile
+	cd packages/basalt-ui-draw && ./node_modules/.bin/playwright-core install --only-shell chromium
 	bun run build
 
 check: typegen ## Run all local validation: typegen, then fmt check, lint, typecheck and tests (bun run pre) and the server's doctor. Non-zero on failure
