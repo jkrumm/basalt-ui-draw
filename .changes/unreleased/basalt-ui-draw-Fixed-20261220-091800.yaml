@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "An open drawing saves 1.5 s after the last change. The editor reports the same scene again and again while idle, which restarted the wait each time, so a change was saved only when the page was hidden or left."
+time: 2026-12-20T09:18:00+01:00

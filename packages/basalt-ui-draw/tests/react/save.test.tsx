@@ -63,6 +63,20 @@ describe('autosave', () => {
     expect(t.state()).toBe('saved')
   })
 
+  test('a scene the editor reports again and again is saved once the wait ran out', async () => {
+    const t = await open()
+    const scene = [el('a', { version: 2 })]
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {
+        t.editor.edit(scene)
+        t.clock.advance(600)
+      })
+    }
+    await settle()
+    expect(t.saves()).toBe(1)
+    expect(t.state()).toBe('saved')
+  })
+
   test('a scroll-only change makes 0 saves', async () => {
     const t = await open()
     await act(async () => {

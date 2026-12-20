@@ -196,6 +196,8 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   let state: SaveState = { kind: 'saved' }
   let pending: Pending | null = null
   let timer: unknown
+  /** The scene hash `onChange` last started the debounce for. */
+  let scheduledHash = ''
   let inFlight: Promise<void> | null = null
   /** The scene hash of the save in flight. */
   let inFlightHash = ''
@@ -259,6 +261,10 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
       }
       return
     }
+    // The editor reports the same scene again and again while idle. Only a changed one restarts the wait, else it
+    // never runs out; one that failed to save waits for a change or Retry.
+    if (hash === scheduledHash && (timer !== undefined || state.kind === 'error')) return
+    scheduledHash = hash
     if (state.kind !== 'unsaved') set({ kind: 'unsaved' })
     schedule()
   }
