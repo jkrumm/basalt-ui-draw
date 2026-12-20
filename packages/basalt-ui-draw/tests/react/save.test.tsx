@@ -77,6 +77,32 @@ describe('autosave', () => {
     expect(t.state()).toBe('saved')
   })
 
+  test('an undo to the saved scene clears a failed save, and the redo is saved again', async () => {
+    let fail = true
+    const t = await open({
+      workspace: (inner) => ({
+        ...inner,
+        save: (id, doc, base) =>
+          fail ? Promise.reject(new Error('offline')) : inner.save(id, doc, base),
+      }),
+    })
+    const report = async (scene: ReturnType<typeof el>[]): Promise<void> => {
+      await act(async () => {
+        t.editor.edit(scene)
+        t.clock.advance(1500)
+      })
+      await settle()
+    }
+    await report([el('a', { version: 2 })])
+    expect(t.state()).toBe('error')
+    fail = false
+    await report([])
+    expect(t.state()).toBe('saved')
+    await report([el('a', { version: 2 })])
+    expect(t.state()).toBe('saved')
+    expect((await t.inner.read(ID)).doc.elements.map((e) => e.id)).toContain('a')
+  })
+
   test('a scroll-only change makes 0 saves', async () => {
     const t = await open()
     await act(async () => {

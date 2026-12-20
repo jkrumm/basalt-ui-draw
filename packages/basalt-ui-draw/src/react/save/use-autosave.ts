@@ -255,7 +255,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     }
     if (hash === savedHash) {
       // back at what is saved: nothing is left to write
-      if (state.kind === 'unsaved') {
+      if (state.kind === 'unsaved' || state.kind === 'error') {
         clearTimer()
         set({ kind: 'saved' })
       }
