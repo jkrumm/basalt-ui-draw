@@ -43,13 +43,17 @@ A lead without one, and a release without a lead, keep the bare heading and the 
 
 `release.yml` also dispatches `image.yml` on the tag, which pushes `ghcr.io/jkrumm/basalt-ui-draw:<version>` and
 `:latest` for `linux/amd64` and `linux/arm64`. `make release` does not wait for it: `gh run list --workflow image.yml`.
-A red run is dispatched again on the tag, `gh workflow run image.yml --ref <package>@<version>`.
+A red or missing run is dispatched again on the tag, `gh workflow run image.yml --ref <package>@<version>`;
+`make release` never dispatches it.
+
+Once, after the first push: a package a workflow creates starts private. On GitHub, set the package
+`basalt-ui-draw` to public (Package settings, Change visibility), then pull it without a login.
 
 ## Publishing
 
 `release.yml` runs on master, computes the version again, requires it to be the one you typed, tags the commit,
 writes the GitHub release and dispatches `publish.yml` on the tag. `publish.yml` has two jobs: `pack` installs,
-builds and packs with `scripts/release-pack.sh` (the repo's README and LICENSE go into the tarball), and `publish`,
+builds and packs with `scripts/release-pack.sh` (the repo's README, LICENSE and NOTICE go into the tarball), and `publish`,
 which alone holds `id-token: write`, publishes that tarball with provenance through npm trusted publishing. No npm
 token exists in the repo or its secrets.
 
@@ -73,8 +77,10 @@ out. Release within two days, or npm drops the unused publisher.
 
 - `release.yml` red before its `tag and GitHub release` step: nothing was tagged. Fix the cause and run
   `make release` again.
-- `publish.yml` red, or `release.yml` red at its last step: the tag and the GitHub release exist, npm lacks the
-  version. While master has no newer releasing commit, `make release` publishes that tag again.
+- `publish.yml` red, or `release.yml` red at its `publish from the tag` step: the tag and the GitHub release exist,
+  npm lacks the version. While master has no newer releasing commit, `make release` publishes that tag again.
+- `release.yml` red at its `container image from the tag` step, or `image.yml` red: npm is not affected. Dispatch
+  the image as above.
 - A publish that fails because of the tagged code needs a `fix` commit that touches `packages/<dir>` (with its
   fragment), also when the broken file is `publish.yml` or `scripts/release-pack.sh`: no other change makes a
   version due. The next release carries it as a new version, and the failed tag stays off npm.

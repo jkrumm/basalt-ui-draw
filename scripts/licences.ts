@@ -27,6 +27,8 @@ export const PERMITTED = [
   'CC0-1.0',
   // A public-domain dedication like CC0: `postgres`, the server's driver.
   'Unlicense',
+  // Permissive, beside MIT on `pako`, which the editor bundles.
+  'Zlib',
 ] as const
 
 export interface Dependency {
@@ -141,7 +143,8 @@ export function table(closure: readonly Dependency[]): string {
   return [
     '# Licences of the production dependencies',
     '',
-    'What `packages/basalt-ui-draw` and `apps/server` install in production. Written by `bun scripts/licences.ts`,',
+    'What `packages/basalt-ui-draw`, `apps/server` and `apps/web` (bundled into the image) install in production.',
+    'Written by `bun scripts/licences.ts`,',
     'checked by `make check`; platform builds are checked and not listed. The editor and its fonts are credited in',
     '[NOTICE](../NOTICE).',
     '',
@@ -201,7 +204,10 @@ function fontNotice(root: string): string {
 
 if (import.meta.main) {
   const root = resolve(import.meta.dirname, '..')
-  const closure = closureOf([join(root, 'packages/basalt-ui-draw'), join(root, 'apps/server')])
+  // apps/web: its dependencies, the editor's among them, ship bundled in the image and the export page.
+  const closure = closureOf(
+    ['packages/basalt-ui-draw', 'apps/server', 'apps/web'].map((dir) => join(root, dir)),
+  )
   const bad = refused(closure)
   for (const d of bad) {
     console.error(`licences: ${d.name}@${d.version} is ${d.licence ?? 'unlicensed'}`)

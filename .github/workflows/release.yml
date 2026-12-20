@@ -2,7 +2,7 @@ name: release
 
 # Dispatched by `make release` and by nothing else (docs/release.md). It decides nothing by itself: the version,
 # computed again from the commit it is given, must be the one the dispatcher confirmed. It commits nothing: it
-# tags that commit, writes the GitHub release and dispatches publish.yml on the tag.
+# tags that commit, writes the GitHub release and dispatches publish.yml and image.yml on the tag.
 
 run-name: release ${{ inputs.package }}@${{ inputs.version }}
 
@@ -62,6 +62,7 @@ jobs:
       - name: version and notes
         run: bun scripts/release-plan.ts "$PACKAGE" --sha "$SHA" --require "$VERSION" --notes-out "$RUNNER_TEMP/notes.md" --name-out "$RUNNER_TEMP/name.txt"
       - name: tag and GitHub release
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -71,7 +72,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run publish.yml --ref "$PACKAGE@$VERSION"
+      # Also when the publish dispatch failed: `make release` then publishes the tag again and dispatches no image.
       - name: container image from the tag
+        if: ${{ !cancelled() && steps.tag.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
