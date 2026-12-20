@@ -1,0 +1,29 @@
+# packages/basalt-ui-draw — Agent Instructions
+
+Read this before changing anything under `packages/basalt-ui-draw/`. Paths are from the package root, except `docs/` and `spikes/`, which are the repo's. The React parts are in `src/react/AGENTS.md`.
+
+## Gotchas
+
+- **What each area of `packages/basalt-ui-draw/src` may import** (`tests/core/boundary.test.ts` enforces it):
+  - `core`: its own files and declared `dependencies` only; no `node:`, no `bun:`, and none of `window`, `document`,
+    `navigator`, `localStorage`, `sessionStorage`, `indexedDB`, `Buffer`, `Bun`, `Deno`, `process.` (it runs in a browser, a
+    server and a worker). A dependency the core needs goes in `dependencies`, never in `peerDependencies`.
+  - `http`, `browser`, `react`: no `node:` or `bun:`.
+  - `node`, `cli`: no `react`, `react-dom`, `basalt-ui` or `@excalidraw/*`.
+  - `elysia`: no `react`, `node:` or `bun:`.
+  - The root export (`src/index.ts`) re-exports core only.
+- **The CLI** (`src/cli`) is published to run under Node 22, so it uses no `Bun.` API. A content write goes through
+  `saveDrawing`, and every error is one line that ends with the next command to run.
+- **The remote verbs** (`src/cli/commands/remote.ts`) talk to a hosted instance through the http Workspace. A token comes
+  by stdin or env only, is stored 0600 with the origin it is for and is sent nowhere else; plain http only to loopback.
+  The sync state (rev and scene hash per drawing) is under `XDG_STATE_HOME`, never in the folder. Nothing is merged.
+- **The shipped skill** (`packages/basalt-ui-draw/skill/SKILL.md`) is what an agent knows of the CLI: a change to a verb's
+  behaviour or to a patch operation is written there too. `tests/cli/skill.test.ts` holds the verbs it quotes and its budgets.
+- **Render, check, mermaid** (the choices are `docs/spikes/render.md`): `renderDrawing` (`src/node/render.ts`) drives
+  `export-page/`, bundled by `scripts/build-export-page.mjs` into `dist/export`, so a run from source needs a build. The
+  page is served from memory and every other request is refused; its fonts come from the installed editor, and
+  Chromium is killed, not closed (closing Google Chrome takes 10 s). `check` and `mermaid` run `@excalidraw/cli` under
+  Node (`src/cli/excalidraw.ts`), about 11 s each with Google Chrome. Both take `EXCALIDRAW_BROWSER_PATH`.
+- A browser test takes Chrome from `tests/browser/chrome.ts` and passes Vite `--bypass-lock`: the files run at once.
+- The agent drawing eval is `packages/basalt-ui-draw/docs/eval/` (ten tasks, seeds, review brief, baseline) and
+  `scripts/eval.ts`; `baseline.md` says how a run is made. It is outside `make check` but for the script's own test.
