@@ -1,5 +1,6 @@
 # Seeded by basalt-ui init — you own this file; sync never touches it again.
-# The extends target supplies the oxlint + oxfmt pre-commit jobs and updates with the basalt-ui
-# package. basalt-ui is a root devDependency, so the path resolves from the repo root.
+# On basalt-ui 3.37.0 the extends target supplies the pre-commit jobs (`bun lint` as oxlint, `bun fmt` as
+# oxfmt) and updates with the basalt-ui package; the app needs no oxfmt or oxlint package of its own.
+# basalt-ui is a root devDependency, so the path resolves from the repo root.
 extends:
   - node_modules/basalt-ui/configs/lefthook.yml
