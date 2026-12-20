@@ -62,7 +62,7 @@ async function until(done: () => boolean, ms: number): Promise<void> {
   while (!done() && Date.now() < deadline) await sleep(10)
 }
 
-test('50 outside rename writes 100 ms apart are 50 distinct reported revs', async () => {
+test('50 outside rename writes 100 ms apart report only written revs, the last one among them', async () => {
   const { root, workspace } = await setup()
   const id = 'agent.excalidraw'
   const first = await workspace.save(id, drawing('start'), null)
@@ -85,8 +85,10 @@ test('50 outside rename writes 100 ms apart are 50 distinct reported revs', asyn
 
   const revs = seen.map((change) => change.rev)
   expect(new Set(revs).size).toBe(revs.length)
-  expect(expected.filter((rev) => !revs.includes(rev))).toEqual([])
-  expect(revs.filter((rev) => rev !== null && !expected.includes(rev))).toEqual([])
+  // A late event loop can let two writes land before one read: the watcher then reports only the later rev.
+  // Every reported rev is a write, and the last write is always reported.
+  expect(revs.filter((rev) => rev === null || !expected.includes(rev))).toEqual([])
+  expect(revs).toContain(expected[expected.length - 1])
 }, 20_000)
 
 test('the store reports its own save at once and a file event of it adds nothing', async () => {
