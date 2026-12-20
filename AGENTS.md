@@ -14,8 +14,9 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 `make check` runs `make typegen` (`bun install --frozen-lockfile`, `bun run build`), then `bun run pre`: `fmt:check`
 (oxfmt), `lint:basalt` (`oxlint .` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
 `basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`tsc --noEmit` per workspace, and the core alone
-with no DOM and no Node types) and `test` (`bun test`), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
+with no DOM and no Node types) and `test` (`bun test --parallel=4`), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
 `make typegen` emits the gitignored `dist/` the typecheck of later apps resolves. Spikes are outside `make check`.
+`bun run test` runs the suite in parallel (about 70 s); a plain `bun test` is serial, over 4 min.
 
 ## Server (`apps/server`)
 
@@ -60,7 +61,7 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - A route with a `response` map takes its whole answer list from it: `@elysia/openapi` drops `detail.responses`. A
   200 that is no JSON is a titled `t.Unknown` with `$schema` (without it the generator drops the answer) that
   `src/http/openapi.ts` maps to its content type.
-- `make image` builds `basalt-ui-draw:local` (not part of `make check`). Its install omits peers and hoists, so a new
+- `make image` is not part of `make check`; its install omits peers and hoists, so a new
   runtime dependency of the package goes in `dependencies`.
 
 ## Web app (`apps/web`)
@@ -75,7 +76,7 @@ answers, and `/s/<id>` reads a snapshot). Vite aliases the package to its
 `src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`. The editor's fonts are copied into the ignored `public/draw-assets` by
 `bun run fonts`, which `build` and `dev` run.
 
-An app test registers its own DOM for its file alone (`registerDom` of `tests/setup/dom.ts`); `tests/mounts.test.tsx` imports `core` and the shared test `storage` before it: `bun test` runs every file in one process, and `core` captures `setTimeout` at load, so one loaded under happy-dom hangs the fs and server tests after it.
+An app test registers its own DOM for its file alone (`registerDom` of `tests/setup/dom.ts`); `tests/mounts.test.tsx` imports `core` and the shared test `storage` before it: without `--parallel` the files share one process, and `core` captures `setTimeout` at load, so one loaded under happy-dom hangs the fs and server tests after it.
 
 ## Deploy and verify
 
@@ -163,6 +164,7 @@ bumps the minor.
 - **History** (`src/react/RevisionPanel.tsx`, `history/`): a restore is an ordinary save of the old elements under
   higher versions (`restoreDoc`). A save drops deleted elements while an open editor keeps them, so the autosaver's merge
   discards a tombstone the base revision already lacks; without that a restored element stays deleted on the canvas.
+- A browser test takes Chrome from `tests/browser/chrome.ts` and passes Vite `--bypass-lock`: the files run at once.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - The agent drawing eval is `packages/basalt-ui-draw/docs/eval/` (ten tasks, seeds, review brief, baseline) and
@@ -172,8 +174,6 @@ bumps the minor.
 - Ideas and formats come only from excaliself, ExcaliDash, the Obsidian plugin and excalidraw-full. Copy no code.
 - The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the
   first `DrawProvider` is the page's for good, and the React tests share `tests/react/support.tsx`'s `storage` for it.
-- `bunfig.toml` lets the owner's own packages (`basalt-ui`, `basalt-config`, `basalt-server`) install without the 3-day
-  hold; every other package keeps the global cooldown.
 
 <!-- basalt:begin 3.36.0 -->
 

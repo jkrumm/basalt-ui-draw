@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 import type { Browser, Page } from 'playwright-core'
+import { launchChrome } from './chrome.js'
 
 // Builds fixtures/canvas-host and checks in headless Chrome what only the real editor can show: the shipped shapes
 // are in the library the chrome opens, a shape the user adds survives a reload, the settings reach the editor and a
@@ -37,6 +37,8 @@ beforeAll(async () => {
       '--outDir',
       outDir,
       '--emptyOutDir',
+      // The files of this folder build the same fixtures at once, each into its own folder.
+      '--bypass-lock',
     ],
     FIXTURE,
   )
@@ -53,7 +55,7 @@ beforeAll(async () => {
     },
   })
   origin = `http://localhost:${server.port}`
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launchChrome()
 }, 180_000)
 
 afterAll(async () => {

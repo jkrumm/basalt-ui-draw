@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 import type { Browser, BrowserContext, Page } from 'playwright-core'
+import { launchChrome } from './chrome.js'
 
 // Builds fixtures/canvas-host and drives its files page in headless Chrome: a dropped drawing leaves the open scene
 // alone, a pasted image is stored at 1600 px, and the export dialog writes its three formats.
@@ -31,7 +31,11 @@ async function run(cmd: string[], cwd: string): Promise<void> {
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), 'files-host-'))
   const vite = join(PACKAGE_DIR, 'node_modules/vite/bin/vite.js')
-  await run(['bun', vite, 'build', '--outDir', outDir, '--emptyOutDir'], FIXTURE)
+  await run(
+    // The files of this folder build the same fixtures at once, each into its own folder.
+    ['bun', vite, 'build', '--outDir', outDir, '--emptyOutDir', '--bypass-lock'],
+    FIXTURE,
+  )
   await run(
     ['bun', join(PACKAGE_DIR, 'scripts/copy-fonts.mjs'), join(outDir, 'draw-assets')],
     PACKAGE_DIR,
@@ -45,7 +49,7 @@ beforeAll(async () => {
     },
   })
   origin = `http://localhost:${server.port}`
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launchChrome()
   context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -204,7 +208,10 @@ describe('the export dialog', () => {
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Download' }).click(),
     ])
-    return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) }
+    // The browser is reached over a socket, so a download has no local path until it is saved.
+    const saved = join(outDir, file.suggestedFilename())
+    await file.saveAs(saved)
+    return { name: file.suggestedFilename(), bytes: readFileSync(saved) }
   }
 
   async function openDialog(page: Page): Promise<void> {

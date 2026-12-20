@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 import type { Browser, Page } from 'playwright-core'
+import { launchChrome } from './chrome.js'
 
 // The test reads src as text, never imports it: a module of basalt-ui loaded before the React tests register their DOM
 // would see no document for the rest of the run.
@@ -40,6 +40,8 @@ beforeAll(async () => {
       '--outDir',
       outDir,
       '--emptyOutDir',
+      // The files of this folder build the same fixtures at once, each into its own folder.
+      '--bypass-lock',
     ],
     FIXTURE,
   )
@@ -56,7 +58,7 @@ beforeAll(async () => {
     },
   })
   origin = `http://localhost:${server.port}`
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launchChrome()
 }, 180_000)
 
 afterAll(async () => {

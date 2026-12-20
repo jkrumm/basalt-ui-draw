@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 import type { Browser, Page } from 'playwright-core'
+import { launchChrome } from './chrome.js'
 
 // fixtures/canvas-host in headless Chrome: a drawing with 3 rectangles beside its history. A restore must show on
 // the canvas that is open, also when that canvas holds a deletion of its own.
@@ -36,6 +36,8 @@ beforeAll(async () => {
       '--outDir',
       outDir,
       '--emptyOutDir',
+      // The files of this folder build the same fixtures at once, each into its own folder.
+      '--bypass-lock',
     ],
     FIXTURE,
   )
@@ -52,7 +54,7 @@ beforeAll(async () => {
     },
   })
   origin = `http://localhost:${server.port}`
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launchChrome()
 }, 180_000)
 
 afterAll(async () => {

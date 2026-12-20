@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 import type { Browser, Locator, Page } from 'playwright-core'
+import { launchChrome } from './chrome.js'
 
 // fixtures/canvas-host in headless Chrome as a phone (390 by 844, touch, a coarse pointer): a drawing opens to read
 // behind an Edit button, the controls are 44 px, a focused field of the editor does not make iOS zoom and a drag on
@@ -38,6 +38,8 @@ beforeAll(async () => {
       '--outDir',
       outDir,
       '--emptyOutDir',
+      // The files of this folder build the same fixtures at once, each into its own folder.
+      '--bypass-lock',
     ],
     FIXTURE,
   )
@@ -54,7 +56,7 @@ beforeAll(async () => {
     },
   })
   origin = `http://localhost:${server.port}`
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launchChrome()
 }, 180_000)
 
 afterAll(async () => {

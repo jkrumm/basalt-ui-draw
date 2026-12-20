@@ -15,7 +15,7 @@
     "lint:basalt": "oxlint . && basalt-ui lint && basalt-ui doctor && basalt-ui sync --check",
     "alchemy": "infra/node_modules/.bin/alchemy",
     "typecheck": "bun --filter '*' typecheck",
-    "test": "bun test",
+    "test": "bun test --parallel=4",
     "build": "bun --filter basalt-ui-draw build",
     "pre": "bun run fmt:check && bun run lint:basalt && bun run typecheck && bun run test",
     "check": "bun run pre"

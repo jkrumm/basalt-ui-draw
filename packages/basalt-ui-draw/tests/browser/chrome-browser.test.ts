@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chromium } from 'playwright-core'
 import type { Browser, Page } from 'playwright-core'
 import { drawPalette } from '../../src/react/theme/palette.js'
+import { launchChrome } from './chrome.js'
 
 // Builds fixtures/canvas-host with its fonts copied, serves it, and checks in headless Chrome that the chrome is
 // basalt's: the main menu holds exactly the kept items, the welcome screen shows while the drawing is empty, the
@@ -38,6 +38,8 @@ beforeAll(async () => {
       '--outDir',
       outDir,
       '--emptyOutDir',
+      // The files of this folder build the same fixtures at once, each into its own folder.
+      '--bypass-lock',
     ],
     FIXTURE,
   )
@@ -54,7 +56,7 @@ beforeAll(async () => {
     },
   })
   origin = `http://localhost:${server.port}`
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
+  browser = await launchChrome()
 }, 180_000)
 
 afterAll(async () => {
