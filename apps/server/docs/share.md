@@ -1,7 +1,8 @@
 # Published links
 
 A signed-in user publishes a drawing as a read-only snapshot at `/s/<id>`: anyone with the link reads it, publishing
-again keeps the link, and revoking it makes it a 404. The snapshot is its own object under `${S3_PREFIX}shares/`.
+again keeps the link, and revoking it makes it a 404. The snapshot is its own object under `${S3_PREFIX}shares/` and
+holds what the drawing shows: no deleted element, unused file or `iframe` element (`src/share/scene.ts`).
 
 ## Reports
 

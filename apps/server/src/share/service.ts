@@ -11,6 +11,7 @@ import type { Database } from '../db/client.ts'
 import { share, shareReport } from '../db/share-schema.ts'
 import { deleteAll, discard } from '../store/keys.ts'
 import type { ObjectStore } from '../store/object-store.ts'
+import { publicScene } from './scene.ts'
 
 export const SHARES = 'shares/'
 export const MAX_SHARES = 50
@@ -68,7 +69,7 @@ export function createShareService(deps: ShareDeps): ShareService {
 
   const publish: ShareService['publish'] = async (accountId, workspace, drawingId) => {
     const { doc } = await workspace.read(drawingId)
-    const bytes = new TextEncoder().encode(serialiseDrawing(doc))
+    const bytes = new TextEncoder().encode(serialiseDrawing(publicScene(doc)))
     const ofDrawing = and(liveOf(accountId), eq(share.drawingId, drawingId))
 
     const [existing] = await db.select().from(share).where(ofDrawing)
@@ -83,12 +84,12 @@ export function createShareService(deps: ShareDeps): ShareService {
       const at = new Date(clock())
       const content = { objectKey, sizeBytes: bytes.length, updatedAt: at }
       const [current] = await tx.select().from(share).where(ofDrawing).for('update')
+      // A link was made or revoked while the object was written: its key is not under this link's id.
+      if (current?.id !== existing?.id) return 'moved' as const
       if (current !== undefined) {
         await tx.update(share).set(content).where(eq(share.id, current.id))
         return { row: { ...current, ...content }, replaced: current.objectKey }
       }
-      // Revoked while the object was written: its id is spent.
-      if (existing !== undefined) return 'revoked' as const
       const [held] = await tx.select({ n: count() }).from(share).where(liveOf(accountId))
       if ((held?.n ?? 0) >= MAX_SHARES) return 'full' as const
       const [made] = await tx

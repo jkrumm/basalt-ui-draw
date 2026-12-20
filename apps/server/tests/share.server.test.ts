@@ -5,6 +5,7 @@
 import { createHealth } from 'basalt-server/lifecycle'
 import { startTestDatabase } from 'basalt-server/test'
 import type { TestDatabase } from 'basalt-server/test'
+import { parseDrawing } from 'basalt-ui-draw/core'
 import type { DrawingFile } from 'basalt-ui-draw/core'
 import { makeSignature } from 'better-auth/crypto'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
@@ -206,6 +207,58 @@ test('two publishes at once give one link', async () => {
   ])
   expect(made[0].id).toBe(made[1].id)
   expect(await textOf(made[0].id)).toBe('one')
+  // The one object is under the link's own id, where the purger looks.
+  expect(await keysOf(made[0].id)).toHaveLength(1)
+})
+
+test('a snapshot holds what the drawing shows: no deleted element, unused file or own HTML', async () => {
+  const account = await signedIn('filtered')
+  const [text] = drawing('shown').elements
+  const element = (id: string, extra: Record<string, unknown>) => ({ ...text!, id, ...extra })
+  const file = (id: string) => ({ id, mimeType: 'image/png', dataURL: `data:${id}`, created: 1 })
+  const saving = await account.workspace.save(
+    'a.excalidraw',
+    {
+      type: 'excalidraw',
+      version: 2,
+      elements: [
+        element('box', {
+          type: 'rectangle',
+          boundElements: [{ id: 'secret', type: 'text' }],
+          frameId: 'old-frame',
+        }),
+        element('secret', { isDeleted: true, text: 'deleted words', containerId: 'box' }),
+        element('old-frame', { type: 'frame', isDeleted: true }),
+        element('arrow', {
+          type: 'arrow',
+          points: [
+            [0, 0],
+            [1, 1],
+          ],
+          startBinding: { elementId: 'box' },
+          endBinding: { elementId: 'secret' },
+        }),
+        element('page', { type: 'iframe', customData: { generationData: { html: 'own page' } } }),
+        element('image', { type: 'image', fileId: 'kept' }),
+        element('gone', { type: 'image', fileId: 'dropped', isDeleted: true }),
+      ],
+      files: { kept: file('kept'), dropped: file('dropped') },
+    },
+    null,
+  )
+  expect(saving.ok).toBe(true)
+  const made = await published(account, 'a.excalidraw')
+  const body = await (await call(`/api/s/${made.id}`)).text()
+  for (const left of ['deleted words', 'own page', 'data:dropped', 'old-frame', '"secret"']) {
+    expect(body).not.toContain(left)
+  }
+  const parsed = parseDrawing(body)
+  expect(parsed.ok && parsed.doc.elements.map((one) => one.id)).toEqual(['box', 'arrow', 'image'])
+  expect(parsed.ok && parsed.doc.elements[1]).toMatchObject({
+    startBinding: { elementId: 'box' },
+    endBinding: null,
+  })
+  expect(Object.keys(parsed.ok ? (parsed.doc.files ?? {}) : {})).toEqual(['kept'])
 })
 
 test('two accounts may share the same path', async () => {
