@@ -1,7 +1,8 @@
 /**
  * The door of hosted mode: every `/api` path needs a session or an access token unless it is listed as public, a write
  * sent by a browser must come from the public origin, and a login removed from the allowlist is refused on its next
- * request. A token never opens the sign-in routes, the account's own or publishing, and a read token only reads. The app's own, as
+ * request. A token never opens the sign-in routes or the account's own, a read token only reads, and publishing takes a
+ * write token even to list the links. The app's own, as
  * basalt-server's `bearer` asks synchronously and a session or a token is a database row.
  */
 import { problemResponse } from 'basalt-server/elysia'
@@ -43,18 +44,16 @@ function guarded(path: string): boolean {
   return !PUBLIC_PATHS.has(path) && !path.startsWith(AUTH_PREFIX) && !path.startsWith(SHARED_PREFIX)
 }
 
-const SESSION_PATHS = ['/api/account', '/api/share', '/api/shares']
+const SESSION_PATHS = ['/api/account']
+/** Publishing a drawing: the links are public, so no read token touches them */
+const PUBLISH_PATHS = ['/api/share', '/api/shares']
 
-/**
- * Where a token is refused: the sign-in routes, the account's own (its tokens and its deletion among them) and the
- * publishing of a drawing.
- */
-function sessionOnly(path: string): boolean {
-  return (
-    path.startsWith(AUTH_PREFIX) ||
-    SESSION_PATHS.some((owned) => path === owned || path.startsWith(`${owned}/`))
-  )
-}
+const under = (path: string, owned: readonly string[]): boolean =>
+  owned.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+
+/** Where a token is refused: the sign-in routes and the account's own, its tokens and its deletion among them. */
+const sessionOnly = (path: string): boolean =>
+  path.startsWith(AUTH_PREFIX) || under(path, SESSION_PATHS)
 
 export function sessionGuard(options: SessionGuardOptions) {
   return new Elysia().onRequest(async (context) => {
@@ -90,7 +89,8 @@ export function sessionGuard(options: SessionGuardOptions) {
     if (token !== undefined) {
       const found = await options.tokens.resolve(token)
       if (found === null) return refuse(401, 'unauthorized', 'The token is unknown or revoked.')
-      if (found.scope !== 'write' && !READS.includes(request.method)) {
+      const reads = READS.includes(request.method) && !under(matched ?? '', PUBLISH_PATHS)
+      if (found.scope !== 'write' && !reads) {
         return refuse(403, 'token_read_only', 'This token only reads.')
       }
       return admit(found.user)

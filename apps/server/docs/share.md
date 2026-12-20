@@ -21,3 +21,8 @@ update basalt_ui_draw.share set revoked_at = now() where id = '<id>';
 
 The link answers 404 at once. The share sweep (03:20 UTC) removes the object once it is a day old. Trashing the
 drawing does not unpublish it; deleting the account removes its links, reports and objects.
+
+## Tokens
+
+A write token publishes, lists and revokes like a session (`basalt-ui-draw publish`); a read token is refused.
+Revoking a token leaves the links it made live: revoke those one by one.

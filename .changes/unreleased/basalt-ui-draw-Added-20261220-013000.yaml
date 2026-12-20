@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: The CLI works with a hosted instance. login stores an instance and an access token (from stdin or BASALT_UI_DRAW_TOKEN, never a flag value), pull and push sync drawings and refuse one that changed on both sides until --force says which copy wins, and publish gives a drawing its read-only link or revokes it.
+time: 2026-12-20T01:30:00.000000+01:00

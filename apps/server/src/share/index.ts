@@ -1,6 +1,6 @@
 /**
- * Publishing a drawing: `/api/share` and `/api/shares` take a session (the guard refuses a token there), and
- * `/api/s/:share` is public. A link that is malformed, unknown or revoked is the same 404.
+ * Publishing a drawing: `/api/share` and `/api/shares` take a session or a write token (the guard refuses a read
+ * token there), and `/api/s/:share` is public. A link that is malformed, unknown or revoked is the same 404.
  */
 import { Problem, problemResponse } from 'basalt-server/elysia'
 import type { Log } from 'basalt-server/telemetry'

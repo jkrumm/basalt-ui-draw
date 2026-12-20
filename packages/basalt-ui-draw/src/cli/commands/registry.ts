@@ -5,6 +5,7 @@ import { applyCommands } from './apply.js'
 import { fileCommands } from './files.js'
 import { importCommands } from './import.js'
 import { readCommands } from './read.js'
+import { remoteCommands } from './remote.js'
 import { renderCommands } from './render.js'
 import { skillCommands } from './skill.js'
 
@@ -14,5 +15,6 @@ export const COMMANDS: readonly Command[] = [
   ...applyCommands,
   ...importCommands,
   ...renderCommands,
+  ...remoteCommands,
   ...skillCommands,
 ]

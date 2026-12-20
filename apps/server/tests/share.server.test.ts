@@ -306,23 +306,43 @@ test('trashing a drawing does not unpublish it, and a drawing that is not there 
   expect(await problemOf(await post(account, 'a.excalidraw'))).toEqual([404, 'not_found'])
 })
 
-test('publishing takes a session, from this origin, never a token', async () => {
-  const account = await signedIn('guarded')
-  await saved(account, 'a.excalidraw', 'mine')
-  const made = await published(account, 'a.excalidraw')
+async function bearer(account: Account, scope: 'read' | 'write') {
   const created = await call('/api/account/tokens', {
     method: 'POST',
     headers: { ...account.headers, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'writer', scope: 'write' }),
+    body: JSON.stringify({ name: scope, scope }),
   })
   const { token } = (await created.json()) as { token: string }
-  const authorization = `Bearer ${token}`
+  return { authorization: `Bearer ${token}` }
+}
+
+test('a write token publishes, lists and revokes its account links', async () => {
+  const account = await signedIn('agent')
+  await saved(account, 'a.excalidraw', 'by token')
+  const headers = await bearer(account, 'write')
+
+  const made = (await (
+    await call('/api/share?id=a.excalidraw', { method: 'POST', headers })
+  ).json()) as Published
+  expect(await textOf(made.id)).toBe('by token')
+  const list = await call('/api/shares', { headers })
+  expect(await list.json()).toMatchObject({ shares: [{ id: made.id }] })
+  expect((await call(`/api/shares/${made.id}`, { method: 'DELETE', headers })).status).toBe(204)
+  expect((await call(`/api/s/${made.id}`)).status).toBe(404)
+})
+
+test('publishing takes a session or a write token, from this origin, never a read token', async () => {
+  const account = await signedIn('guarded')
+  await saved(account, 'a.excalidraw', 'mine')
+  const made = await published(account, 'a.excalidraw')
+  const headers = await bearer(account, 'read')
   for (const [method, path] of [
     ['POST', '/api/share?id=a.excalidraw'],
     ['GET', '/api/shares'],
+    ['HEAD', '/api/shares'],
     ['DELETE', `/api/shares/${made.id}`],
   ] as const) {
-    expect((await call(path, { method, headers: { authorization } })).status).toBe(401)
+    expect((await call(path, { method, headers })).status).toBe(403)
     expect((await call(path, { method })).status).toBe(401)
   }
   const foreign = await call(`/api/shares/${made.id}`, {

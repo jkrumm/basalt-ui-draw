@@ -43,8 +43,9 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
   a revision of that drawing has the rev or scene hash, so the kept history bounds previews.
 - `watch` is per process: a second instance during a rollout does not see the first's writes.
 
-- The guard refuses an access token (`src/tokens`) on `/api/auth/*`, `/api/account/*`, `/api/share` and
-  `/api/shares*`: a route only a signed-in person may call goes under one of them (`SESSION_PATHS`).
+- The guard refuses an access token (`src/tokens`) on `/api/auth/*` and `/api/account/*`: a route only a signed-in
+  person may call goes under them (`SESSION_PATHS`). `/api/share` and `/api/shares*` take a session or a write token
+  (`PUBLISH_PATHS`); a read token is refused there, even to list.
 - Publishing (`src/share`, [apps/server/docs/share.md](apps/server/docs/share.md)): a snapshot is its own object under
   `shares/`, never `drawings/`. Its sweep (03:20 UTC) keeps only what a live link names. A malformed, unknown and
   revoked id are one 404, so nothing may answer them apart.
@@ -110,6 +111,9 @@ bumps the minor.
   - The root export (`src/index.ts`) re-exports core only.
 - **The CLI** (`src/cli`) is published to run under Node 22, so it uses no `Bun.` API. A content write goes through
   `saveDrawing`, and every error is one line that ends with the next command to run.
+- **The remote verbs** (`src/cli/commands/remote.ts`) talk to a hosted instance through the http Workspace. A token comes
+  by stdin or env only, is stored 0600 with the origin it is for and is sent nowhere else; plain http only to loopback.
+  The sync state (rev and scene hash per drawing) is under `XDG_STATE_HOME`, never in the folder. Nothing is merged.
 - **The shipped skill** (`packages/basalt-ui-draw/skill/SKILL.md`) is what an agent knows of the CLI: a change to a verb's
   behaviour or to a patch operation is written there too. `tests/cli/skill.test.ts` holds the verbs it quotes and its budgets.
 - **Render, check, mermaid** (the choices are `docs/spikes/render.md`): `renderDrawing` (`src/node/render.ts`) drives
