@@ -63,7 +63,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - `openapi.json` (hosted mode's routes, which hold local mode's) is committed and a test fails on drift: `bun run --cwd apps/server spec` rewrites it.
 - A route with a `response` map takes its whole answer list from it: `@elysia/openapi` drops `detail.responses`. A
   200 that is no JSON is a titled `t.Unknown` with `$schema` (without it the generator drops the answer) that
-  `src/http/openapi.ts` maps to its content type.
+  `src/http/openapi.ts` maps to its content type. `drawRoutes` documents those two answers in `detail.responses`
+  instead, with no `response` map; this server passes `mediaTypes: false`, because `checkContract` reads `response`.
 - `make image` is not part of `make check`; its install omits peers and hoists, so a new
   runtime dependency of the package goes in `dependencies`.
 

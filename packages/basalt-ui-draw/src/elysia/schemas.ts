@@ -103,9 +103,9 @@ export const RevisionAnswer = t.Object({ doc: Drawing })
 /** The data of a `change` event of `/watch`; `rev` is null when the drawing is gone. */
 export const ChangeEvent = t.Object({ id: t.String(), rev: t.Union([t.String(), t.Null()]) })
 
-// The two 200 answers that are no JSON. `@elysia/openapi` builds a route's answers from its `response` schemas
-// alone, drops one that names no type unless it carries `$schema`, and calls the rest `application/json`: a server
-// maps these titles to the real content type.
+// The two 200 answers that are no JSON, as `response` schemas (`drawRoutes({ mediaTypes: false })`). `@elysia/openapi`
+// builds such a route's answers from those alone, drops one that names no type unless it carries `$schema`, and calls
+// the rest `application/json`: the server maps these titles to the real content type.
 
 const $schema = 'https://json-schema.org/draft/2020-12/schema'
 

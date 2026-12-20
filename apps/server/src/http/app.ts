@@ -69,7 +69,13 @@ export function createApp(deps: AppDeps) {
     .use(localGuard(deps))
     .use(healthRoutes(deps.health))
     .use(folderConfig())
-    .use(drawRoutes({ workspaceFor: () => deps.workspace, previewsFor: () => deps.previews }))
+    .use(
+      drawRoutes({
+        workspaceFor: () => deps.workspace,
+        previewsFor: () => deps.previews,
+        mediaTypes: false,
+      }),
+    )
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }
 
@@ -82,7 +88,7 @@ export function createHostedApp(deps: HostedAppDeps) {
     .use(tokenRoutes(deps.tokens))
     .use(accountRoutes(deps.usageOf))
     .use(shareRoutes({ ...deps, workspaceFor }))
-    .use(drawRoutes({ workspaceFor, ...(previewsFor && { previewsFor }) }))
+    .use(drawRoutes({ workspaceFor, mediaTypes: false, ...(previewsFor && { previewsFor }) }))
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }
 

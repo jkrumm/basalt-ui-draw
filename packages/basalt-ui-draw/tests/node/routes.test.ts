@@ -378,6 +378,43 @@ test('the OpenAPI document lists every route under the draw tag', async () => {
 describe('OpenAPI', () => {
   type Operation = Record<string, unknown> & { tags: string[]; summary: string }
 
+  async function answersOf(options: Partial<DrawRoutesOptions>) {
+    const { app } = setup(options)
+    const response = await app.handle(new Request('http://draw.test/openapi/json'))
+    const { paths } = (await response.json()) as {
+      paths: Record<
+        string,
+        { get: { responses: Record<string, { content: Record<string, unknown> }> } }
+      >
+    }
+    const types = (path: string) =>
+      Object.fromEntries(
+        Object.entries(paths[path]?.get.responses ?? {}).map(([status, { content }]) => [
+          status,
+          Object.keys(content),
+        ]),
+      )
+    return { preview: types('/api/preview'), watch: types('/api/watch') }
+  }
+
+  test('the preview image and the change stream are listed under their media types', async () => {
+    const problem = ['application/problem+json']
+
+    expect(await answersOf({})).toEqual({
+      preview: { 200: ['image/png', 'image/svg+xml'], 400: problem, 404: problem },
+      watch: { 200: ['text/event-stream'], 400: problem },
+    })
+  })
+
+  test('mediaTypes: false lists both as response schemas', async () => {
+    const json = ['application/json']
+
+    expect(await answersOf({ mediaTypes: false })).toEqual({
+      preview: { 200: json, 400: json, 404: json },
+      watch: { 200: json, 400: json },
+    })
+  })
+
   async function operations(options: Partial<DrawRoutesOptions>): Promise<Operation[]> {
     const { app } = setup(options)
     const response = await app.handle(new Request('http://draw.test/openapi/json'))

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: 'The OpenAPI document of drawRoutes now lists GET /preview as image/png and image/svg+xml, and GET /watch as text/event-stream, instead of application/json. If your server maps the PreviewImage and EventStream schema titles itself (basalt-server''s checkContract), pass mediaTypes: false.'
+time: 2026-12-20T14:05:00+01:00

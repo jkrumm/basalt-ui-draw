@@ -10,6 +10,7 @@ import {
   listDrawings,
   makeFolder,
   moveDrawing,
+  PROBLEM_CONTENT_TYPE,
   putPreview,
   readDrawing,
   readRevision,
@@ -70,6 +71,13 @@ export interface DrawRoutesOptions {
    * the scheme in its document's components, and its guard still checks the credentials.
    */
   security?: Array<Record<string, string[]>>
+  /**
+   * Default `true`: the 200 of GET /preview and GET /watch is documented under its media type. `false` declares it
+   * as a `response` schema titled `PreviewImage` or `EventStream`, listed as `application/json`: for a server that
+   * maps those titles itself (basalt-server's `checkContract`, which reads `response` only), or whose `guard` adds
+   * `response` schemas, which would otherwise replace the two routes' answers in the document.
+   */
+  mediaTypes?: boolean
 }
 
 /** A body the handler reads itself (`parse: 'none'`), documented for OpenAPI only. */
@@ -82,6 +90,23 @@ const jsonBody = (schema: object) => requestBody({ 'application/json': { schema 
 const IMAGE = { schema: { type: 'string', format: 'binary' } } as const
 
 const NO_CONTENT = t.Void({ description: 'No content' })
+
+const problemAnswer = (description: string) => ({
+  description,
+  content: { [PROBLEM_CONTENT_TYPE]: { schema: Problem as object } },
+})
+
+// `@elysia/openapi` replaces `detail.responses` with a route's `response` map and names no media type there, so a
+// route whose 200 is no JSON carries one of the two. Both are typed as the map, so a typed client reads the same.
+function answers<D extends object, S extends object>(
+  mediaTypes: boolean,
+  detail: D,
+  response: S,
+  documented: Record<string, object>,
+): { detail: D; response: S } {
+  if (!mediaTypes) return { detail, response }
+  return { detail: { ...detail, responses: documented } } as { detail: D; response: S }
+}
 
 export function drawRoutes(options: DrawRoutesOptions) {
   const shared = {
@@ -109,6 +134,8 @@ export function drawRoutes(options: DrawRoutesOptions) {
         throw error
       }
     }
+
+  const mediaTypes = options.mediaTypes ?? true
 
   return new Elysia({ prefix: options.prefix ?? '/api' })
     .get(
@@ -229,21 +256,42 @@ export function drawRoutes(options: DrawRoutesOptions) {
     .get(
       '/preview',
       {
-        detail: { ...shared, summary: 'The image of a drawing for one scene hash' },
         query: PreviewQuery,
-        response: { 200: PreviewImage, 400: Problem, 404: Problem },
+        ...answers(
+          mediaTypes,
+          { ...shared, summary: 'The image of a drawing for one scene hash' },
+          { 200: PreviewImage, 400: Problem, 404: Problem },
+          {
+            200: {
+              description: 'The image',
+              content: { 'image/png': IMAGE, 'image/svg+xml': IMAGE },
+            },
+            400: problemAnswer('A query or id the route refuses'),
+            404: problemAnswer('No preview for that scene'),
+          },
+        ),
       },
       serve(getPreview),
     )
     .get(
       '/watch',
       {
-        detail: {
-          ...shared,
-          summary: 'Server-sent events: ready, then change { id, rev } for each change',
-        },
         query: IdQuery,
-        response: { 200: EventStream, 400: Problem },
+        ...answers(
+          mediaTypes,
+          {
+            ...shared,
+            summary: 'Server-sent events: ready, then change { id, rev } for each change',
+          },
+          { 200: EventStream, 400: Problem },
+          {
+            200: {
+              description: 'A server-sent event stream',
+              content: { 'text/event-stream': { schema: { type: 'string' } } },
+            },
+            400: problemAnswer('A query or id the route refuses'),
+          },
+        ),
       },
       serve(watchDrawing),
     )
