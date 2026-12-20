@@ -8,6 +8,7 @@
  * `document.fonts`, which basalt-ui's shell and Base UI touch on mount.
  */
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { unstable_IdlePriority, unstable_scheduleCallback } from 'scheduler'
 
 /** Registers the DOM; a test file that runs after another one unregistered it calls this again. */
 export function registerDom(): void {
@@ -65,6 +66,11 @@ const { cleanup } = await import('@testing-library/react')
 /** Gives the process its own globals back. */
 export async function unregisterDom(): Promise<void> {
   cleanup()
+  // React's scheduler may still hold what a commit outside act queued (the ones inside `waitFor`), and that work
+  // reads `window`. An idle task runs after every other one, however many slices they take.
+  await new Promise<void>((done) => {
+    unstable_scheduleCallback(unstable_IdlePriority, () => done())
+  })
   await GlobalRegistrator.unregister()
   // React's act environment flag is the one global the registration leaves behind
   delete (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
