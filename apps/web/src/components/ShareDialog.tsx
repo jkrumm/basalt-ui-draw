@@ -40,7 +40,7 @@ function ShareLink({ id }: { id: DrawingId }) {
   const queryClient = useQueryClient()
   const shares = useQuery(sharesQuery)
   const settled = {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesQuery.queryKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQuery.queryKey }),
     onError: (error: Error) => void notify('error', { message: error.message }),
   }
   const publishing = useMutation({
