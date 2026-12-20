@@ -24,6 +24,6 @@ Read this before changing anything under `packages/basalt-ui-draw/`. Paths are f
   page is served from memory and every other request is refused; its fonts come from the installed editor, and
   Chromium is killed, not closed (closing Google Chrome takes 10 s). `check` and `mermaid` run `@excalidraw/cli` under
   Node (`src/cli/excalidraw.ts`), about 11 s each with Google Chrome. Both take `EXCALIDRAW_BROWSER_PATH`.
-- A browser test takes Chrome from `tests/browser/chrome.ts` and passes Vite `--bypass-lock`: the files run at once.
+- A browser test takes Playwright's headless shell from `tests/browser/chrome.ts` and passes Vite `--bypass-lock`: the files run at once.
 - The agent drawing eval is `packages/basalt-ui-draw/docs/eval/` (ten tasks, seeds, review brief, baseline) and
   `scripts/eval.ts`; `baseline.md` says how a run is made. It is outside `make check` but for the script's own test.
