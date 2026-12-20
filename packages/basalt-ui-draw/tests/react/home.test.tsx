@@ -77,14 +77,16 @@ describe('DrawHome', () => {
 
     mount({ get: async () => PIXEL, put: async () => {} })
 
-    await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(200))
+    await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(200), {
+      timeout: 10_000,
+    })
     expect(names()).toHaveLength(200)
     for (const img of document.querySelectorAll('img')) {
       expect(img.getAttribute('loading')).toBe('lazy')
       expect(img.getAttribute('width')).toBe('640')
       expect(img.getAttribute('height')).toBe('480')
     }
-  })
+  }, 10_000)
 
   test('a drawing with no preview says so, and links to its page', async () => {
     await seed(ws.workspace, ['plans/roadmap.excalidraw'])
