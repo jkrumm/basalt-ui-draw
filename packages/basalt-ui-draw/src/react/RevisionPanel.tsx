@@ -1,6 +1,7 @@
 // The saved revisions of one drawing beside its canvas: pick one to see it and what changed since, then restore
 // it. The restore is an ordinary save (restore-doc.ts), so an open canvas merges it in and the state before it is a
-// revision of its own.
+// revision of its own. It imports the context file, not `DrawProvider`, so a host's first load does not carry the
+// drawing tree's store; the workspace comes from the provider above or from the `workspace` prop.
 
 import { notify, useFormat } from 'basalt-ui'
 import { EmptyState, PageAside } from 'basalt-ui/page'
@@ -11,8 +12,8 @@ import { Skeleton } from 'basalt-ui/ui/skeleton'
 import { Undo2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
-import type { DrawingFile, DrawingId, Rev, RevisionEntry } from '../core/index.js'
-import { useDraw } from './DrawProvider.js'
+import type { DrawingFile, DrawingId, Rev, RevisionEntry, Workspace } from '../core/index.js'
+import { useDrawWorkspace } from './draw-context.js'
 import { diffCounts, formatCounts } from './history/diff-counts.js'
 import { restoreDoc } from './history/restore-doc.js'
 import { createRevisionPreviews } from './history/revision-preview.js'
@@ -21,6 +22,11 @@ import type { PreviewEngine } from './save/preview.js'
 
 export interface RevisionPanelProps {
   id: DrawingId
+  /**
+   * The workspace the drawing is in. Without it the panel reads the `DrawProvider` above it; pass it where the
+   * panel sits outside the provider, such as in a shell's aside while the provider wraps the drawing page only.
+   */
+  workspace?: Workspace | undefined
   /** What draws the previews; the editor module without it. */
   engine?: (() => Promise<PreviewEngine>) | undefined
 }
@@ -28,9 +34,16 @@ export interface RevisionPanelProps {
 /** The history of the drawing `id`, in the page's aside. */
 export function RevisionPanel(props: RevisionPanelProps): ReactElement {
   const [attempt, setAttempt] = useState(0)
+  const workspace = useDrawWorkspace(props.workspace)
   return (
     <PageAside title="History">
-      <History key={`${props.id}@${attempt}`} {...props} onRetry={() => setAttempt(attempt + 1)} />
+      <History
+        key={`${props.id}@${attempt}`}
+        id={props.id}
+        engine={props.engine}
+        workspace={workspace}
+        onRetry={() => setAttempt(attempt + 1)}
+      />
     </PageAside>
   )
 }
@@ -56,8 +69,7 @@ function unique(revisions: RevisionEntry[]): RevisionEntry[] {
 }
 
 /** The list and the drawing as they are now, read again on every change of the drawing. */
-function useHistory(id: DrawingId): Load | null {
-  const { workspace } = useDraw()
+function useHistory(workspace: Workspace, id: DrawingId): Load | null {
   const [load, setLoad] = useState<Load | null>(null)
 
   useEffect(() => {
@@ -86,12 +98,15 @@ function useHistory(id: DrawingId): Load | null {
   return load
 }
 
-function History({
-  id,
-  engine,
-  onRetry,
-}: RevisionPanelProps & { onRetry: () => void }): ReactElement {
-  const load = useHistory(id)
+interface HistoryProps {
+  id: DrawingId
+  workspace: Workspace
+  engine: RevisionPanelProps['engine']
+  onRetry: () => void
+}
+
+function History({ id, workspace, engine, onRetry }: HistoryProps): ReactElement {
+  const load = useHistory(workspace, id)
   const [previews] = useState(() => createRevisionPreviews(engine))
   const [selected, setSelected] = useState<Rev | null>(null)
   const [asked, setAsked] = useState<RevisionEntry | null>(null)
@@ -128,14 +143,22 @@ function History({
         onRestore={(rev) => setAsked(revisions.find((entry) => entry.rev === rev) ?? null)}
       />
       {selected !== null && (
-        <Preview key={selected} id={id} rev={selected} current={current.doc} previews={previews} />
+        <Preview
+          key={selected}
+          workspace={workspace}
+          id={id}
+          rev={selected}
+          current={current.doc}
+          previews={previews}
+        />
       )}
-      <ConfirmRestore id={id} entry={asked} onClose={() => setAsked(null)} />
+      <ConfirmRestore workspace={workspace} id={id} entry={asked} onClose={() => setAsked(null)} />
     </div>
   )
 }
 
 interface PreviewProps {
+  workspace: Workspace
   id: DrawingId
   rev: Rev
   current: DrawingFile
@@ -148,8 +171,7 @@ type Shown =
   | { status: 'ready'; doc: DrawingFile; url: string | null; noPicture?: string }
 
 /** The selected revision: what changed since it, and its picture. */
-function Preview({ id, rev, current, previews }: PreviewProps): ReactElement {
-  const { workspace } = useDraw()
+function Preview({ workspace, id, rev, current, previews }: PreviewProps): ReactElement {
   const [shown, setShown] = useState<Shown | null>(null)
 
   useEffect(() => {
@@ -200,14 +222,14 @@ function Preview({ id, rev, current, previews }: PreviewProps): ReactElement {
 }
 
 interface ConfirmRestoreProps {
+  workspace: Workspace
   id: DrawingId
   /** The revision asked for; `null` when nothing is asked. */
   entry: RevisionEntry | null
   onClose: () => void
 }
 
-function ConfirmRestore({ id, entry, onClose }: ConfirmRestoreProps): ReactElement {
-  const { workspace } = useDraw()
+function ConfirmRestore({ workspace, id, entry, onClose }: ConfirmRestoreProps): ReactElement {
   const f = useFormat()
 
   const restore = async (rev: Rev): Promise<void> => {

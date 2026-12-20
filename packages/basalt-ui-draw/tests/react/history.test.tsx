@@ -1,5 +1,7 @@
 import '../setup/dom'
 import { afterEach, describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { DrawingElement, DrawingFile } from '../../src/core/index.js'
 import { DrawProvider, RevisionPanel, restoreDoc } from '../../src/react/index.js'
@@ -94,6 +96,39 @@ describe('an open canvas', () => {
 
 const ui = () => within(document.body)
 
+const REACT_SRC = join(import.meta.dir, '../../src/react')
+
+/** Every file a module reaches by a value import, with the packages it names. */
+function reach(entry: string): { files: Set<string>; packages: Set<string> } {
+  const files = new Set<string>()
+  const packages = new Set<string>()
+  const visit = (file: string): void => {
+    if (files.has(file)) return
+    files.add(file)
+    const text = readFileSync(file, 'utf8')
+    for (const match of text.matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+'([^']+)'/gms)) {
+      const spec = match[1] as string
+      if (!spec.startsWith('.')) packages.add(spec)
+      else
+        for (const ext of ['.ts', '.tsx']) {
+          const path = join(dirname(file), spec.replace(/\.js$/, '') + ext)
+          if (Bun.file(path).size > 0) visit(path)
+        }
+    }
+  }
+  visit(entry)
+  return { files, packages }
+}
+
+describe('the weight of RevisionPanel', () => {
+  test('reaches neither DrawProvider nor the drawing tree, so a host first load stays light', () => {
+    const { files, packages } = reach(join(REACT_SRC, 'RevisionPanel.tsx'))
+
+    expect([...files].filter((file) => file.endsWith('DrawProvider.tsx'))).toEqual([])
+    expect([...packages].filter((name) => name.includes('ui/tree'))).toEqual([])
+  })
+})
+
 describe('RevisionPanel', () => {
   async function mount(options: { backToFirst?: boolean; noPictures?: boolean } = {}) {
     const { inner, rev } = await seeded(docOf(el('a')))
@@ -117,6 +152,26 @@ describe('RevisionPanel', () => {
     expect(ui().getByRole('complementary', { name: 'History' })).toBeTruthy()
     expect(rows).toHaveLength(2)
     expect(within(rows[0] as HTMLElement).getByText('Current')).toBeTruthy()
+  })
+
+  test('takes the workspace as a prop where no provider is above it', async () => {
+    const { inner } = await seeded(docOf(el('a')))
+    const fake = fakeEngine()
+    render(<RevisionPanel id={ID} workspace={inner} engine={async () => fake.engine} />)
+
+    const list = await ui().findByRole('list', { name: 'Revisions' })
+
+    expect(within(list).getAllByRole('button')).toHaveLength(1)
+  })
+
+  test('without a provider or a workspace it throws', () => {
+    const quiet = console.error
+    console.error = () => {}
+    try {
+      expect(() => render(<RevisionPanel id={ID} />)).toThrow(/DrawProvider/)
+    } finally {
+      console.error = quiet
+    }
   })
 
   test('a picked revision shows its picture and what changed since', async () => {

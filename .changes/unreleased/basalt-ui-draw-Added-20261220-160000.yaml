@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: '`RevisionPanel` takes a `workspace` prop, so a host can mount `DrawProvider` on its drawing page only and render the history aside outside it. The panel no longer imports `DrawProvider`, so a page that loads only it skips the drawing tree. Without the prop it reads the provider as before.'
+time: 2026-12-20T16:00:00+01:00

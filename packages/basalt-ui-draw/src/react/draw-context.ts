@@ -1,0 +1,78 @@
+// The context of `DrawProvider` and the hook that reads it, apart from the provider: a part that needs only the
+// workspace (`RevisionPanel`) imports this file and so does not pull in the tree's store that the provider builds.
+
+import type { LinkHref, StorageLike } from 'basalt-ui'
+import type { TreePrefs } from 'basalt-ui/ui/tree'
+import { createContext, useContext } from 'react'
+import type { DrawingId, Rev, Workspace } from '../core/index.js'
+import type { recentStore } from './home/recent.js'
+import type { SaveState } from './save/use-autosave.js'
+import type { tabsStore } from './tabs/tab-state.js'
+
+/** Where a host keeps the thumbnails of drawings, by the rev they were drawn from. */
+export interface PreviewStore {
+  get(id: DrawingId, rev: Rev): Promise<string | undefined>
+  put(id: DrawingId, rev: Rev, blob: Blob): Promise<void>
+}
+
+/** A set of values other code can read and watch. */
+export interface Watched<T> {
+  get(): T
+  set(next: T): void
+  subscribe(cb: () => void): () => void
+}
+
+/** A drawing open in an editor, as far as another part may save it. */
+export interface OpenDrawing {
+  flush(): Promise<void>
+  getState(): SaveState
+}
+
+/** What the parts of one provider share between themselves; none of it leaves the page. */
+export interface DrawSession {
+  /** Folders made in this session: the workspace stores drawings, not empty folders. */
+  folders: Watched<ReadonlySet<string>>
+  /** Raised after every action, so a list reloads at once instead of at its next tick. */
+  listStale: { emit(): void; subscribe(cb: () => void): () => void }
+  /** The drawings open in a `DrawDocument` now, so a tab saves one before it closes. */
+  documents: Map<DrawingId, OpenDrawing>
+}
+
+export interface DrawContextValue {
+  workspace: Workspace
+  hrefFor: (id: DrawingId) => LinkHref
+  previews?: PreviewStore
+  storage?: StorageLike
+  /**
+   * The drawing tree's remembered state. basalt-ui keeps one store per key for the whole page, so the
+   * `storage` of the first provider to mount wins for the key.
+   */
+  prefs: TreePrefs
+  /** The recently opened drawings; `recordOpened` writes it, a move rewrites it. */
+  recents: ReturnType<typeof recentStore>
+  /** The open tabs; `DrawTabs` writes it, a move rewrites it. */
+  tabs: ReturnType<typeof tabsStore>
+  session: DrawSession
+}
+
+export const DrawContext = createContext<DrawContextValue | null>(null)
+
+const OUTSIDE = 'useDraw() must be called inside a <DrawProvider>'
+
+/** The provider's seams; throws outside a `DrawProvider`. */
+export function useDraw(): DrawContextValue {
+  const value = useContext(DrawContext)
+  if (value === null) throw new Error(OUTSIDE)
+  return value
+}
+
+/**
+ * The workspace a part reads: `explicit` where the host passes it, else the provider's. A part that sits in a
+ * shell slot outside the provider takes it as a prop, so the provider need only wrap the drawing page.
+ */
+export function useDrawWorkspace(explicit?: Workspace): Workspace {
+  const value = useContext(DrawContext)
+  const workspace = explicit ?? value?.workspace
+  if (workspace === undefined) throw new Error(OUTSIDE)
+  return workspace
+}

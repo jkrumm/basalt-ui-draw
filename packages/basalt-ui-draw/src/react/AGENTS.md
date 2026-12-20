@@ -52,6 +52,8 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
 - **History** (`src/react/RevisionPanel.tsx`, `history/`): a restore is an ordinary save of the old elements under
   higher versions (`restoreDoc`). A save drops deleted elements while an open editor keeps them, so the autosaver's merge
   discards a tombstone the base revision already lacks; without that a restored element stays deleted on the canvas.
+  `RevisionPanel` imports `draw-context.ts`, never `DrawProvider.tsx` (which pulls the tree's store), and takes a `workspace`
+  prop for a shell aside outside the provider; `tests/react/history.test.tsx` fails if its imports reach either.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the
