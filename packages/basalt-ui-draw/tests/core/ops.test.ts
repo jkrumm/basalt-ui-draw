@@ -294,6 +294,24 @@ describe('connect', () => {
     })
   })
 
+  test('connect two overlapping shapes: the arrow runs from the source to the target, not back', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100, width: 160, height: 80 },
+      { op: 'add', type: 'rectangle', id: 'B', x: 150, y: 100, width: 160, height: 80 },
+      { op: 'connect', from: 'A', to: 'B', id: 'AR' },
+    ])
+    const arrow = find(doc, 'AR')
+    expect(arrow).toMatchObject({ x: 192.5, y: 140, width: 25, height: 0 })
+    expect(arrow.points).toEqual([
+      [0, 0],
+      [25, 0],
+    ])
+    expect(arrow).toMatchObject({
+      startBinding: { elementId: 'A', gap: 0 },
+      endBinding: { elementId: 'B', gap: 0 },
+    })
+  })
+
   test('a connect label is a text centred on the arrow', () => {
     const doc = run(flow(), [
       { op: 'add', type: 'rectangle', id: 'C', x: 700, y: 100 },
@@ -344,6 +362,20 @@ describe('move', () => {
     const doc = run(flow(), [{ op: 'move', ids: ['A', 'B', 'AR'], dx: 10, dy: 20 }])
     expect(find(doc, 'AR')).toMatchObject({ x: 278, y: 160, width: 124 })
     expect(find(doc, 'AR').version).toBe(2)
+  })
+
+  test('moving a shape over a bound shape: the re-cut arrow runs source to target, not back', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100, width: 160, height: 80 },
+      { op: 'add', type: 'rectangle', id: 'B', x: 400, y: 100, width: 160, height: 80 },
+      { op: 'connect', from: 'A', to: 'B', id: 'AR' },
+      { op: 'move', ids: ['A'], dx: 250, dy: 0 },
+    ])
+    expect(find(doc, 'AR')).toMatchObject({ x: 442.5, y: 140, width: 25, height: 0 })
+    expect(find(doc, 'AR')['points']).toEqual([
+      [0, 0],
+      [25, 0],
+    ])
   })
 
   test('moving a frame moves what it holds', () => {

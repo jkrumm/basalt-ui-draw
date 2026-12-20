@@ -807,24 +807,52 @@ function edge(shape: DrawingElement, toward: Point, inset: number = GAP): Point 
 }
 
 /**
- * The inset each end of an arrow between two shapes keeps. GAP, unless the clear space between
- * their outlines is under 2 * GAP: then each end keeps a quarter of it, so the arrow still runs
- * from the source's side to the target's.
+ * The clear space between two outlines along their centre line; negative when they overlap,
+ * Infinity when the centres coincide (there is no direction to measure).
  */
-function insets(from: DrawingElement, to: DrawingElement): [number, number] {
+function clearSpace(from: DrawingElement, to: DrawingElement): number {
   const [fx, fy] = centre(from)
   const [tx, ty] = centre(to)
   const length = Math.hypot(tx - fx, ty - fy)
-  if (length === 0) return [GAP, GAP]
+  if (length === 0) return Infinity
   const ux = (tx - fx) / length
   const uy = (ty - fy) / length
-  const clear =
+  return (
     length -
     reach(from.type, from.width / 2, from.height / 2, ux, uy) -
     reach(to.type, to.width / 2, to.height / 2, -ux, -uy)
+  )
+}
+
+/**
+ * The inset each end of an arrow between two shapes keeps. GAP, unless the clear space between
+ * their outlines is under 2 * GAP: then each end keeps a quarter of it, so the arrow still runs
+ * from the source's side to the target's. Overlapping shapes keep no inset.
+ */
+function insets(from: DrawingElement, to: DrawingElement): [number, number] {
+  const clear = clearSpace(from, to)
   if (clear >= 2 * GAP) return [GAP, GAP]
   const inset = Math.max(clear, 0) / 4
   return [inset, inset]
+}
+
+/**
+ * The two ends of an arrow between two shapes, in absolute points. Shapes that overlap have no
+ * clear space to keep an end off, so both ends sit on the centre line, a quarter and three
+ * quarters of the way from the source's centre to the target's: the arrow still runs source to
+ * target, and does not reach back past the source's centre.
+ */
+function connectEnds(from: DrawingElement, to: DrawingElement): [Point, Point] {
+  if (clearSpace(from, to) >= 0) {
+    const [fromInset, toInset] = insets(from, to)
+    return [edge(from, centre(to), fromInset), edge(to, centre(from), toInset)]
+  }
+  const [fx, fy] = centre(from)
+  const [tx, ty] = centre(to)
+  return [
+    [round2(fx + (tx - fx) / 4), round2(fy + (ty - fy) / 4)],
+    [round2(fx + (3 * (tx - fx)) / 4), round2(fy + (3 * (ty - fy)) / 4)],
+  ]
 }
 
 /** x, y, width, height and relative points of a path given in absolute points. */
@@ -902,10 +930,16 @@ function recut(run: Run, arrow: DrawingElement): void {
   if (first === undefined || last === undefined) return
   const [startInset, endInset] =
     start !== undefined && end !== undefined ? insets(start, end) : [GAP, GAP]
-  path[0] =
-    start === undefined ? first : edge(start, end === undefined ? last : centre(end), startInset)
-  path[path.length - 1] =
-    end === undefined ? last : edge(end, start === undefined ? first : centre(start), endInset)
+  if (start !== undefined && end !== undefined) {
+    const [head, tail] = connectEnds(start, end)
+    path[0] = head
+    path[path.length - 1] = tail
+  } else {
+    path[0] =
+      start === undefined ? first : edge(start, end === undefined ? last : centre(end), startInset)
+    path[path.length - 1] =
+      end === undefined ? last : edge(end, start === undefined ? first : centre(start), endInset)
+  }
   assign(run, arrow, {
     ...pathFields(path),
     ...(start === undefined ? {} : { startBinding: binding(start, startInset) }),
@@ -1025,7 +1059,7 @@ function applyConnect(run: Run, op: ConnectOp): void {
   if (run.byId.has(id)) throw new OpFailure('the id ' + JSON.stringify(id) + ' is already used')
   const style = resolveStyle(run, op.style)
   const [fromInset, toInset] = insets(from, to)
-  const path: Point[] = [edge(from, centre(to), fromInset), edge(to, centre(from), toInset)]
+  const path: Point[] = [...connectEnds(from, to)]
   const arrow = register(
     run,
     linearElement(run, {

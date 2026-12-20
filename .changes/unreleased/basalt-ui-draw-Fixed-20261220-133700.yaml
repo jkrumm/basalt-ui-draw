@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: 'A connect arrow keeps its direction: between shapes with under 16 px of clear space, and between overlapping shapes, it runs from the source to the target instead of pointing back at the source.'
+time: 2026-12-20T13:37:00+01:00
