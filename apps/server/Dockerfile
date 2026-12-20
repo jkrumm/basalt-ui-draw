@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The server and the web build over a folder, or (DRAW_MODE=hosted) over Postgres. Build from the repo root: make image
 
-FROM oven/bun:1.4.3-alpine AS base
+FROM oven/bun:1.5.0-alpine AS base
 WORKDIR /app
 
 # A checkout under a strict umask holds 0600 files, which the runtime user could not read.
