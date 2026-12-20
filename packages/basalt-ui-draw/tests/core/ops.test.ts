@@ -276,6 +276,24 @@ describe('connect', () => {
     }
   })
 
+  test('connect two shapes 1 px apart: the arrow still runs from the source side to the target side', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'rectangle', id: 'A', x: 100, y: 100 },
+      { op: 'add', type: 'rectangle', id: 'B', x: 261, y: 100 },
+      { op: 'connect', from: 'A', to: 'B', id: 'AR' },
+    ])
+    const arrow = find(doc, 'AR')
+    expect(arrow).toMatchObject({ x: 260.25, y: 140, width: 0.5, height: 0 })
+    expect(arrow.points).toEqual([
+      [0, 0],
+      [0.5, 0],
+    ])
+    expect(arrow).toMatchObject({
+      startBinding: { elementId: 'A', gap: 0.25 },
+      endBinding: { elementId: 'B', gap: 0.25 },
+    })
+  })
+
   test('a connect label is a text centred on the arrow', () => {
     const doc = run(flow(), [
       { op: 'add', type: 'rectangle', id: 'C', x: 700, y: 100 },

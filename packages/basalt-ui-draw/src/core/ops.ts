@@ -797,13 +797,34 @@ function reach(
   return Math.min(halfWidth / Math.abs(ux), halfHeight / Math.abs(uy))
 }
 
-/** Where the line from a shape's centre toward a point leaves the shape, moved GAP outward. */
-function edge(shape: DrawingElement, toward: Point): Point {
+/** Where the line from a shape's centre toward a point leaves the shape, moved `inset` outward. */
+function edge(shape: DrawingElement, toward: Point, inset: number = GAP): Point {
   const [cx, cy] = centre(shape)
   const length = Math.hypot(toward[0] - cx, toward[1] - cy)
   const [ux, uy] = length === 0 ? [1, 0] : [(toward[0] - cx) / length, (toward[1] - cy) / length]
-  const distance = reach(shape.type, shape.width / 2, shape.height / 2, ux, uy) + GAP
+  const distance = reach(shape.type, shape.width / 2, shape.height / 2, ux, uy) + inset
   return [round2(cx + distance * (ux ?? 1)), round2(cy + distance * (uy ?? 0))]
+}
+
+/**
+ * The inset each end of an arrow between two shapes keeps. GAP, unless the clear space between
+ * their outlines is under 2 * GAP: then each end keeps a quarter of it, so the arrow still runs
+ * from the source's side to the target's.
+ */
+function insets(from: DrawingElement, to: DrawingElement): [number, number] {
+  const [fx, fy] = centre(from)
+  const [tx, ty] = centre(to)
+  const length = Math.hypot(tx - fx, ty - fy)
+  if (length === 0) return [GAP, GAP]
+  const ux = (tx - fx) / length
+  const uy = (ty - fy) / length
+  const clear =
+    length -
+    reach(from.type, from.width / 2, from.height / 2, ux, uy) -
+    reach(to.type, to.width / 2, to.height / 2, -ux, -uy)
+  if (clear >= 2 * GAP) return [GAP, GAP]
+  const inset = Math.max(clear, 0) / 4
+  return [inset, inset]
 }
 
 /** x, y, width, height and relative points of a path given in absolute points. */
@@ -821,8 +842,8 @@ function pathFields(path: readonly Point[]): Fields {
   }
 }
 
-function binding(shape: DrawingElement): Fields {
-  return { elementId: shape.id, focus: 0, gap: GAP }
+function binding(shape: DrawingElement, gap: number = GAP): Fields {
+  return { elementId: shape.id, focus: 0, gap }
 }
 
 function arrowHeads(run: Run, type: 'arrow' | 'line', opStyle: DrawingStyle | undefined): Fields {
@@ -879,10 +900,17 @@ function recut(run: Run, arrow: DrawingElement): void {
   const first = path[0]
   const last = path[path.length - 1]
   if (first === undefined || last === undefined) return
-  path[0] = start === undefined ? first : edge(start, end === undefined ? last : centre(end))
+  const [startInset, endInset] =
+    start !== undefined && end !== undefined ? insets(start, end) : [GAP, GAP]
+  path[0] =
+    start === undefined ? first : edge(start, end === undefined ? last : centre(end), startInset)
   path[path.length - 1] =
-    end === undefined ? last : edge(end, start === undefined ? first : centre(start))
-  assign(run, arrow, pathFields(path))
+    end === undefined ? last : edge(end, start === undefined ? first : centre(start), endInset)
+  assign(run, arrow, {
+    ...pathFields(path),
+    ...(start === undefined ? {} : { startBinding: binding(start, startInset) }),
+    ...(end === undefined ? {} : { endBinding: binding(end, endInset) }),
+  })
   const label = labelOf(run, arrow)
   if (label !== undefined) placeLabel(run, label, arrow)
 }
@@ -996,7 +1024,8 @@ function applyConnect(run: Run, op: ConnectOp): void {
   const id = op.id ?? freshId(run)
   if (run.byId.has(id)) throw new OpFailure('the id ' + JSON.stringify(id) + ' is already used')
   const style = resolveStyle(run, op.style)
-  const path: Point[] = [edge(from, centre(to)), edge(to, centre(from))]
+  const [fromInset, toInset] = insets(from, to)
+  const path: Point[] = [edge(from, centre(to), fromInset), edge(to, centre(from), toInset)]
   const arrow = register(
     run,
     linearElement(run, {
@@ -1005,8 +1034,8 @@ function applyConnect(run: Run, op: ConnectOp): void {
       path,
       style,
       opStyle: op.style,
-      start: binding(from),
-      end: binding(to),
+      start: binding(from, fromInset),
+      end: binding(to, toInset),
     }),
   )
   if (op.label) addLabel(run, arrow, op.label, style)
