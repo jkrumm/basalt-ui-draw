@@ -13,13 +13,20 @@ export const NO_BROWSER =
 
 const TIMEOUT = 120_000
 
-async function binPath(): Promise<string> {
+/**
+ * The CLI started with the optional peers of `render`, `check` and `mermaid`, which `bunx` does not install
+ * and cannot be given (it takes one package). The versions are the ones the package is tested with.
+ */
+export const ENGINE_COMMAND =
+  'npx -y -p basalt-ui-draw -p @excalidraw/cli@1.4.0 -p playwright-core@1.66.0 -p @excalidraw/excalidraw@0.18.0-0d9da45 basalt-ui-draw'
+
+async function binPath(retry: string): Promise<string> {
   try {
     const manifest = fileURLToPath(import.meta.resolve('@excalidraw/cli/package.json'))
     const { bin } = JSON.parse(await readFile(manifest, 'utf8')) as { bin: { excalidraw: string } }
     return join(dirname(manifest), bin.excalidraw)
   } catch {
-    throw new CliError('@excalidraw/cli is not installed: run npm i @excalidraw/cli')
+    throw new CliError(`@excalidraw/cli is not installed: run ${ENGINE_COMMAND} ${retry}`)
   }
 }
 
@@ -29,8 +36,9 @@ export interface Ran {
   stderr: string
 }
 
-export async function runExcalidraw(args: string[]): Promise<Ran> {
-  const bin = await binPath()
+/** `retry` is this CLI's verb and arguments, for the message when `@excalidraw/cli` is not there. */
+export async function runExcalidraw(args: string[], retry: string): Promise<Ran> {
+  const bin = await binPath(retry)
   // The CLI needs Node 22: under another runtime the `node` on the path runs it.
   const node = process.versions['bun'] === undefined ? process.execPath : 'node'
   const env = { ...process.env, EXCALIDRAW_NO_UPDATE_NOTIFIER: '1' }

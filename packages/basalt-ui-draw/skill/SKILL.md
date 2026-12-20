@@ -11,6 +11,12 @@ description: Draw and change Excalidraw diagrams (.excalidraw files) with the ba
 
 Any task that reads, creates or changes an `.excalidraw` drawing. The CLI works on a folder of them; run it as `basalt-ui-draw`, or `./node_modules/.bin/basalt-ui-draw` when a project installed it. `basalt-ui-draw --help` lists every verb and flag, also the ones that reach a hosted instance.
 
+`render`, `check` and `mermaid` need three optional packages. Where one is missing (`bunx` installs none), run the verb as:
+
+```sh
+npx -y -p basalt-ui-draw -p @excalidraw/cli@1.4.0 -p playwright-core@1.66.0 -p @excalidraw/excalidraw@0.18.0-0d9da45 basalt-ui-draw <verb> <args>
+```
+
 ## The loop
 
 1. `basalt-ui-draw ls` to find the drawing. An id is the path in the folder, `.excalidraw` included. `basalt-ui-draw new <id>` makes an empty one.

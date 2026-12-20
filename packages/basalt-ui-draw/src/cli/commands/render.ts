@@ -10,7 +10,7 @@ import { RenderError, renderDrawing } from '../../node/render.js'
 import type { RenderFormat, RenderOptions } from '../../node/render.js'
 import { CliError, EXIT, arg, readInput, saveDrawing } from '../command.js'
 import type { Command, Invocation } from '../command.js'
-import { NO_BROWSER, reasonOf, runExcalidraw, withTempDir } from '../excalidraw.js'
+import { ENGINE_COMMAND, NO_BROWSER, reasonOf, runExcalidraw, withTempDir } from '../excalidraw.js'
 
 function usage(message: string): CliError {
   return new CliError(`${message}: run basalt-ui-draw render --help`, EXIT.usage)
@@ -66,7 +66,7 @@ async function rendered(id: DrawingId, doc: DrawingFile, options: RenderOptions)
     if (!(error instanceof RenderError)) throw error
     const next = {
       'no-browser': `${NO_BROWSER}${error.message.replace(/^[^(]*/, ' ').trimEnd()}, then run basalt-ui-draw render ${id}`,
-      'missing-peer': `${error.message}: run npm i playwright-core @excalidraw/excalidraw`,
+      'missing-peer': `${error.message}: run ${ENGINE_COMMAND} render ${id}`,
       'not-built': `${error.message}: run bun run build`,
       failed: `cannot render ${id}, ${error.message}: run basalt-ui-draw render --help`,
     }
@@ -138,6 +138,29 @@ export function findingsOf(report: string): { findings: Finding[]; incomplete: s
   return { findings, incomplete }
 }
 
+/** An arrow this short draws nothing: `connect` gives 0 or 1 px to shapes 16 or 17 px apart. */
+const NO_LENGTH = 1
+
+/** The one lint the official CLI lacks. */
+export function zeroLengthArrows(doc: DrawingFile): Finding[] {
+  return doc.elements
+    .filter((element) => element.type === 'arrow' && !element.isDeleted)
+    .filter((element) => {
+      const points = element['points']
+      if (!Array.isArray(points)) return false
+      const path = points as [number, number][]
+      const [x0, y0] = path[0] ?? [0, 0]
+      return path.every(([x, y]) => Math.hypot(x - x0, y - y0) <= NO_LENGTH)
+    })
+    .map(({ id }) => ({
+      rule: 'zero_length_arrow',
+      elementId: id,
+      elementIds: [id],
+      severity: 'warning',
+      message: 'the arrow has no length and draws nothing: move its ends further apart',
+    }))
+}
+
 const check: Command = {
   name: 'check',
   usage: '<id>',
@@ -149,7 +172,7 @@ const check: Command = {
     const ran = await withTempDir(async (dir) => {
       const file = join(dir, 'drawing.excalidraw')
       await writeFile(file, serialiseDrawing(doc))
-      return runExcalidraw(['check', file, '--strict', '--max-issues', '1000'])
+      return runExcalidraw(['check', file, '--strict', '--max-issues', '1000'], `check ${id}`)
     })
     let report: ReturnType<typeof findingsOf>
     try {
@@ -162,7 +185,8 @@ const check: Command = {
           : `: run basalt-ui-draw show ${id}`
       throw new CliError(`cannot check ${id}, ${reason}${next}`)
     }
-    const { findings, incomplete } = report
+    const { incomplete } = report
+    const findings = [...zeroLengthArrows(doc), ...report.findings]
     return {
       plain: findings
         .map((found) => `${id}:${found.elementId}: ${found.rule}: ${found.message}`)
@@ -210,7 +234,10 @@ const mermaid: Command = {
       const source = join(dir, 'diagram.mmd')
       const target = join(dir, 'diagram.excalidraw')
       await writeFile(source, definition)
-      const ran = await runExcalidraw(['mermaid', source, '--out', target])
+      const ran = await runExcalidraw(
+        ['mermaid', source, '--out', target],
+        `mermaid ${id} --from ${from}`,
+      )
       if (ran.exit !== 0) {
         throw new CliError(`${reasonOf(ran)}: run basalt-ui-draw mermaid ${id} --from ${from}`)
       }

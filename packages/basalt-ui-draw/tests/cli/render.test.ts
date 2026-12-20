@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { findingsOf } from '../../src/cli/commands/render.js'
+import { findingsOf, zeroLengthArrows } from '../../src/cli/commands/render.js'
+import { ENGINE_COMMAND } from '../../src/cli/excalidraw.js'
+import { parseDrawing } from '../../src/core/index.js'
+import manifest from '../../package.json' with { type: 'json' }
 import { tempFolder } from './run.js'
 
 const folder = tempFolder()
@@ -96,6 +99,81 @@ describe('the findings of a check', () => {
       ],
       incomplete: ['too many elements'],
     })
+  })
+})
+
+/** The fixture with its arrow cut to `points`. */
+function arrowOf(points: [number, number][]): string {
+  const doc = JSON.parse(readFileSync(join(FIXTURES, 'unbound-arrow.excalidraw'), 'utf8'))
+  doc.elements = doc.elements.map((element: { type: string }) =>
+    element.type === 'arrow' ? { ...element, points } : element,
+  )
+  return JSON.stringify(doc)
+}
+
+describe('an arrow with no length', () => {
+  test('is a finding at 1 px or less, not when it goes anywhere', () => {
+    const rulesOf = (points: [number, number][]) => {
+      const parsed = parseDrawing(arrowOf(points))
+      if (!parsed.ok) throw new Error('the fixture does not parse')
+      return zeroLengthArrows(parsed.doc).map((found) => `${found.elementId}: ${found.rule}`)
+    }
+
+    for (const points of [
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      [
+        [0, 0],
+        [0, 0],
+      ],
+    ] as [number, number][][]) {
+      expect(rulesOf(points)).toEqual(['ar1: zero_length_arrow'])
+    }
+    expect(
+      rulesOf([
+        [0, 0],
+        [40, 0],
+      ]),
+    ).toEqual([])
+    // A loop ends where it starts and is still drawn.
+    expect(
+      rulesOf([
+        [0, 0],
+        [40, 40],
+        [0, 0],
+      ]),
+    ).toEqual([])
+  })
+
+  test.skipIf(withoutBrowser)(
+    'makes check exit 1',
+    () => {
+      writeFileSync(
+        fileOf('short.excalidraw'),
+        arrowOf([
+          [0, 0],
+          [1, 0],
+        ]),
+      )
+      const result = folder.run(['check', 'short.excalidraw'])
+
+      expect(result.exit).toBe(1)
+      expect(result.stdout).toStartWith('short.excalidraw:ar1: zero_length_arrow: ')
+    },
+    SLOW,
+  )
+})
+
+describe('the command that brings the optional peers', () => {
+  test('pins the tested versions, and README and skill quote it', () => {
+    for (const name of ['@excalidraw/cli', 'playwright-core', '@excalidraw/excalidraw'] as const) {
+      expect(ENGINE_COMMAND).toContain(` -p ${name}@${manifest.devDependencies[name]} `)
+    }
+    for (const path of ['../../../../README.md', '../../skill/SKILL.md']) {
+      expect(readFileSync(resolve(import.meta.dir, path), 'utf8')).toContain(ENGINE_COMMAND)
+    }
   })
 })
 

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: '`check` exits 1 on an arrow with no length, which draws nothing. `render`, `check` and `mermaid` without their optional peers (as under `bunx`) now print the `npx` command that brings them, and README and skill name it.'
+time: 2026-12-20T10:40:00+01:00

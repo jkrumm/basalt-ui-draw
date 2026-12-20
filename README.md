@@ -81,6 +81,14 @@ basalt-ui-draw <command>: a folder of .excalidraw drawings
 Flags: --root <dir> (else $BASALT_UI_DRAW_ROOT, else .), --format plain|json, --help
 ```
 
+`render`, `check` and `mermaid` run the editor, which `bunx` does not install. Start them with npm's `npx`, which takes the packages beside the CLI (Node 22 or later, and an installed Chrome, Edge or Firefox):
+
+```sh
+npx -y -p basalt-ui-draw -p @excalidraw/cli@1.4.0 -p playwright-core@1.66.0 -p @excalidraw/excalidraw@0.18.0-0d9da45 basalt-ui-draw check <id>
+```
+
+In a project, install the same three packages beside `basalt-ui-draw` instead.
+
 ## Agents
 
 `basalt-ui-draw skill` prints the agent skill the package ships; `basalt-ui-draw skill --install` places it in a project.
