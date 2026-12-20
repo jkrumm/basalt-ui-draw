@@ -7,7 +7,7 @@ import type { Health } from 'basalt-server/lifecycle'
 import type { PreviewStore, Workspace } from 'basalt-ui-draw/core'
 import { drawRoutes } from 'basalt-ui-draw/elysia'
 import type { DrawRoutesOptions } from 'basalt-ui-draw/elysia'
-import { Elysia } from 'elysia'
+import { Elysia, t } from 'elysia'
 import { accountRoutes } from '../account/index.ts'
 import { sessionGuard } from '../auth/guard.ts'
 import type { SessionGuardOptions } from '../auth/guard.ts'
@@ -54,10 +54,21 @@ const root = (report: CommonDeps['report']) =>
     .use(requestSpan({ ignorePaths: HEALTH_PATHS }))
     .onError(({ error }) => problemFromError(error, report))
 
+const FolderConfig = t.Object({ hosted: t.Literal(false), folder: t.Literal(true) })
+
+/** Tells the web app that the drawings are this server's folder, not the browser's. */
+const folderConfig = () =>
+  new Elysia().get(
+    '/api/config',
+    { detail: { summary: 'That this server serves one folder' }, response: { 200: FolderConfig } },
+    () => ({ hosted: false as const, folder: true as const }),
+  )
+
 export function createApp(deps: AppDeps) {
   const app = root(deps.report)
     .use(localGuard(deps))
     .use(healthRoutes(deps.health))
+    .use(folderConfig())
     .use(drawRoutes({ workspaceFor: () => deps.workspace, previewsFor: () => deps.previews }))
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }

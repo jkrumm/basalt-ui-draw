@@ -1,8 +1,8 @@
-/** Whether this origin has accounts, asked once per page. */
+/** Whether this origin has accounts or serves a folder, asked once per page. */
 import { queryOptions } from '@tanstack/react-query'
 
 export type HostedConfig =
-  | { hosted: false }
+  | { hosted: false; folder?: boolean }
   | { hosted: true; signup: 'allowlist' | 'open'; imprintUrl?: string; privacyUrl?: string }
 
 const TIMEOUT_MS = 1500
@@ -13,7 +13,8 @@ async function readConfig(): Promise<HostedConfig> {
     const response = await fetch('/api/config', { signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (!response.ok) return { hosted: false }
     const body = (await response.json()) as HostedConfig
-    return body.hosted === true ? body : { hosted: false }
+    if (body.hosted === true) return body
+    return { hosted: false, ...(body.folder === true && { folder: true }) }
   } catch {
     return { hosted: false }
   }

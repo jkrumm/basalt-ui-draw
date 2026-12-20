@@ -59,6 +59,11 @@ test('/health and /api/health answer ok with the version', async () => {
   }
 })
 
+test('/api/config says that this server serves a folder', async () => {
+  const answer = await call('/api/config')
+  expect(await answer.json()).toEqual({ hosted: false, folder: true })
+})
+
 test('a drawing is created, refused on a stale base and read back', async () => {
   const save = (query: string) =>
     call(`/api/drawing?id=a.excalidraw${query}`, { method: 'PUT', body: drawing })

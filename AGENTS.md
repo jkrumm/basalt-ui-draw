@@ -70,8 +70,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 ## Web app (`apps/web`)
 
 Anonymous use is the default and needs no server. `/api/config`, read once with a 1.5 s timeout (`src/queries/hosted.ts`),
-says whether this origin has accounts; any other answer is the browser-only app. `useWorkspace` then picks the account's
-http Workspace for a signed-in user, else the IndexedDB one, and the root route settles that before a page renders. A
+says whether this origin has accounts or serves a folder (local mode); any other answer is the browser-only app.
+`useWorkspace` then picks the server's http Workspace for a signed-in user or a folder, else the IndexedDB one, and the root route settles that before a page renders. A
 session that changes under the page reloads it, as basalt-ui keeps one store per key for the page; a signed-in user's
 tabs, recents and tree state go through `accountStorage` (`src/lib`), so a new store that holds drawing ids is named there. The app imports no `basalt-ui-draw/{elysia,node}`. Its other server calls are the
 account page's (`src/queries/account.ts`, and its list of links) and publishing's (`src/queries/share.ts`: `/d/<id>`'s Share shows when `/api/me`

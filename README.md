@@ -12,7 +12,7 @@ mkdir -p drawings
 docker run --rm -p 127.0.0.1:3000:3000 -v "$PWD/drawings:/data" ghcr.io/jkrumm/basalt-ui-draw:0.1.0
 ```
 
-Open <http://127.0.0.1:3000>. There is no sign-in, so keep the port on `127.0.0.1`. The container writes as uid 1000, which on Linux needs a folder that user can write.
+Open <http://127.0.0.1:3000>: the `.excalidraw` files of `./drawings` are listed there and saved there. There is no sign-in, so keep the port on `127.0.0.1`. The container writes as uid 1000, which on Linux needs a folder that user can write.
 
 ### Your own basalt-ui app
 
@@ -48,7 +48,7 @@ export function Drawing() {
 }
 ```
 
-Run the app and open the page that renders `<Drawing />`. `<DrawDocument id="first.excalidraw" />` in place of `DrawCanvas` loads and saves a drawing by itself.
+Run the app and open the page that renders `<Drawing />`. `DrawCanvas` is the editor alone and stores nothing; `DrawDocument` loads and saves a drawing the workspace holds.
 
 ### Hosted
 
