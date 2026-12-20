@@ -218,3 +218,16 @@ test('deleting an account removes its rows and objects, and its cookie opens not
   expect(await objects.list('')).toEqual([])
   expect((await call('/api/me', { headers })).status).toBe(401)
 })
+
+test('deleting with a sign-in older than a day is refused with a code the app can read', async () => {
+  const { id, headers } = await signedIn('stale')
+  await store.db.execute(
+    sql`update basalt_ui_draw.session set created_at = (now() at time zone 'utc') - interval '2 days' where user_id = ${id}`,
+  )
+  const refused = await call('/api/auth/delete-user', {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: '{}',
+  })
+  expect([refused.status, await refused.json()]).toMatchObject([400, { code: 'SESSION_EXPIRED' }])
+})

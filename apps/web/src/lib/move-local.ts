@@ -3,13 +3,31 @@
  */
 import { serialiseDrawing } from 'basalt-ui-draw/core'
 import type { DrawingId, Workspace } from 'basalt-ui-draw/core'
+import { isUntouchedSample } from '../samples'
 
 export type MoveFailure = { id: DrawingId; message: string }
 
 export type MoveResult = { moved: DrawingId[]; failed: MoveFailure[] }
 
 /**
- * Copies every drawing of `local` into `remote` under its own path, one at a time and in path order. A failure is
+ * The drawings of `local` worth offering, in path order: a sample nobody changed is not theirs, and every browser has
+ * its own copy, which would collide with the one another device moved. One that does not read stays, to be reported.
+ */
+export async function drawingsToMove(local: Workspace): Promise<DrawingId[]> {
+  const { drawings } = await local.list()
+  const ids: DrawingId[] = []
+  for (const { id } of drawings) {
+    const doc = await local.read(id).then(
+      (read) => read.doc,
+      () => undefined,
+    )
+    if (doc === undefined || !isUntouchedSample(id, doc)) ids.push(id)
+  }
+  return ids.toSorted()
+}
+
+/**
+ * Copies every drawing of `local` into `remote` under its own path, one at a time and in path order, the untouched samples left out. A failure is
  * collected and the rest are still copied. A drawing the account already holds unchanged counts as moved.
  */
 export async function moveLocalToAccount(
@@ -17,8 +35,7 @@ export async function moveLocalToAccount(
   remote: Workspace,
   onProgress?: (done: number, total: number) => void,
 ): Promise<MoveResult> {
-  const { drawings } = await local.list()
-  const ids = drawings.map((entry) => entry.id).toSorted()
+  const ids = await drawingsToMove(local)
   const result: MoveResult = { moved: [], failed: [] }
   for (const [index, id] of ids.entries()) {
     try {

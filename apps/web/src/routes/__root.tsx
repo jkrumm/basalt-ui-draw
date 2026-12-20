@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'react'
 import { MoveLocalDialog } from '../components/MoveLocalDialog'
 import { SignInDialog, callbackError } from '../components/SignIn'
+import { accountStorage } from '../lib/account-storage'
 import { authClient } from '../lib/auth-client'
 import { useHosted } from '../lib/hosted'
 import { useWorkspace } from '../lib/workspace'
@@ -31,9 +32,20 @@ export type RouterContext = { queryClient: QueryClient }
 
 function RootLayout() {
   const { workspace, user } = useWorkspace()
+  const [loadedFor] = useState(user?.id)
+  const changed = user?.id !== loadedFor
+  const [storage] = useState(() =>
+    user === null ? undefined : accountStorage(user.id, window.localStorage),
+  )
+
+  // Another tab signed out or in: basalt-ui keeps one store per key for the page, so only a fresh page moves them.
+  useEffect(() => {
+    if (changed) window.location.reload()
+  }, [changed])
+
+  if (changed) return null
   return (
-    // every store, tab document and search index starts over when the drawings move elsewhere
-    <DrawProvider key={user?.id ?? 'local'} workspace={workspace} toasts>
+    <DrawProvider workspace={workspace} storage={storage} toasts>
       <Shell user={user} />
     </DrawProvider>
   )
@@ -42,13 +54,15 @@ function RootLayout() {
 function Shell({ user }: { user: SessionUser | null }) {
   const { id } = useParams({ strict: false })
   const navigate = useNavigate()
-  const { workspace, session } = useDraw()
+  const { workspace, session, storage } = useDraw()
   const config = useHosted()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [refusal] = useState(() => callbackError(window.location.search))
   const [signingIn, setSigningIn] = useState(refusal !== undefined)
   const open = (next: string): void => void navigate({ to: '/d/$id', params: { id: next } })
-  const [commands] = useState(() => defineCommands(drawTabCommands({ onActiveChange: open })))
+  const [commands] = useState(() =>
+    defineCommands(drawTabCommands({ storage, onActiveChange: open })),
+  )
   const [sources] = useState(() => [drawPaletteSource({ workspace, hrefFor: defaultHrefFor })])
 
   // The code is read once; a reload or a shared address must not show it again.

@@ -65,6 +65,33 @@ function build(id: DrawingId, ops: DrawingOp[], style?: Record<string, unknown>)
   return { id, doc: result.doc }
 }
 
+/** What a person sees of a drawing: not the ids, seeds and versions that differ between two builds of one sample. */
+function looks(doc: DrawingFile): string {
+  const shown = doc.elements
+    .filter((element) => element['isDeleted'] !== true)
+    .map((element) => {
+      const text = element['originalText'] ?? element['text']
+      return JSON.stringify([
+        element['type'],
+        element['x'],
+        element['y'],
+        // the editor measures a text's box with its own fonts
+        element['type'] === 'text' ? null : [element['width'], element['height']],
+        element['angle'],
+        element['strokeColor'],
+        element['backgroundColor'],
+        text,
+      ])
+    })
+  return shown.toSorted().join('\n')
+}
+
+/** Whether `doc` is still the sample a first visit put at `id`. */
+export function isUntouchedSample(id: DrawingId, doc: DrawingFile): boolean {
+  const sample = sampleDrawings().find((one) => one.id === id)
+  return sample !== undefined && looks(sample.doc) === looks(doc)
+}
+
 /** Built when asked: each call returns fresh element ids and seeds. */
 export function sampleDrawings(): Sample[] {
   return [
