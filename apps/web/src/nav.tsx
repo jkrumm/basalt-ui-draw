@@ -4,7 +4,7 @@
  */
 import { linkOptions } from '@tanstack/react-router'
 import { defineNav } from 'basalt-ui/router'
-import { Clock, Pencil, Star } from 'lucide-react'
+import { Clock, Pencil, Star, Trash2 } from 'lucide-react'
 
 export const NAV = defineNav({
   sections: [
@@ -35,6 +35,14 @@ export const NAV = defineNav({
           exact: true,
           mobile: 'slot',
           link: linkOptions({ to: '/favorites' }),
+        },
+        {
+          id: 'trash',
+          label: 'Trash',
+          icon: Trash2,
+          exact: true,
+          mobile: 'slot',
+          link: linkOptions({ to: '/trash' }),
         },
       ],
     },

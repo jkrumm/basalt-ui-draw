@@ -1,0 +1,110 @@
+/**
+ * The page of one drawing: the tab strip over the document, the History aside beside it and the parts that sit
+ * in the editor (library, settings, image cap, drop import, size label, and the Settings, Templates and Export
+ * entries). The route loads this module lazily, so the other routes carry none of it. The route is the truth of
+ * which drawing shows: `onOpen` asks it to navigate.
+ */
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { notify } from 'basalt-ui'
+import { Page, PageBar } from 'basalt-ui/page'
+import {
+  DrawDocument,
+  DrawTabs,
+  ExportDialog,
+  ExportMenuItem,
+  RevisionPanel,
+  SettingsDialog,
+  SettingsMenuItem,
+  SizeLabel,
+  TemplateMenu,
+  displayName,
+  mergeCanvasProps,
+  recordOpened,
+  useDraw,
+  useDrawSettings,
+  useDrawingSize,
+  useDropImport,
+  useImageCap,
+  useLibrary,
+} from 'basalt-ui-draw/react'
+import type { DrawingId } from 'basalt-ui-draw/core'
+import { History } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { saveAsNew } from '../lib/new-drawing'
+
+export interface DrawPageProps {
+  id: DrawingId
+  /** Show `id`; `null` when the last tab closed and there is no drawing to show. */
+  onOpen: (id: DrawingId | null) => void
+}
+
+export function DrawPage({ id, onOpen }: DrawPageProps) {
+  const [history, setHistory] = useState(false)
+  useEffect(() => recordOpened(id), [id])
+  return (
+    <Page fill>
+      <PageBar
+        title={displayName(id)}
+        actions={[
+          {
+            id: 'history',
+            label: 'History',
+            icon: History,
+            onClick: () => setHistory((open) => !open),
+          },
+        ]}
+      />
+      <div className="flex h-full min-h-0 flex-col gap-2">
+        <DrawTabs activeId={id} onActiveChange={onOpen} />
+        {/* one editor per drawing: its hooks start over with each */}
+        <OpenDrawing key={id} id={id} onOpen={onOpen} />
+      </div>
+      {history && <RevisionPanel id={id} />}
+    </Page>
+  )
+}
+
+function OpenDrawing({ id, onOpen }: DrawPageProps) {
+  const { workspace } = useDraw()
+  const host = useRef<HTMLDivElement>(null)
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const library = useLibrary()
+  const settings = useDrawSettings()
+  const cap = useImageCap(api)
+  const bytes = useDrawingSize(api)
+
+  /** A drawing made from a file or a template opens in a tab of its own. */
+  async function open(doc: Parameters<typeof saveAsNew>[1], name: string): Promise<void> {
+    const made = await saveAsNew(workspace, doc, name)
+    if (made === undefined) return
+    notify('success', { message: `Created "${displayName(made)}"` })
+    onOpen(made)
+  }
+
+  useDropImport(host, { api, onImport: open })
+
+  return (
+    <>
+      <div ref={host} className="min-h-0 flex-1">
+        <DrawDocument
+          id={id}
+          className="h-full"
+          canvas={mergeCanvasProps(library, settings.canvas, cap, { onInitialize: setApi })}
+          chrome={{
+            menuExtra: (
+              <>
+                <SettingsMenuItem />
+                <ExportMenuItem onSelect={() => setExporting(true)} />
+              </>
+            ),
+            topRightExtra: <TemplateMenu onPick={(doc, name) => void open(doc, name)} />,
+            footerExtra: <SizeLabel bytes={bytes} />,
+          }}
+        />
+      </div>
+      <SettingsDialog />
+      <ExportDialog open={exporting} onOpenChange={setExporting} api={api} name={id} />
+    </>
+  )
+}

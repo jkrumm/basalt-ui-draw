@@ -1,0 +1,300 @@
+// before the DOM: the package's core (its `dist` copy for the server's tests, its `src` copy for the fs tests) captures `setTimeout`
+// when it loads, and the tests that run after this file must get the process's own, not happy-dom's. Every test file of the repo shares this one storage: basalt-ui keeps a tree's state
+// per key for the whole process.
+import { createMemoryWorkspace } from 'basalt-ui-draw/core'
+import { storage } from '../../../packages/basalt-ui-draw/tests/react/support'
+import { unregisterDom } from './setup/dom'
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import type { DrawingFile, Workspace } from 'basalt-ui-draw/core'
+import { fileURLToPath } from 'node:url'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRoute,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { BasaltProvider, routerDefaults } from 'basalt-ui/router'
+import { AppShell } from 'basalt-ui/shell'
+import { useEffect, useRef } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+
+// happy-dom has no popover API, which the tab's context menu calls
+Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
+
+// The editor is the one thing the test does not run: a stand-in that renders what the page hands it (the menu
+// entries, the top-right slot, the chrome's children) and reports a small API, as the package's own tests do.
+type Listener = (elements?: unknown[], appState?: unknown, files?: unknown) => void
+
+function FakeEditor(props: {
+  viewModeEnabled?: boolean
+  renderTopRightUI?: () => ReactNode
+  onExcalidrawAPI?: (api: unknown) => void
+  onInitialize?: (api: unknown) => void
+  children?: ReactNode
+}): ReactElement {
+  const view = props.viewModeEnabled ?? false
+  const state = useRef({ view })
+  state.current.view = view
+  const listeners = useRef(new Set<Listener>())
+  const told = useRef(view)
+  const api = useRef({
+    onChange(callback: Listener) {
+      listeners.current.add(callback)
+      return () => void listeners.current.delete(callback)
+    },
+    getAppState: () => ({
+      viewModeEnabled: state.current.view,
+      activeTool: { type: 'selection' },
+      selectedElementIds: {},
+      currentItemStrokeColor: '#000000',
+      currentItemBackgroundColor: 'transparent',
+      currentItemStrokeWidthKey: 'thin',
+      currentItemStrokeStyle: 'solid',
+      currentItemRoughness: 0,
+      currentItemOpacity: 100,
+      gridModeEnabled: false,
+    }),
+    getSceneElements: () => [],
+    getSceneElementsIncludingDeleted: () => [],
+    getFiles: () => ({}),
+    updateScene() {},
+    updateLibrary: async () => [],
+    setActiveTool() {},
+    addFiles() {},
+    isDestroyed: false,
+  })
+  const { onExcalidrawAPI, onInitialize } = props
+  useEffect(() => {
+    onExcalidrawAPI?.(api.current)
+    onInitialize?.(api.current)
+  }, [onExcalidrawAPI, onInitialize])
+  // the editor tells its listeners when view mode changes
+  useEffect(() => {
+    if (told.current === view) return
+    told.current = view
+    for (const listener of listeners.current) listener([], api.current.getAppState(), {})
+  }, [view])
+  return (
+    <div data-testid="editor">
+      {props.renderTopRightUI?.()}
+      {props.children}
+    </div>
+  )
+}
+
+const MainMenu = Object.assign(
+  ({ children }: { children?: ReactNode }) => <div role="menu">{children}</div>,
+  {
+    Item: ({ children, onSelect }: { children?: ReactNode; onSelect?: () => void }) => (
+      <button type="button" role="menuitem" onClick={onSelect}>
+        {children}
+      </button>
+    ),
+    Separator: () => null,
+    DefaultItems: { SearchMenu: () => null, Help: () => null, ChangeCanvasBackground: () => null },
+  },
+)
+const WelcomeScreen = Object.assign(() => null, {
+  Hints: { MenuHint: () => null, ToolbarHint: () => null },
+  Center: () => null,
+})
+
+const engine = {
+  Excalidraw: FakeEditor,
+  MainMenu,
+  WelcomeScreen,
+  Footer: ({ children }: { children?: ReactNode }) => <footer>{children}</footer>,
+  DefaultSidebar: () => null,
+  FONT_FAMILY: { Nunito: 6, Excalifont: 5 },
+  CaptureUpdateAction: { NEVER: 'NEVER', IMMEDIATELY: 'IMMEDIATELY', EVENTUALLY: 'EVENTUALLY' },
+  serializeAsJSON: () => '{}',
+  restoreElements: (elements: unknown) => elements,
+  reconcileElements: (local: unknown) => local,
+  exportScene: async () => new Blob(['png']),
+}
+
+// The app imports the package's built files: the editor loader is the one module replaced.
+const enginePath = fileURLToPath(
+  new URL('./canvas/engine.js', import.meta.resolve('basalt-ui-draw/react')),
+)
+const original = { ...(await import(enginePath)) }
+mock.module(enginePath, () => ({ ...original, loadEngine: async () => engine }))
+afterAll(async () => {
+  mock.module(enginePath, () => original)
+  await unregisterDom()
+})
+
+const { DrawProvider } = await import('basalt-ui-draw/react')
+const { DrawPage } = await import('../src/components/draw-page')
+const { TrashPage } = await import('../src/components/trash-page')
+const { railBlocks } = await import('../src/rail')
+const { NAV } = await import('../src/nav')
+
+const doc = (text?: string): DrawingFile => ({
+  type: 'excalidraw',
+  version: 2,
+  elements:
+    text === undefined
+      ? []
+      : [
+          {
+            id: 't1',
+            type: 'text',
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 20,
+            version: 1,
+            versionNonce: 1,
+            isDeleted: false,
+            text,
+            originalText: text,
+          } as unknown as DrawingFile['elements'][number],
+        ],
+  appState: {},
+  files: {},
+})
+
+let workspace: Workspace
+const ui = () => within(document.body)
+
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 5; i++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
+}
+
+/** Whether a width query (`max-width`, `min-width`) holds on a screen of `width` px; any other query does not. */
+function fits(query: string, width: number): boolean {
+  const max = /max-width: (\d+)px/.exec(query)?.[1]
+  const min = /min-width: (\d+)px/.exec(query)?.[1]
+  if (max === undefined && min === undefined) return false
+  return (max === undefined || width <= Number(max)) && (min === undefined || width >= Number(min))
+}
+
+/** A screen of a set width, as the phone hook and the aside's dock query ask matchMedia for it. */
+const real = window.matchMedia
+function screenOf(width: number): void {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: fits(query, width),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }) as unknown as MediaQueryList
+}
+
+describe('the web app', () => {
+  beforeEach(async () => {
+    storage.clear()
+    workspace = createMemoryWorkspace()
+    await workspace.save('plan.excalidraw', doc('quarterly roadmap'), null)
+    await workspace.save('sketch.excalidraw', doc(), null)
+    screenOf(1280)
+  })
+
+  afterEach(() => {
+    window.matchMedia = real
+    storage.clear()
+    cleanup()
+  })
+
+  /** The page inside the app's shell (its aside region is the shell's), on an in-memory router. */
+  function mountPage(): ReturnType<typeof render> {
+    const root = createRootRoute({
+      component: () => (
+        <DrawProvider workspace={workspace} storage={storage}>
+          <AppShell
+            nav={NAV}
+            brand={{ name: 'Draw' }}
+            blocks={railBlocks({ active: 'plan.excalidraw', onOpen: () => {} })}
+          >
+            <Outlet />
+          </AppShell>
+        </DrawProvider>
+      ),
+    })
+    const page = createRoute({
+      getParentRoute: () => root,
+      path: '/d/$id',
+      component: () => <DrawPage id="plan.excalidraw" onOpen={() => {}} />,
+    })
+    const router = createRouter({
+      routeTree: root.addChildren([page]),
+      history: createMemoryHistory({ initialEntries: ['/d/plan.excalidraw'] }),
+    })
+    return render(
+      <BasaltProvider link={routerDefaults().link}>
+        <RouterProvider router={router} />
+      </BasaltProvider>,
+    )
+  }
+
+  describe('/d/<id>', () => {
+    test('shows the tab strip, History, and the Settings, Templates and Export entries', async () => {
+      mountPage()
+      await settle()
+      expect(ui().getByRole('tab', { name: /plan/ })).toBeTruthy()
+      expect(ui().getByRole('button', { name: 'History' })).toBeTruthy()
+      expect(ui().getByRole('menuitem', { name: 'Canvas settings' })).toBeTruthy()
+      expect(ui().getByRole('button', { name: /Templates/ })).toBeTruthy()
+      expect(ui().getByRole('menuitem', { name: 'Export' })).toBeTruthy()
+      // a wide screen edits at once: the tools show and there is no Edit button
+      expect(ui().getByLabelText('Drawing tools')).toBeTruthy()
+      expect(ui().queryByRole('button', { name: 'Edit' })).toBeNull()
+    })
+
+    test('on a phone it opens in view mode: an Edit button and no tools', async () => {
+      screenOf(390)
+      mountPage()
+      await settle()
+      expect(ui().getByRole('button', { name: 'Edit' })).toBeTruthy()
+      expect(ui().queryByLabelText('Drawing tools')).toBeNull()
+      fireEvent.click(ui().getByRole('button', { name: 'Edit' }))
+      await settle()
+      expect(ui().getByLabelText('Drawing tools')).toBeTruthy()
+    })
+  })
+
+  describe('/trash', () => {
+    test('lists a trashed drawing with its days left and a Restore button', async () => {
+      await workspace.trash('sketch.excalidraw')
+      render(
+        <DrawProvider workspace={workspace} storage={storage}>
+          <TrashPage />
+        </DrawProvider>,
+      )
+      await waitFor(() => expect(ui().getByText('sketch')).toBeTruthy())
+      expect(ui().getByText(/30 days left/)).toBeTruthy()
+      expect(ui().getByRole('button', { name: 'Restore' })).toBeTruthy()
+      // the drawing that is not trashed is not listed
+      expect(ui().queryByText('plan')).toBeNull()
+    })
+  })
+
+  describe('search', () => {
+    test('finds a drawing by a word inside it', async () => {
+      const [search] = railBlocks({ active: undefined, onOpen: () => {} })
+      if (search?.kind !== 'custom') throw new Error('the rail has no search block')
+      render(
+        <DrawProvider workspace={workspace} storage={storage}>
+          {search.render({ height: 600, sizeClass: 'expanded' })}
+        </DrawProvider>,
+      )
+      const box = ui().getByRole('searchbox')
+      // React's change polyfill (happy-dom has no oninput) watches an input only once it has the focus
+      await act(async () => box.focus())
+      await act(async () => {
+        fireEvent.change(box, { target: { value: 'roadmap' } })
+        fireEvent.keyUp(box, { key: 'x', code: 'KeyX' })
+      })
+      await waitFor(() => expect(ui().getByRole('list', { name: 'Search results' })).toBeTruthy(), {
+        timeout: 3000,
+      })
+      expect(ui().getByText('plan')).toBeTruthy()
+      expect(ui().queryByText('sketch')).toBeNull()
+    })
+  })
+})

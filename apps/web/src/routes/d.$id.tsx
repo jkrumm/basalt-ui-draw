@@ -1,16 +1,19 @@
-import { createFileRoute, useParams } from '@tanstack/react-router'
-import { Page } from 'basalt-ui/page'
-import { DrawDocument, recordOpened } from 'basalt-ui-draw/react'
-import { useEffect } from 'react'
+import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router'
+import { DrawPage } from '../components/draw-page'
 
-function DrawingPage() {
+function DrawingRoute() {
   const { id } = useParams({ from: '/d/$id' })
-  useEffect(() => recordOpened(id), [id])
+  const navigate = useNavigate()
   return (
-    <Page fill>
-      <DrawDocument key={id} id={id} chrome={{}} className="h-full" />
-    </Page>
+    <DrawPage
+      id={id}
+      onOpen={(next) =>
+        void (next === null
+          ? navigate({ to: '/' })
+          : navigate({ to: '/d/$id', params: { id: next } }))
+      }
+    />
   )
 }
 
-export const Route = createFileRoute('/d/$id')({ component: DrawingPage })
+export const Route = createFileRoute('/d/$id')({ component: DrawingRoute })

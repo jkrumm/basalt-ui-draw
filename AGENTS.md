@@ -66,6 +66,8 @@ Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http
 `src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`. The editor's fonts are copied into the ignored `public/draw-assets` by
 `bun run fonts`, which `build` and `dev` run.
 
+`tests/mounts.test.tsx` registers its own DOM for that file alone (`tests/setup/dom.ts`) and imports `core` and the shared test `storage` before it: `bun test` runs every file in one process, and `core` captures `setTimeout` at load, so one loaded under happy-dom hangs the fs and server tests after it.
+
 ## Deploy and verify
 
 The web app is live at https://draw.basalt-ui.com on a Cloudflare Worker (`infra/`, Alchemy, stack `draw`, stage `prod`
