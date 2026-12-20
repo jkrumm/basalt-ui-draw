@@ -1,4 +1,4 @@
 project: basalt-ui-draw
 kind: Added
-body: `DrawDocument` opens a drawing in the editor and saves it by itself against the revision it was read at. `SaveStatus` shows Saved, Saving, Unsaved changes, Conflict or Not saved with the reason. A conflict opens `ConflictDialog` with Merge, Keep mine and Take theirs. Each save also stores a 640 px PNG preview through the provider's `previews`. `useAutosave` gives a host the state, `flush` and `retry`.
+body: "`DrawDocument` opens a drawing in the editor and saves it by itself against the revision it was read at. `SaveStatus` shows Saved, Saving, Unsaved changes, Conflict or Not saved with the reason. A conflict opens `ConflictDialog` with Merge, Keep mine and Take theirs. Each save also stores a 640 px PNG preview through the provider's `previews`. `useAutosave` gives a host the state, `flush` and `retry`."
 time: 2026-12-19T19:25:00.000000+01:00

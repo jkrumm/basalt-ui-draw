@@ -1,4 +1,4 @@
 project: basalt-ui-draw
 kind: Fixed
-body: `show` prints a frame's name on its line, so a search hit on a frame name shows that frame.
+body: "`show` prints a frame's name on its line, so a search hit on a frame name shows that frame."
 time: 2026-12-19T22:00:00.000000+01:00

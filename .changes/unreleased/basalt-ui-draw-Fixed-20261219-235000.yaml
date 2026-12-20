@@ -1,4 +1,4 @@
 project: basalt-ui-draw
 kind: Fixed
-body: An agent-written drawing keeps its history on open: the elements an operation adds get their fractional index at once, so the editor does not save a revision of its own.
+body: "An agent-written drawing keeps its history on open: the elements an operation adds get their fractional index at once, so the editor does not save a revision of its own."
 time: 2026-12-19T23:50:00.000000+01:00

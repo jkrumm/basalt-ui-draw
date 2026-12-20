@@ -33,9 +33,9 @@ cd "$dir"
 # The version goes into the manifest only for the pack: a run on a developer's machine leaves the tree as it was.
 keep=$(mktemp)
 cp package.json "$keep"
-# The repo's README and LICENSE are the package's; the copies leave with the script.
-trap 'cat "$keep" >package.json; rm -f "$keep" README.md LICENSE' EXIT
-cp "$root/README.md" "$root/LICENSE" .
+# The repo's README, LICENSE and NOTICE are the package's; the copies leave with the script.
+trap 'cat "$keep" >package.json; rm -f "$keep" README.md LICENSE NOTICE' EXIT
+cp "$root/README.md" "$root/LICENSE" "$root/NOTICE" .
 VERSION="$version" NAME="$name" node -e '
   const fs = require("node:fs")
   const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"))

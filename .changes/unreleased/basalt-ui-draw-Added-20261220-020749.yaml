@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: A container image, ghcr.io/jkrumm/basalt-ui-draw, serves a folder of drawings on amd64 and arm64. The package ships a NOTICE and a README with three ways to run it.
+time: 2026-12-20T02:07:49.735187+01:00

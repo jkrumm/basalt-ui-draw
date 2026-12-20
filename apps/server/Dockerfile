@@ -32,6 +32,7 @@ FROM base
 ENV NODE_ENV=production APP_ENV=prod HOST=0.0.0.0 PORT=3000 DRAW_TRUST_NETWORK=1 DRAW_DIR=/data WEB_DIR=/app/apps/web/dist
 ARG GIT_SHA=unknown
 ENV GIT_SHA=$GIT_SHA
+COPY --from=source /app/LICENSE /app/NOTICE ./
 COPY --from=deps /app/node_modules node_modules
 COPY --from=manifests /manifests/packages/basalt-ui-draw/package.json packages/basalt-ui-draw/
 COPY --from=manifests /manifests/apps/server/package.json apps/server/

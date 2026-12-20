@@ -17,7 +17,8 @@
     "src/",
     "scripts/",
     "!scripts/eval.ts",
-    "skill/"
+    "skill/",
+    "NOTICE"
   ],
   "type": "module",
   "sideEffects": [
@@ -53,6 +54,10 @@
       "import": "./dist/react/index.js"
     },
     "./styles.css": "./dist/react/styles.css"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsup && tsc --emitDeclarationOnly --declarationMap && bun scripts/copy-assets.mjs && bun scripts/build-export-page.mjs",

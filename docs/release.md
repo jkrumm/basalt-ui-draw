@@ -39,6 +39,12 @@ A lead may open with `# <title>`, a few words a user would repeat. That line is 
 to the version heading (`## 1.2.0 - 2026-12-02 — <title>`), and the GitHub release is named `v<version> — <title>`.
 A lead without one, and a release without a lead, keep the bare heading and the name `v<version>`.
 
+## Container image
+
+`release.yml` also dispatches `image.yml` on the tag, which pushes `ghcr.io/jkrumm/basalt-ui-draw:<version>` and
+`:latest` for `linux/amd64` and `linux/arm64`. `make release` does not wait for it: `gh run list --workflow image.yml`.
+A red run is dispatched again on the tag, `gh workflow run image.yml --ref <package>@<version>`.
+
 ## Publishing
 
 `release.yml` runs on master, computes the version again, requires it to be the one you typed, tags the commit,

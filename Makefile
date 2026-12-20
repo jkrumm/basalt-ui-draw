@@ -10,6 +10,7 @@ typegen: ## Install from the lockfile and emit the gitignored artifacts typechec
 
 check: typegen ## Run all local validation: typegen, then fmt check, lint, typecheck and tests (bun run pre) and the server's doctor. Non-zero on failure
 	bun packages/basalt-ui-draw/scripts/gen-library.ts --check
+	bun scripts/licences.ts --check
 	bun run pre
 	bun run --cwd apps/web build
 	bun run --cwd apps/server doctor

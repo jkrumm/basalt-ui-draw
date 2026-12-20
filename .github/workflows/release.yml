@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # the tag and the GitHub release
-      actions: write # dispatch publish.yml, read check's runs
+      actions: write # dispatch publish.yml and image.yml, read check's runs
     env:
       PACKAGE: ${{ inputs.package }}
       VERSION: ${{ inputs.version }}
@@ -71,3 +71,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run publish.yml --ref "$PACKAGE@$VERSION"
+      - name: container image from the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run image.yml --ref "$PACKAGE@$VERSION"

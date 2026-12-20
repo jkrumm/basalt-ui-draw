@@ -1,13 +1,95 @@
 # basalt-ui-draw
 
 A file-first drawing workspace around [Excalidraw](https://github.com/excalidraw/excalidraw), in the look of [basalt-ui](https://github.com/jkrumm/basalt-ui).
+One package holds a UI-free core, React parts and a CLI that agents use to read, change, lint and render a drawing; a web app and a server sit beside it.
 
-Drawings are plain `.excalidraw` files. One package gives an app three things: a UI-free core (format, patch operations, one storage interface), React parts (canvas, tree, tabs, history) and a CLI that agents use to read, change, lint and render a drawing. A web app and a server built on [basalt-server](https://github.com/jkrumm/basalt-server) sit beside it.
+## Quick start
 
-**Status:** not usable yet. The first release will be 0.1.0.
+### A folder of drawings
 
-Siblings: [basalt-ui](https://github.com/jkrumm/basalt-ui), [basalt-ui-obsidian](https://github.com/jkrumm/basalt-ui-obsidian), [basalt-server](https://github.com/jkrumm/basalt-server).
+```sh
+mkdir -p drawings
+docker run --rm -p 127.0.0.1:3000:3000 -v "$PWD/drawings:/data" ghcr.io/jkrumm/basalt-ui-draw:0.1.0
+```
 
-## License
+Open <http://127.0.0.1:3000>. There is no sign-in, so keep the port on `127.0.0.1`. The container writes as uid 1000, which on Linux needs a folder that user can write.
 
-Apache-2.0
+### Your own basalt-ui app
+
+```sh
+bun add basalt-ui-draw basalt-ui @excalidraw/excalidraw@0.18.0-0d9da45 react react-dom lucide-react
+bun node_modules/basalt-ui-draw/scripts/copy-fonts.mjs public/draw-assets
+```
+
+Tell Tailwind to read the package's parts, in the CSS file that imports `basalt-ui/tailwind.css`:
+
+```css
+@source '../node_modules/basalt-ui-draw/src';
+```
+
+```tsx
+import { createIdbWorkspace } from 'basalt-ui-draw/browser'
+import { DrawCanvas, DrawProvider } from 'basalt-ui-draw/react'
+import 'basalt-ui-draw/styles.css'
+// The basalt parts the canvas uses, named here so basalt's Vite plugin writes their styles.
+import 'basalt-ui/page'
+import 'basalt-ui/ui/skeleton'
+
+const workspace = createIdbWorkspace()
+
+export function Drawing() {
+  return (
+    <DrawProvider workspace={workspace}>
+      <div className="h-dvh">
+        <DrawCanvas />
+      </div>
+    </DrawProvider>
+  )
+}
+```
+
+Run the app and open the page that renders `<Drawing />`. `<DrawDocument id="first.excalidraw" />` in place of `DrawCanvas` loads and saves a drawing by itself.
+
+### Hosted
+
+Open <https://draw.basalt-ui.com>. Drawings stay in your browser.
+
+## CLI
+
+`bunx basalt-ui-draw --help`:
+
+```text
+basalt-ui-draw <command>: a folder of .excalidraw drawings
+  ls [folder] [--trash]                         list drawings: id, last change, elements
+  new <id> [--from <file|->]                    create a drawing, empty or from a file or stdin
+  mv <from> <to>                                move or rename a drawing
+  rm <id>                                       move a drawing to the trash, kept 30 days
+  restore <id>                                  bring back the newest trashed copy of a drawing
+  show <id> [--rev <rev>] [--raw]               print the outline of a drawing, or its file text
+  history <id>                                  list revisions, newest first: rev, time, bytes
+  search <words...> [--limit n]                 find drawings by name and text: id, element, text
+  apply <id> [<patch-file>|-] [--dry-run]       change a drawing with a JSON patch of operations
+  import <file> [<id>]                          copy in a .excalidraw or .excalidraw.md file
+  render <id> [--rev <rev>] [--as png|svg] [--scale <1-4>] [--dark] [--background <css color>|transparent] [--out <file>] [--preview]  draw a drawing as a PNG or SVG file and print its path
+  check <id>                                    lint the layout: one line per finding, exit 1 when there is one
+  mermaid <id> --from <file|->                  create a drawing from a Mermaid definition
+  login [--url <origin>] [--token -]            store a hosted instance and an access token, read from stdin or the environment
+  pull <id>|--all [--force]                     take drawings from the hosted instance
+  push <id>|--all [--force]                     send drawings to the hosted instance
+  publish <id> [--revoke]                       give a hosted drawing a read-only link, or stop sharing it
+  skill [--install [--dir <skills-dir>] [--force]]  print the agent skill, or place it in a project
+Flags: --root <dir> (else $BASALT_UI_DRAW_ROOT, else .), --format plain|json, --help
+```
+
+## Agents
+
+`basalt-ui-draw skill` prints the agent skill the package ships; `basalt-ui-draw skill --install` places it in a project.
+
+## File format
+
+Drawings are standard `.excalidraw` JSON files; the Obsidian Excalidraw plugin's `.excalidraw.md` files are import only.
+
+## Licence
+
+Apache-2.0. The package holds no font: the editor's fonts, which `copy-fonts.mjs` copies from your install, have their own licences, and their Liberation Sans is the older GPL release with a font exception (the image and the web app ship 2.1.5, OFL).
+Built on [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT, the Excalidraw authors); see [NOTICE](https://github.com/jkrumm/basalt-ui-draw/blob/master/NOTICE) for it and its fonts, and [the dependency licences](https://github.com/jkrumm/basalt-ui-draw/blob/master/docs/licences.md).

@@ -1,0 +1,82 @@
+# Licences of the production dependencies
+
+What `packages/basalt-ui-draw` and `apps/server` install in production. Written by `bun scripts/licences.ts`,
+checked by `make check`; platform builds are checked and not listed. The editor and its fonts are credited in
+[NOTICE](../NOTICE).
+
+| Package | Licence |
+|-|-|
+| @aws-sdk/checksums | Apache-2.0 |
+| @aws-sdk/client-s3 | Apache-2.0 |
+| @aws-sdk/core | Apache-2.0 |
+| @aws-sdk/credential-provider-env | Apache-2.0 |
+| @aws-sdk/credential-provider-http | Apache-2.0 |
+| @aws-sdk/credential-provider-ini | Apache-2.0 |
+| @aws-sdk/credential-provider-login | Apache-2.0 |
+| @aws-sdk/credential-provider-node | Apache-2.0 |
+| @aws-sdk/credential-provider-process | Apache-2.0 |
+| @aws-sdk/credential-provider-sso | Apache-2.0 |
+| @aws-sdk/credential-provider-web-identity | Apache-2.0 |
+| @aws-sdk/middleware-sdk-s3 | Apache-2.0 |
+| @aws-sdk/nested-clients | Apache-2.0 |
+| @aws-sdk/signature-v4-multi-region | Apache-2.0 |
+| @aws-sdk/token-providers | Apache-2.0 |
+| @aws-sdk/types | Apache-2.0 |
+| @aws-sdk/xml-builder | Apache-2.0 |
+| @aws/lambda-invoke-store | Apache-2.0 |
+| @better-auth/core | MIT |
+| @better-auth/drizzle-adapter | MIT |
+| @better-auth/kysely-adapter | MIT |
+| @better-auth/memory-adapter | MIT |
+| @better-auth/mongo-adapter | MIT |
+| @better-auth/prisma-adapter | MIT |
+| @better-auth/telemetry | MIT |
+| @better-auth/utils | MIT |
+| @better-fetch/fetch | MIT |
+| @elysia/openapi | MIT |
+| @noble/ciphers | MIT |
+| @noble/hashes | MIT |
+| @opentelemetry/api | Apache-2.0 |
+| @opentelemetry/context-async-hooks | Apache-2.0 |
+| @opentelemetry/core | Apache-2.0 |
+| @opentelemetry/exporter-logs-otlp-proto | Apache-2.0 |
+| @opentelemetry/exporter-metrics-otlp-http | Apache-2.0 |
+| @opentelemetry/exporter-metrics-otlp-proto | Apache-2.0 |
+| @opentelemetry/exporter-trace-otlp-proto | Apache-2.0 |
+| @opentelemetry/otlp-exporter-base | Apache-2.0 |
+| @opentelemetry/otlp-transformer | Apache-2.0 |
+| @opentelemetry/resources | Apache-2.0 |
+| @opentelemetry/sdk-logs | Apache-2.0 |
+| @opentelemetry/sdk-metrics | Apache-2.0 |
+| @opentelemetry/sdk-trace | Apache-2.0 |
+| @opentelemetry/semantic-conventions | Apache-2.0 |
+| @smithy/core | Apache-2.0 |
+| @smithy/credential-provider-imds | Apache-2.0 |
+| @smithy/fetch-http-handler | Apache-2.0 |
+| @smithy/node-http-handler | Apache-2.0 |
+| @smithy/signature-v4 | Apache-2.0 |
+| @smithy/types | Apache-2.0 |
+| @standard-schema/spec | MIT |
+| basalt-config | Apache-2.0 |
+| basalt-server | Apache-2.0 |
+| better-auth | MIT |
+| better-call | MIT |
+| bowser | MIT |
+| defu | MIT |
+| deuri | MIT |
+| drizzle-orm | Apache-2.0 |
+| elysia | MIT |
+| exact-mirror | MIT |
+| jose | MIT |
+| kysely | MIT |
+| lz-string | MIT |
+| memoirist | MIT |
+| minisearch | MIT |
+| nanostores | MIT |
+| openapi-types | MIT |
+| postgres | Unlicense |
+| rou3 | MIT |
+| set-cookie-parser | MIT |
+| tslib | 0BSD |
+| typebox | MIT |
+| zod | MIT |
