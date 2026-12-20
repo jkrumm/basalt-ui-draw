@@ -1,11 +1,12 @@
 # /account
 
 **Question.** A signed-in user asks what their account keeps and what can reach it: how close am I to the limits, which
-tokens work, and how do I leave. Answering figures: drawings of 200, storage of 100 MB.
+tokens work, what have I published, and how do I leave. Answering figures: drawings of 200, storage of 100 MB.
 
-**Surface.** One column, three sections: Usage (a line and a bare meter per limit), Access tokens (a client table;
-revoke is a row action behind a confirm; "New token" is the page's one primary action), Delete account (one button, the
-typed login in a dialog). Nothing shares a focus. Settings-like, so no chart and no card grid.
+**Surface.** One column, four sections: Usage (a line and a bare meter per limit), Access tokens (a client table;
+revoke is a row action behind a confirm; "New token" is the page's one primary action), Published links (a client table
+of drawing, link and publish time; revoke behind a confirm), Delete account (one button, the typed login in a dialog).
+No token records which links it made, so a write token's confirm says all links stay live. Nothing shares a focus. Settings-like, so no chart and no card grid.
 
 **Data.** Row: a token. Measures: drawings and bytes, both against a fixed limit; they do not add to each other.
 Dimensions: scope. Time: created and last used. Reference: the limits. Relationship: value against limit.

@@ -1,5 +1,6 @@
 /**
- * The account of the signed-in user: what it keeps against its limits, its access tokens, and its removal. The page
+ * The account of the signed-in user: what it keeps against its limits, its access tokens, its published links, and
+ * its removal. The page
  * plan is docs/design/account.md.
  */
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -31,6 +32,8 @@ import { authClient } from '../lib/auth-client'
 import { createToken, revokeToken, tokensQuery, usageQuery } from '../queries/account'
 import type { Scope, Token } from '../queries/account'
 import { sessionQuery } from '../queries/session'
+import { sharesQuery, stopSharing } from '../queries/share'
+import type { Share } from '../queries/share'
 import { continueWithGitHub } from './SignIn'
 
 export function AccountPage() {
@@ -59,6 +62,9 @@ export function AccountPage() {
       </Section>
       <Section title="Access tokens">
         <Tokens onNewToken={() => setCreating(true)} />
+      </Section>
+      <Section title="Published links">
+        <PublishedLinks />
       </Section>
       <Section title="Delete account">
         <DeleteAccount login={user.login} />
@@ -143,32 +149,98 @@ function Tokens({ onNewToken }: { onNewToken: () => void }) {
   return (
     <>
       <DataTable table={table} />
-      <AlertDialog
+      <ConfirmRevoke
         open={revoking !== null}
-        onOpenChange={(open) => {
-          if (!open) setRevoking(null)
-        }}
-      >
-        <AlertDialogContent
-          title={`Revoke "${revoking?.name ?? ''}"?`}
-          description="Whatever uses this token stops working at once."
-        >
-          <div className="flex flex-wrap justify-end gap-2">
-            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-            <DialogClose
-              render={
-                <Button
-                  variant="danger"
-                  onClick={() => revoking !== null && revoke.mutate(revoking.id)}
-                />
-              }
-            >
-              <Trash2 />
-              Revoke
-            </DialogClose>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`Revoke "${revoking?.name ?? ''}"?`}
+        description={
+          revoking?.scope === 'write'
+            ? 'Whatever uses this token stops working at once. Published links stay live, also those it made: revoke them under Published links.'
+            : 'Whatever uses this token stops working at once.'
+        }
+        onConfirm={() => revoking !== null && revoke.mutate(revoking.id)}
+        onClose={() => setRevoking(null)}
+      />
+    </>
+  )
+}
+
+function ConfirmRevoke({
+  open,
+  title,
+  description,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean
+  title: string
+  description: string
+  onConfirm: () => void
+  onClose: () => void
+}) {
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
+      <AlertDialogContent title={title} description={description}>
+        <div className="flex flex-wrap justify-end gap-2">
+          <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
+          <DialogClose render={<Button variant="danger" onClick={onConfirm} />}>
+            <Trash2 />
+            Revoke
+          </DialogClose>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+type PublishedLink = Share & { name: string }
+
+/** The drawing's path without the extension: two drawings of one name sit in two folders. */
+const named = (shares: Share[]): PublishedLink[] =>
+  shares.map((share) => ({ ...share, name: share.drawingId.replace(/\.excalidraw$/, '') }))
+
+const linkColumn = col<PublishedLink>()
+
+function PublishedLinks() {
+  const queryClient = useQueryClient()
+  const links = shotState(useQuery({ ...sharesQuery, select: named }))
+  const [revoking, setRevoking] = useState<PublishedLink | null>(null)
+  const revoke = useMutation({
+    mutationFn: stopSharing,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesQuery.queryKey }),
+    onError: (error) => void notify('error', { message: error.message }),
+  })
+  const table = useDataTable({
+    id: 'account-links',
+    label: 'Published links',
+    columns: [
+      linkColumn.entity('name', { header: 'Drawing' }),
+      linkColumn.link('url', { header: 'Link', label: () => 'Open' }),
+      linkColumn.relativeTime('updatedAt', { header: 'Published' }),
+      linkColumn.actions([
+        { id: 'revoke', label: 'Revoke', run: (row: PublishedLink) => setRevoking(row) },
+      ]),
+    ],
+    data: links.data,
+    phase: links,
+    getRowId: (row) => row.id,
+    mode: { kind: 'client' },
+    empty: { cause: 'No published link. Open a drawing and use Share to make one.' },
+  })
+  return (
+    <>
+      <DataTable table={table} />
+      <ConfirmRevoke
+        open={revoking !== null}
+        title={`Revoke the link to "${revoking?.name ?? ''}"?`}
+        description="The link stops working at once. Publishing the drawing again makes a new one."
+        onConfirm={() => revoking !== null && revoke.mutate(revoking.id)}
+        onClose={() => setRevoking(null)}
+      />
     </>
   )
 }
