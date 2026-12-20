@@ -151,13 +151,14 @@ const pushOne: Step = async ({ local, hosted, state, force, all }, id) => {
   const changed = new CliError(`hosted copy changed: run basalt-ui-draw pull ${id}`)
 
   let result = await hosted.save(id, mine.doc, base).catch(notFoundAsNull)
+  let pushed = base !== mine.rev
   if (result === null) {
     if (!force) {
       throw new CliError(`hosted copy was removed: run basalt-ui-draw push ${id} --force`)
     }
     result = await hosted.save(id, mine.doc, null)
+    pushed = true
   }
-  let pushed = base !== mine.rev
   if (!result.ok) {
     // The same content on both sides is in sync, whatever the base was.
     pushed = result.conflict.rev !== mine.rev

@@ -259,6 +259,10 @@ describe('pull and push', () => {
     expect((await run(['push', ID])).exit).toBe(1)
     expect((await run(['push', ID, '--force'])).exit).toBe(0)
     expect(xOf((await hosted.read(ID)).doc)).toBe(500)
+
+    // Unchanged since the last sync and still written: the hosted copy is gone.
+    await hosted.trash(ID)
+    expect((await run(['push', ID, '--force'])).stdout).toBe(`pushed ${ID}\n`)
   })
 
   test('a missing drawing exits 4, an id beside --all 2', async () => {
