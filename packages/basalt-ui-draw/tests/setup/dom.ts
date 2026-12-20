@@ -18,6 +18,7 @@
  */
 import { afterEach } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { WAIT_MS } from './budget'
 
 GlobalRegistrator.register()
 
@@ -65,7 +66,9 @@ for (const prop of ['offsetHeight', 'clientHeight'] as const) {
   })
 }
 
-const { cleanup } = await import('@testing-library/react')
+const { cleanup, configure } = await import('@testing-library/react')
+
+configure({ asyncUtilTimeout: WAIT_MS })
 
 afterEach(() => {
   cleanup()

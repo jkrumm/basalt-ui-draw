@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bu
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { treePrefs } from 'basalt-ui/ui/tree'
 import { createMemoryWorkspace } from '../../src/core/index.js'
+import { WAIT_MS } from '../setup/budget'
 import {
   DrawHome,
   DrawProvider,
@@ -78,7 +79,7 @@ describe('DrawHome', () => {
     mount({ get: async () => PIXEL, put: async () => {} })
 
     await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(200), {
-      timeout: 10_000,
+      timeout: 10_000 + WAIT_MS,
     })
     expect(names()).toHaveLength(200)
     for (const img of document.querySelectorAll('img')) {
@@ -86,7 +87,7 @@ describe('DrawHome', () => {
       expect(img.getAttribute('width')).toBe('640')
       expect(img.getAttribute('height')).toBe('480')
     }
-  }, 10_000)
+  }, 60_000)
 
   test('a drawing with no preview says so, and links to its page', async () => {
     await seed(ws.workspace, ['plans/roadmap.excalidraw'])

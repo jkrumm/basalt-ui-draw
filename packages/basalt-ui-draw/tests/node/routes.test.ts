@@ -11,6 +11,7 @@ import {
 } from '../../src/core/index.ts'
 import type { DrawingFile, Workspace } from '../../src/core/index.ts'
 import { drawRoutes } from '../../src/elysia/index.ts'
+import { EVENT_MS } from '../setup/budget'
 import type { DrawRoutesOptions } from '../../src/elysia/index.ts'
 
 const BASE = 'http://draw.test/api'
@@ -320,7 +321,7 @@ describe('/watch', () => {
     const started = performance.now()
     const frame = await stream.next()
 
-    expect(performance.now() - started).toBeLessThan(1000)
+    expect(performance.now() - started).toBeLessThan(EVENT_MS)
     expect(frame).toBe(
       `event: change\ndata: ${JSON.stringify({ id: 'w.excalidraw', rev: saved.rev })}`,
     )

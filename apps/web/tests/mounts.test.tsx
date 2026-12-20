@@ -4,6 +4,7 @@
 import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import { storage } from '../../../packages/basalt-ui-draw/tests/react/support'
 import { registerDom, unregisterDom } from './setup/dom'
+import { WAIT_MS } from '../../../packages/basalt-ui-draw/tests/setup/budget'
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { DrawingFile, Workspace } from 'basalt-ui-draw/core'
@@ -303,7 +304,7 @@ describe('the web app', () => {
         fireEvent.keyUp(box, { key: 'x', code: 'KeyX' })
       })
       await waitFor(() => expect(ui().getByRole('list', { name: 'Search results' })).toBeTruthy(), {
-        timeout: 3000,
+        timeout: WAIT_MS,
       })
       expect(ui().getByText('plan')).toBeTruthy()
       expect(ui().queryByText('sketch')).toBeNull()

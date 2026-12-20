@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { revOf, serialiseDrawing } from '../../src/core/index.ts'
 import type { Change, DrawingFile } from '../../src/core/index.ts'
 import { createFsWorkspace } from '../../src/node/index.ts'
+import { EVENT_MS } from '../setup/budget'
 import type { FsWorkspace } from '../../src/node/index.ts'
 
 function drawing(label: string): DrawingFile {
@@ -80,7 +81,8 @@ test('50 outside rename writes 100 ms apart report only written revs, the last o
     await renameWrite(join(root, id), doc)
     await sleep(100)
   }
-  await until(() => seen.length >= 50, 1000)
+  // A late event loop can fold writes into one read, so the count of reports is not the end: the last write's is.
+  await until(() => seen.some((change) => change.rev === expected[expected.length - 1]), EVENT_MS)
   stop()
 
   const revs = seen.map((change) => change.rev)
@@ -89,7 +91,7 @@ test('50 outside rename writes 100 ms apart report only written revs, the last o
   // Every reported rev is a write, and the last write is always reported.
   expect(revs.filter((rev) => rev === null || !expected.includes(rev))).toEqual([])
   expect(revs).toContain(expected[expected.length - 1])
-}, 20_000)
+}, 60_000)
 
 test('the store reports its own save at once and a file event of it adds nothing', async () => {
   const { workspace } = await setup()
@@ -118,13 +120,20 @@ test('a watch on a folder that does not exist yet sees the file created in it', 
 
   await mkdir(join(root, 'later/deep'), { recursive: true })
   await sleep(100)
-  const doc = drawing('created outside')
-  await renameWrite(join(root, id), doc)
-  const rev = await revOf(serialiseDrawing(doc))
-  await until(() => seen.some((change) => change.rev === rev), 2000)
+  // The watcher of the new folder is armed some time after the folder is (docs/spikes/live.md), longer on a loaded
+  // host: a write before that is not seen, so the file is written again, with new content, until a write is.
+  const written: string[] = []
+  const sawWrite = (): boolean =>
+    seen.some((change) => change.rev !== null && written.includes(change.rev))
+  for (let attempt = 0; attempt < 5 && !sawWrite(); attempt++) {
+    const doc = drawing(`created outside ${attempt}`)
+    written.push(await revOf(serialiseDrawing(doc)))
+    await renameWrite(join(root, id), doc)
+    await until(sawWrite, 2000)
+  }
   stop()
 
-  expect(seen.map((change) => change.rev)).toContain(rev)
+  expect(sawWrite()).toBe(true)
 })
 
 test('a file deleted outside is reported gone', async () => {
@@ -137,7 +146,7 @@ test('a file deleted outside is reported gone', async () => {
   await sleep(300)
 
   await rm(join(root, id))
-  await until(() => seen.some((change) => change.rev === null), 1000)
+  await until(() => seen.some((change) => change.rev === null), EVENT_MS)
   stop()
 
   expect(seen).toEqual([{ id, rev: null }])

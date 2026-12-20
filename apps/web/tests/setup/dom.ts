@@ -9,6 +9,7 @@
  */
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { unstable_IdlePriority, unstable_scheduleCallback } from 'scheduler'
+import { WAIT_MS } from '../../../../packages/basalt-ui-draw/tests/setup/budget'
 
 /** Registers the DOM; a test file that runs after another one unregistered it calls this again. */
 export function registerDom(): void {
@@ -61,7 +62,9 @@ export function registerDom(): void {
 
 registerDom()
 
-const { cleanup } = await import('@testing-library/react')
+const { cleanup, configure } = await import('@testing-library/react')
+
+configure({ asyncUtilTimeout: WAIT_MS })
 
 /** Gives the process its own globals back. */
 export async function unregisterDom(): Promise<void> {

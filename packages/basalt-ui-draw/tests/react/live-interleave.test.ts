@@ -8,6 +8,7 @@ import { createElement } from 'react'
 import { applyOps } from '../../src/core/index.js'
 import type { DrawingElement, DrawingFile, DrawingOp } from '../../src/core/index.js'
 import type { SaveEngine, UseAutosave } from '../../src/react/save/use-autosave.js'
+import { EVENT_MS } from '../setup/budget'
 import { Host, ID, ManualClock, docOf, fakeApi, seeded } from './save-support.js'
 
 const STROKES = 100
@@ -50,9 +51,9 @@ const rectangle = (id: string, x: number): DrawingOp => ({
 })
 
 async function until(done: () => boolean): Promise<void> {
-  const deadline = performance.now() + 2000
+  const deadline = performance.now() + EVENT_MS
   while (!done()) {
-    if (performance.now() > deadline) throw new Error('not within 2000 ms')
+    if (performance.now() > deadline) throw new Error(`not within ${EVENT_MS} ms`)
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   }
 }
