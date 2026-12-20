@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: The rail's search field is named by its aria-label, so the rail shows one "Search" word above the field instead of two.
+time: 2026-12-20T02:00:00.000000+01:00

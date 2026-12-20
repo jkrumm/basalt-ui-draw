@@ -3,7 +3,7 @@
 
 import { Search } from 'lucide-react'
 import { useControl } from 'basalt-ui'
-import { FormField, useLocalControl } from 'basalt-ui/controls'
+import { useLocalControl } from 'basalt-ui/controls'
 import { DividedItem, DividedList, EmptyState } from 'basalt-ui/page'
 import { Input } from 'basalt-ui/ui/input'
 import { Pressable } from 'basalt-ui/ui/button'
@@ -87,18 +87,16 @@ export function DrawSearch(props: DrawSearchProps): ReactElement {
 
   return (
     <div role="search" className="flex flex-col gap-2">
-      <FormField label="Search" control={control}>
-        {(bind) => (
-          <Input
-            {...bind}
-            type="search"
-            autoComplete="off"
-            placeholder={placeholder}
-            start={Search}
-            onKeyDown={onKeyDown}
-          />
-        )}
-      </FormField>
+      <Input
+        type="search"
+        aria-label="Search drawings"
+        autoComplete="off"
+        placeholder={placeholder}
+        start={Search}
+        value={query}
+        onValueChange={setQuery}
+        onKeyDown={onKeyDown}
+      />
       {indexing !== null && (
         <p role="status" className="text-muted-foreground">
           Indexing {indexing} {indexing === 1 ? 'drawing' : 'drawings'}
