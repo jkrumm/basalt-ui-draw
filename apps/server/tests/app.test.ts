@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import type { Auth } from '../src/auth/service.ts'
 import { createApp, createHostedApp } from '../src/http/app.ts'
 import { OPENAPI_INFO } from '../src/http/openapi.ts'
+import type { ShareService } from '../src/share/service.ts'
 import type { TokenService } from '../src/tokens/service.ts'
 
 const COMMITTED = fileURLToPath(new URL('../openapi.json', import.meta.url))
@@ -126,6 +127,8 @@ const hosted = () =>
     origin: 'https://draw.example.com',
     signup: 'allowlist',
     workspaceFor: () => createMemoryWorkspace(),
+    shares: {} as ShareService,
+    log: { warn: () => {} },
   })
 
 test('openapi: /api/openapi.json equals the committed document', async () => {

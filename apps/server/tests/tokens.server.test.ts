@@ -16,6 +16,7 @@ import { createDatabase } from '../src/db/client.ts'
 import type { Database } from '../src/db/client.ts'
 import { accessToken } from '../src/db/token-schema.ts'
 import { createHostedApp } from '../src/http/app.ts'
+import type { ShareService } from '../src/share/service.ts'
 import { createTokenService, purgeAccount } from '../src/tokens/service.ts'
 import type { TokenService } from '../src/tokens/service.ts'
 
@@ -51,6 +52,8 @@ beforeAll(async () => {
   })
   tokens = createTokenService({ db: store.db, clock: () => now })
   app = createHostedApp({
+    shares: {} as ShareService,
+    log: { warn: () => {} },
     health: createHealth('test'),
     webDir: '/nonexistent',
     report: () => {},

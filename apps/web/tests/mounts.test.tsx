@@ -16,6 +16,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BasaltProvider, routerDefaults } from 'basalt-ui/router'
 import { AppShell } from 'basalt-ui/shell'
 import { useEffect, useRef } from 'react'
@@ -226,9 +227,11 @@ describe('the web app', () => {
       history: createMemoryHistory({ initialEntries: ['/d/plan.excalidraw'] }),
     })
     return render(
-      <BasaltProvider link={routerDefaults().link}>
-        <RouterProvider router={router} />
-      </BasaltProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <BasaltProvider link={routerDefaults().link}>
+          <RouterProvider router={router} />
+        </BasaltProvider>
+      </QueryClientProvider>,
     )
   }
 

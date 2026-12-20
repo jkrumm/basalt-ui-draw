@@ -15,6 +15,7 @@ import * as schema from '../src/db/auth-schema.ts'
 import { createDatabase } from '../src/db/client.ts'
 import type { Database } from '../src/db/client.ts'
 import { createHostedApp } from '../src/http/app.ts'
+import type { ShareService } from '../src/share/service.ts'
 import { createTokenService } from '../src/tokens/service.ts'
 
 const ORIGIN = 'https://draw.example.com'
@@ -54,6 +55,8 @@ beforeAll(async () => {
     },
   })
   app = createHostedApp({
+    shares: {} as ShareService,
+    log: { warn: () => {} },
     health: createHealth('test'),
     webDir: '/nonexistent',
     report: (error) => reported.push(String(error)),

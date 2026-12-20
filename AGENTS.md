@@ -29,7 +29,7 @@ the trash go to `<folder>/.draw`. `src/core/env.ts` lists every variable; `src/m
 
 **Hosted mode** (`DRAW_MODE=hosted`) is Better Auth over Postgres, schema `basalt_ui_draw`: GitHub sign-in only, no
 password and no mail. `src/auth/guard.ts` requires a session or an access token on every `/api` path except `/api/auth/*`,
-`/api/config`, `/api/health` and `/api/openapi.json`. `src/store` keeps an account's drawings: a row per drawing and per revision
+`/api/config`, `/api/health`, `/api/openapi.json` and `/api/s/*`. `src/store` keeps an account's drawings: a row per drawing and per revision
 in Postgres, and each revision's scene as an immutable object in an S3-compatible bucket, under `S3_PREFIX`.
 
 - A save is decided by one compare-and-set on the row's rev. The object goes in first, under a fresh key, and is
@@ -42,8 +42,11 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
   a revision of that drawing has the rev or scene hash, so the kept history bounds previews.
 - `watch` is per process: a second instance during a rollout does not see the first's writes.
 
-- The guard refuses an access token (`src/tokens`) on `/api/auth/*` and `/api/account/*`: a route only a signed-in
-  person may call goes under one of the two.
+- The guard refuses an access token (`src/tokens`) on `/api/auth/*`, `/api/account/*`, `/api/share` and
+  `/api/shares*`: a route only a signed-in person may call goes under one of them (`SESSION_PATHS`).
+- Publishing (`src/share`, [apps/server/docs/share.md](apps/server/docs/share.md)): a snapshot is its own object under
+  `shares/`, never `drawings/`. Its sweep (03:20 UTC) keeps only what a live link names. A malformed, unknown and
+  revoked id are one 404, so nothing may answer them apart.
 - `githubLogin` decides who may come in, and Better Auth keeps a mapped profile value only for a writable field: its
   client routes are closed in `disabledPaths` instead. A new route that writes a user belongs there.
 - Better Auth's routes are registered as `GET` and `POST`: an `.all` route loses a `GET` to the web build's `/*`.
@@ -62,7 +65,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 
 ## Web app (`apps/web`)
 
-Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http,elysia,node}`. Vite aliases the package to its
+Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http,elysia,node}`. Its only server calls are
+publishing's (`src/queries/share.ts`: `/d/<id>`'s Share shows when `/api/me` answers, and `/s/<id>` reads a snapshot). Vite aliases the package to its
 `src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`. The editor's fonts are copied into the ignored `public/draw-assets` by
 `bun run fonts`, which `build` and `dev` run.
 

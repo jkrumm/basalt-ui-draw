@@ -1,6 +1,6 @@
 /**
- * Hosted mode: GitHub accounts and the rows of their drawings in Postgres, the scenes and previews in the bucket, and
- * the daily sweep.
+ * Hosted mode: GitHub accounts and the rows of their drawings in Postgres, the scenes, previews and published
+ * snapshots in the bucket, and the daily sweeps.
  */
 import { problemResponse } from 'basalt-server/elysia'
 import type { Lifecycle } from 'basalt-server/lifecycle'
@@ -11,6 +11,8 @@ import { createAllowlist, createAuth } from '../auth/service.ts'
 import type { HostedEnv } from '../core/env.ts'
 import { createDatabase } from '../db/client.ts'
 import type { HostedAppDeps } from '../http/app.ts'
+import { createShareService, purgeShares } from '../share/service.ts'
+import { startShareSweep } from '../share/sweep.ts'
 import { createS3ObjectStore } from '../store/object-store.ts'
 import { createServerPreviews } from '../store/previews.ts'
 import { purgeAccount as purgeStore } from '../store/quota.ts'
@@ -20,7 +22,15 @@ import { createTokenService, purgeAccount as purgeTokens } from '../tokens/servi
 
 export type HostedMode = Pick<
   HostedAppDeps,
-  'auth' | 'isAllowed' | 'origin' | 'signup' | 'tokens' | 'workspaceFor' | 'previewsFor'
+  | 'auth'
+  | 'isAllowed'
+  | 'origin'
+  | 'signup'
+  | 'tokens'
+  | 'workspaceFor'
+  | 'previewsFor'
+  | 'shares'
+  | 'log'
 > & {
   /** Waits for a run under way; before `close` in the drain */
   stopSchedules(): Promise<void>
@@ -53,6 +63,7 @@ export async function bootHosted(
   const store = { db: database.db, objects }
   registerPurger((accountId) => purgeStore(store, accountId))
   registerPurger((accountId) => purgeTokens(database.db, accountId))
+  registerPurger((accountId) => purgeShares(store, accountId))
   const isAllowed = createAllowlist(env.signupMode, env.signupAllowlist)
   const auth = createAuth({
     db: database.db,
@@ -68,20 +79,25 @@ export async function bootHosted(
   })
   // A wrong option fails the boot, not the first sign-in.
   await lifecycle.boot('auth', () => auth.$context)
-  const sweeping = await lifecycle.boot('schedules', () =>
+  const sweeping = await lifecycle.boot('schedules', () => [
     startSweep({ ...store, clock: Date.now }, log),
-  )
+    startShareSweep({ ...store, clock: Date.now }, log),
+  ])
   return {
     auth,
     isAllowed,
     origin: env.authUrl,
     signup: env.signupMode,
     tokens: createTokenService({ db: database.db, clock: Date.now }),
+    shares: createShareService({ ...store, clock: Date.now }),
+    log,
     workspaceFor: (request) =>
       createServerWorkspace({ ...store, accountId: accountOf(request), clock: Date.now }),
     previewsFor: (request) =>
       createServerPreviews({ db: database.db, objects, accountId: accountOf(request) }),
-    stopSchedules: () => sweeping.stop(),
+    stopSchedules: async () => {
+      await Promise.all(sweeping.map((job) => job.stop()))
+    },
     close: () => database.close(),
   }
 }

@@ -2,11 +2,12 @@
  * The page of one drawing: the tab strip over the document, the History aside beside it and the parts that sit
  * in the editor (library, settings, image cap, drop import, size label, and the Settings, Templates and Export
  * entries). The route loads this module lazily, so the other routes carry none of it. The route is the truth of
- * which drawing shows: `onOpen` asks it to navigate.
+ * which drawing shows: `onOpen` asks it to navigate. A signed-in user also gets Share.
  */
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { notify } from 'basalt-ui'
 import { Page, PageBar } from 'basalt-ui/page'
+import type { PageAction } from 'basalt-ui/page'
 import {
   DrawDocument,
   DrawTabs,
@@ -28,9 +29,12 @@ import {
   useLibrary,
 } from 'basalt-ui-draw/react'
 import type { DrawingId } from 'basalt-ui-draw/core'
-import { History } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { History, Share2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { saveAsNew } from '../lib/new-drawing'
+import { signedInQuery } from '../queries/share'
+import { ShareDialog } from './ShareDialog'
 
 export interface DrawPageProps {
   id: DrawingId
@@ -40,19 +44,26 @@ export interface DrawPageProps {
 
 export function DrawPage({ id, onOpen }: DrawPageProps) {
   const [history, setHistory] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const signedIn = useQuery(signedInQuery).data === true
   useEffect(() => recordOpened(id), [id])
+  const historyAction: PageAction = {
+    id: 'history',
+    label: 'History',
+    icon: History,
+    onClick: () => setHistory((open) => !open),
+  }
+  const shareAction: PageAction = {
+    id: 'share',
+    label: 'Share',
+    icon: Share2,
+    onClick: () => setSharing(true),
+  }
   return (
     <Page fill>
       <PageBar
         title={displayName(id)}
-        actions={[
-          {
-            id: 'history',
-            label: 'History',
-            icon: History,
-            onClick: () => setHistory((open) => !open),
-          },
-        ]}
+        actions={signedIn ? [historyAction, shareAction] : [historyAction]}
       />
       <div className="flex h-full min-h-0 flex-col gap-2">
         <DrawTabs activeId={id} onActiveChange={onOpen} />
@@ -60,6 +71,7 @@ export function DrawPage({ id, onOpen }: DrawPageProps) {
         <OpenDrawing key={id} id={id} onOpen={onOpen} />
       </div>
       {history && <RevisionPanel id={id} />}
+      {signedIn && <ShareDialog key={id} id={id} open={sharing} onOpenChange={setSharing} />}
     </Page>
   )
 }

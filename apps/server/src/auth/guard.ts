@@ -1,7 +1,7 @@
 /**
  * The door of hosted mode: every `/api` path needs a session or an access token unless it is listed as public, a write
  * sent by a browser must come from the public origin, and a login removed from the allowlist is refused on its next
- * request. A token never opens the sign-in routes or the account's own, and a read token only reads. The app's own, as
+ * request. A token never opens the sign-in routes, the account's own or publishing, and a read token only reads. The app's own, as
  * basalt-server's `bearer` asks synchronously and a session or a token is a database row.
  */
 import { problemResponse } from 'basalt-server/elysia'
@@ -26,6 +26,8 @@ export type SessionGuardOptions = {
 
 const PUBLIC_PATHS = new Set(['/api/config', '/api/health', '/api/openapi.json'])
 const AUTH_PREFIX = '/api/auth/'
+/** A published snapshot and its report route, for anyone with the link */
+const SHARED_PREFIX = '/api/s/'
 const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']
 const READS = ['GET', 'HEAD']
 /** Only this app's tokens; any other `Authorization` is ignored and the cookie decides. */
@@ -38,12 +40,20 @@ export const userOf = (request: Request): User | undefined => users.get(request)
 
 function guarded(path: string): boolean {
   if (path !== '/api' && !path.startsWith('/api/')) return false
-  return !PUBLIC_PATHS.has(path) && !path.startsWith(AUTH_PREFIX)
+  return !PUBLIC_PATHS.has(path) && !path.startsWith(AUTH_PREFIX) && !path.startsWith(SHARED_PREFIX)
 }
 
-/** Where a token is refused: the sign-in routes and the account's own, its tokens and its deletion among them. */
+const SESSION_PATHS = ['/api/account', '/api/share', '/api/shares']
+
+/**
+ * Where a token is refused: the sign-in routes, the account's own (its tokens and its deletion among them) and the
+ * publishing of a drawing.
+ */
 function sessionOnly(path: string): boolean {
-  return path.startsWith(AUTH_PREFIX) || path === '/api/account' || path.startsWith('/api/account/')
+  return (
+    path.startsWith(AUTH_PREFIX) ||
+    SESSION_PATHS.some((owned) => path === owned || path.startsWith(`${owned}/`))
+  )
 }
 
 export function sessionGuard(options: SessionGuardOptions) {

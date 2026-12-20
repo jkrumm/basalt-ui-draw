@@ -12,6 +12,8 @@ import { sessionGuard } from '../auth/guard.ts'
 import type { SessionGuardOptions } from '../auth/guard.ts'
 import { authRoutes } from '../auth/index.ts'
 import type { SignupMode } from '../auth/service.ts'
+import { shareRoutes } from '../share/index.ts'
+import type { ShareRoutesOptions } from '../share/index.ts'
 import { tokenRoutes } from '../tokens/index.ts'
 import type { TokenService } from '../tokens/service.ts'
 import { localGuard } from './guard.ts'
@@ -35,7 +37,8 @@ export type AppDeps = CommonDeps &
 
 export type HostedAppDeps = CommonDeps &
   SessionGuardOptions &
-  Pick<DrawRoutesOptions, 'workspaceFor' | 'previewsFor'> & {
+  Pick<DrawRoutesOptions, 'workspaceFor' | 'previewsFor'> &
+  Pick<ShareRoutesOptions, 'shares' | 'log'> & {
     readonly signup: SignupMode
     readonly tokens: TokenService
   }
@@ -61,6 +64,7 @@ export function createHostedApp(deps: HostedAppDeps) {
     .use(healthRoutes(deps.health))
     .use(authRoutes(deps))
     .use(tokenRoutes(deps.tokens))
+    .use(shareRoutes({ ...deps, workspaceFor }))
     .use(drawRoutes({ workspaceFor, ...(previewsFor && { previewsFor }) }))
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }
