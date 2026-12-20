@@ -7,6 +7,7 @@ import { EmptyState } from 'basalt-ui/page'
 import { Skeleton } from 'basalt-ui/ui/skeleton'
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
+import { WorkspaceError } from '../core/index.js'
 import type { DrawingFile, DrawingId, Rev } from '../core/index.js'
 import { mergeCanvasProps } from './canvas/extensions.js'
 import type { CanvasProps } from './canvas/extensions.js'
@@ -31,7 +32,27 @@ export interface DrawDocumentProps {
   className?: string | undefined
 }
 
-type Load = { status: 'failed'; message: string } | { status: 'ready'; doc: DrawingFile; rev: Rev }
+type Load =
+  | { status: 'failed'; message: string; missing: boolean }
+  | { status: 'ready'; doc: DrawingFile; rev: Rev }
+
+/** One object, so a host that stores the state does not render again for the same answer. */
+const CLOSED: SaveState = { kind: 'closed' }
+
+/** The room basalt's toolbar takes at the top of the canvas; `ui` measures only the editor's own parts. */
+const CHROME_TOP = 80
+
+/** Shows every element of the drawing that opened: zooms out as far as it takes, never past 100 %. */
+function showAll(api: ExcalidrawImperativeAPI, chrome: boolean): void {
+  const target = api.getSceneElements()
+  if (target.length === 0) return
+  api.setViewport({
+    target,
+    fit: 'scale-down',
+    animation: false,
+    offsets: { ui: true, ...(chrome && { top: CHROME_TOP }) },
+  })
+}
 
 /** A read belongs to one `id` and attempt; a read of another is no answer yet. */
 type Read = Load & { key: string }
@@ -51,7 +72,8 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
         if (live) setRead({ key, status: 'ready', doc, rev })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        if (live) setRead({ key, status: 'failed', message })
+        const missing = error instanceof WorkspaceError && error.code === 'not-found'
+        if (live) setRead({ key, status: 'failed', message, missing })
       }
     })()
     return () => {
@@ -70,6 +92,12 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
     })
   }, [failed, id])
 
+  // a drawing that is not open has no save state to show
+  const open = load?.status === 'ready'
+  useEffect(() => {
+    if (!open) onStatus?.(CLOSED)
+  }, [open, onStatus])
+
   if (load === null) return <Skeleton height="100%" aria-busy="true" />
   if (load.status === 'failed') {
     return (
@@ -78,7 +106,10 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
         bare
         title="The drawing did not open"
         cause={load.message}
-        action={{ label: 'Retry', onClick: () => setAttempt(attempt + 1) }}
+        // asking again cannot find a drawing that is not there
+        {...(!load.missing && {
+          action: { label: 'Retry', onClick: () => setAttempt(attempt + 1) },
+        })}
       />
     )
   }
@@ -139,6 +170,8 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
         initialData={doc as unknown as ExcalidrawProps['initialData']}
         onApi={setApi}
         excalidrawProps={mergeCanvasProps(
+          // first, so a host that sets its own view in `onInitialize` wins
+          { onInitialize: (editor) => showAll(editor, chrome !== undefined) },
           canvas ?? {},
           { onInitialize: setInitialised },
           ownViewMode ? {} : phone.canvas,

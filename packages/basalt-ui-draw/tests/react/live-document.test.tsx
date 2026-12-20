@@ -4,6 +4,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import type { ReactElement } from 'react'
 import { DrawProvider } from '../../src/react/DrawProvider.js'
+import type { SaveState } from '../../src/react/save/use-autosave.js'
 import { ID, docOf, el, fakeApi, fakeEngine, seeded } from './save-support.js'
 import { storage } from './support.js'
 
@@ -69,5 +70,41 @@ describe('DrawDocument live view', () => {
     await settle()
     expect(scenes).toBe(1)
     expect(editor.elements().map((e) => e.id)).toEqual(['agent'])
+  })
+
+  test('a drawing with elements is fitted once the editor loaded it, never past 100 %', async () => {
+    const { inner, rev } = await seeded()
+    await inner.save(ID, docOf(el('far', { x: 4000 })), rev)
+    editor.edit([el('far', { x: 4000 })])
+    editor.views.length = 0
+    const view = render(
+      <DrawProvider workspace={inner} storage={storage}>
+        <DrawDocument id={ID} />
+      </DrawProvider>,
+    )
+    await waitFor(() => expect(view.queryByTestId('editor')).not.toBeNull())
+    await act(async () => initialize?.())
+    expect(editor.views).toEqual([
+      {
+        target: editor.elements(),
+        fit: 'scale-down',
+        animation: false,
+        offsets: { ui: true },
+      },
+    ])
+  })
+
+  test('a drawing that is not there reports no save state and offers no Retry', async () => {
+    const { inner } = await seeded()
+    const states: string[] = []
+    const onStatus = (state: SaveState): void => void states.push(state.kind)
+    const view = render(
+      <DrawProvider workspace={inner} storage={storage}>
+        <DrawDocument id="nowhere.excalidraw" onStatus={onStatus} />
+      </DrawProvider>,
+    )
+    await waitFor(() => expect(view.queryByText('The drawing did not open')).not.toBeNull())
+    expect(states).toEqual(['closed'])
+    expect(view.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 })

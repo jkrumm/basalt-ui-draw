@@ -16,11 +16,19 @@ const workspace = createMemoryWorkspace()
 const empty: DrawingFile = { type: 'excalidraw', version: 2, elements: [], appState: {}, files: {} }
 // `&background=<colour>` seeds a saved file with a page colour of its own, as an editor's save stores one.
 const background = params.get('background')
-const seeded = workspace.save(
-  ID,
-  background === null ? empty : { ...empty, appState: { viewBackgroundColor: background } },
-  null,
-)
+// `&far` seeds shapes a long way from the origin and from each other, as a file another writer made can hold;
+// `&small` only the first of them, which fits the canvas as it is.
+function seed(): DrawingFile {
+  if (background !== null) return { ...empty, appState: { viewBackgroundColor: background } }
+  if (!params.has('far') && !params.has('small')) return empty
+  const far = applyOps(empty, [
+    { op: 'add', type: 'rectangle', id: 'near', x: 2000, y: 1500, width: 200, height: 100 },
+    { op: 'add', type: 'rectangle', id: 'away', x: 4400, y: 3200, width: 200, height: 100 },
+  ])
+  if (!far.ok) throw new Error('the far shapes did not apply')
+  return params.has('small') ? { ...far.doc, elements: far.doc.elements.slice(0, 1) } : far.doc
+}
+const seeded = workspace.save(ID, seed(), null)
 
 /** Adds a rectangle the way an agent does: read, apply, save against the rev it read. */
 async function agentWrite(id: string, x: number): Promise<boolean> {

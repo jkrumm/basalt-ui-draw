@@ -40,6 +40,8 @@ type Change = (elements: readonly DrawingElement[], appState: object, files: obj
 export interface FakeApi {
   api: SaveApi
   elements(): readonly DrawingElement[]
+  /** The views the editor was asked to show. */
+  views: unknown[]
   /** The user edits: the editor reports the new elements. */
   edit(elements: readonly DrawingElement[], appState?: object): void
 }
@@ -52,7 +54,10 @@ export function fakeApi(initial: readonly DrawingElement[] = []): FakeApi {
   const emit = (): void => {
     for (const subscriber of subscribers) subscriber(elements, appState, files)
   }
+  const views: unknown[] = []
   const api = {
+    getSceneElements: () => elements.filter((element) => !element.isDeleted),
+    setViewport: (view: unknown) => void views.push(view),
     onChange(callback: Change) {
       subscribers.add(callback)
       return () => void subscribers.delete(callback)
@@ -70,6 +75,7 @@ export function fakeApi(initial: readonly DrawingElement[] = []): FakeApi {
   } as unknown as SaveApi
   return {
     api,
+    views,
     elements: () => elements,
     edit(next, nextAppState) {
       elements = next

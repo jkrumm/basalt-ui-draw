@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: 'A drawing now opens with all its elements in view, zooming out as needed, never past 100 %. Long names wrap on DrawHome cards. A drawing that did not open shows no save state (`onStatus` reports the new SaveState kind "closed"; `SaveStatus` draws nothing), and a nonexistent one offers no Retry.'
+time: 2026-12-20T18:00:00.000000+01:00

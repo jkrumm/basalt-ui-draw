@@ -14,6 +14,8 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   module as a function (`engine`) and a `Clock`, so `tests/react/save-support.tsx` runs them on a fake API, a fake
   engine and a clock the test moves. A scene is told by `hashOf` (visible elements, files an image uses; `appState` never).
   The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`.
+- **Opening** (`DrawDocument`): every drawing is fitted on `onInitialize`, before a host's own handler, so a host's
+  `setViewport` wins. Until it is open, `onStatus` reports `closed` and `SaveStatus` draws nothing.
 - **The note card** is an embeddable element with `customData.noteId` and a `note:<id>` link, drawn by `renderEmbeddable`
   (`useNoteCardProps(host)` gives the props; a host that sets `validateEmbeddable` or `renderEmbeddable` itself makes
   `mergeCanvasProps` throw). The editor's export cannot draw it (spike M5), so `registerNoteCardExport(host)` swaps each card

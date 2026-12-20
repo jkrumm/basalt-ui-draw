@@ -90,7 +90,7 @@ export function DrawCard(props: DrawCardProps): ReactElement {
       <CardLink href={hrefFor(drawing.id)} label={name} />
       <div className="flex min-w-0 flex-col gap-2">
         <Thumbnail drawing={drawing} now={now} />
-        <span className="truncate font-medium">{name}</span>
+        <span className="line-clamp-3 font-medium break-words">{name}</span>
         <div className="flex min-w-0 items-center gap-1">
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
             {f.relative(Date.parse(drawing.updatedAt), now, { style: 'compact' })}

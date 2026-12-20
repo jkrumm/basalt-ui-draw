@@ -13,7 +13,10 @@ const TONE = {
   unsaved: 'warn',
   conflict: 'bad',
   error: 'bad',
-} as const satisfies Record<SaveState['kind'], 'good' | 'neutral' | 'warn' | 'bad'>
+} as const satisfies Record<
+  Exclude<SaveState['kind'], 'closed'>,
+  'good' | 'neutral' | 'warn' | 'bad'
+>
 
 export interface SaveStatusProps {
   state: SaveState
@@ -31,7 +34,7 @@ export function SaveStatus(props: SaveStatusProps): ReactElement {
       aria-live="polite"
       className={`inline-flex items-center gap-2 ${className ?? ''}`}
     >
-      <Status tone={TONE[state.kind]}>{wordOf(state, f.time)}</Status>
+      {state.kind !== 'closed' && <Status tone={TONE[state.kind]}>{wordOf(state, f.time)}</Status>}
       {state.kind === 'error' && onRetry !== undefined && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
           <RotateCw />
@@ -42,9 +45,11 @@ export function SaveStatus(props: SaveStatusProps): ReactElement {
   )
 }
 
-/** The word of a state; `Saved` carries the time of the save when there was one. */
+/** The word of a state, none while no drawing is open; `Saved` carries the time of the save when there was one. */
 export function wordOf(state: SaveState, time: (at: number) => string): string {
   switch (state.kind) {
+    case 'closed':
+      return ''
     case 'saved':
       return state.at === undefined ? 'Saved' : `Saved ${time(state.at)}`
     case 'saving':

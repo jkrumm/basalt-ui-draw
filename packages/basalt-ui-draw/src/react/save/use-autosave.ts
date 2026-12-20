@@ -52,6 +52,8 @@ export type SaveApi = Pick<
 >
 
 export type SaveState =
+  /** No drawing is open: it is being read, or it did not open. Only `DrawDocument` reports it. */
+  | { kind: 'closed' }
   | { kind: 'saved'; at?: number }
   | { kind: 'saving' }
   | { kind: 'unsaved' }

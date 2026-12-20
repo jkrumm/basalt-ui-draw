@@ -272,3 +272,71 @@ describe('live view on the real editor', () => {
     await page.close()
   }, 120_000)
 })
+
+interface FitWindow {
+  canvasApi?: {
+    getAppState(): {
+      scrollX: number
+      scrollY: number
+      zoom: { value: number }
+      width: number
+      height: number
+    }
+    getSceneElements(): { x: number; y: number; width: number; height: number }[]
+  }
+}
+
+/** Each element's box on screen, and the canvas it has to lie in. */
+const onScreen = (page: Page) =>
+  page.evaluate(() => {
+    const api = (window as unknown as FitWindow).canvasApi!
+    const { scrollX, scrollY, zoom, width, height } = api.getAppState()
+    const boxes = api.getSceneElements().map((e) => ({
+      left: (e.x + scrollX) * zoom.value,
+      top: (e.y + scrollY) * zoom.value,
+      right: (e.x + e.width + scrollX) * zoom.value,
+      bottom: (e.y + e.height + scrollY) * zoom.value,
+    }))
+    return { boxes, width, height, zoom: zoom.value }
+  })
+
+describe('a drawing opens on the real editor', () => {
+  test('at 100 % and in view when it already fits', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.goto(origin + '/?document&chrome&small')
+    await page.waitForFunction(() => {
+      const api = (window as unknown as FitWindow).canvasApi
+      return api !== undefined && api.getAppState().scrollX !== 0
+    })
+    const view = await onScreen(page)
+    expect(view.zoom).toBe(1)
+    expect(view.boxes).toHaveLength(1)
+    expect(view.boxes[0]!.left).toBeGreaterThanOrEqual(0)
+    expect(view.boxes[0]!.right).toBeLessThanOrEqual(view.width)
+    await page.close()
+  }, 60_000)
+
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test(`with all of its elements in view at ${width} px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height } })
+      await page.goto(origin + '/?document&chrome&far')
+      await page.waitForFunction(() => {
+        const api = (window as unknown as FitWindow).canvasApi
+        return api !== undefined && api.getAppState().zoom.value < 1
+      })
+      const view = await onScreen(page)
+      expect(view.boxes).toHaveLength(2)
+      expect(view.zoom).toBeLessThan(1)
+      for (const box of view.boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(0)
+        expect(box.top).toBeGreaterThanOrEqual(0)
+        expect(box.right).toBeLessThanOrEqual(view.width)
+        expect(box.bottom).toBeLessThanOrEqual(view.height)
+      }
+      await page.close()
+    }, 60_000)
+  }
+})
