@@ -94,9 +94,14 @@ const mount = (start?: DrawingId, editing = false) =>
 const names = (): string[] =>
   ui()
     .queryAllByRole('tab')
-    .map((tab) => tab.textContent ?? '')
+    // a removed tab reads "name, Removed" to a screen reader
+    .map((tab) => (tab.textContent ?? '').replace(/, Removed$/, ''))
 
-const tab = (name: string): HTMLElement => ui().getByRole('tab', { name })
+const tab = (name: string): HTMLElement =>
+  ui().getByRole('tab', { name: new RegExp(`^${name}( ?, Removed)?$`) })
+
+/** The notice under the strip for the shown drawing; the tab's own menu also holds a Restore. */
+const notice = () => within(ui().getByRole('alert'))
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 5; i++)
@@ -229,7 +234,39 @@ describe('DrawTabs', () => {
     expect(tabsStore().get().pinned).toEqual(['archive/plans/c.excalidraw'])
   })
 
-  test('a trashed drawing keeps its tab with Restore, which brings it back', async () => {
+  test("Reopen closed tab in the strip's list menu brings the last closed tab back, and is off with none", async () => {
+    mount()
+    await openAll(A, B)
+    const more = () => ui().getByRole('button', { name: 'More' })
+
+    await click(more())
+    const off = await ui().findByRole('menuitem', { name: 'Reopen closed tab' })
+    expect(off.hasAttribute('data-disabled')).toBe(true)
+    await press(off, 'Escape')
+
+    await press(tab('a'), 'Delete')
+    expect(names()).toEqual(['b'])
+    await click(more())
+    await click(await ui().findByRole('menuitem', { name: 'Reopen closed tab' }))
+
+    expect(names()).toEqual(['b', 'a'])
+    expect(visited).toEqual([A])
+  })
+
+  test('with every tab closed the strip stays, and its list menu reopens the last one', async () => {
+    mount()
+    await openAll(A)
+    await press(tab('a'), 'Delete')
+    expect(names()).toEqual([])
+
+    await click(ui().getByRole('button', { name: 'More' }))
+    await click(await ui().findByRole('menuitem', { name: 'Reopen closed tab' }))
+
+    expect(names()).toEqual(['a'])
+    expect(visited).toEqual([null, A])
+  })
+
+  test('a trashed drawing keeps a struck tab, and Restore on its menu or the notice brings it back', async () => {
     mount()
     await openAll(A, B)
 
@@ -237,7 +274,24 @@ describe('DrawTabs', () => {
     await settle()
 
     expect(names()).toEqual(['a', 'b'])
-    await click(await waitFor(() => ui().getByRole('button', { name: 'Restore' })))
+    expect(tab('b').getAttribute('data-removed')).toBe('')
+    expect(tab('b').querySelector('.line-through')?.textContent).toBe('b')
+    expect(tab('a').hasAttribute('data-removed')).toBe(false)
+    await act(async () => void fireEvent.contextMenu(tab('b')))
+    const box = tab('b').closest<HTMLElement>('[data-id]') ?? document.body
+    await click(within(box).getByRole('button', { name: 'Restore', hidden: true }))
+    expect(ws.calls).toContain(`restore(${B})`)
+  })
+
+  test('a trashed drawing keeps its tab with Restore, which brings it back', async () => {
+    mount()
+    await openAll(A, B)
+
+    await act(async () => createDrawActions(draw).trash([B]))
+    await settle()
+
+    expect(names()).toHaveLength(2)
+    await click(await waitFor(() => notice().getByRole('button', { name: 'Restore' })))
 
     await waitFor(() => expect(ui().queryByRole('button', { name: 'Restore' })).toBeNull())
     expect(ws.calls).toContain(`restore(${B})`)
@@ -247,7 +301,7 @@ describe('DrawTabs', () => {
     await ws.workspace.trash(B)
     mount(B, true)
 
-    await click(await waitFor(() => ui().getByRole('button', { name: 'Restore' })))
+    await click(await waitFor(() => notice().getByRole('button', { name: 'Restore' })))
 
     await waitFor(() => expect(ui().queryByTestId('editor')).not.toBeNull())
   })
@@ -334,7 +388,7 @@ describe('DrawTabs', () => {
     await click(ui().getByRole('button', { name: 'Close tab' }))
     expect(names()).toEqual(['a'])
 
-    await click(ui().getByRole('button', { name: 'Restore' }))
+    await click(notice().getByRole('button', { name: 'Restore' }))
     await click(ui().getByRole('button', { name: 'Close' }))
     expect(names()).toEqual([])
     expect((await ws.workspace.read(A)).doc.elements).toHaveLength(1)

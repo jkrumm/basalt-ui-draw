@@ -1,6 +1,6 @@
 // The open drawings as tabs over the one the route shows. The route is the truth of which drawing that is: the
-// strip asks the host to navigate and never does it itself. A tab whose drawing left the workspace stays, marked,
-// until the reader restores or closes it. A tab closes once what was drawn in it is saved; only a drawing gone
+// strip asks the host to navigate and never does it itself. A tab whose drawing left the workspace stays, struck
+// through, until the reader restores or closes it. A tab closes once what was drawn in it is saved; only a drawing gone
 // for good, which takes no save, closes with a toast that its last changes were lost.
 
 import { notify, useControl } from 'basalt-ui'
@@ -9,7 +9,7 @@ import { cn } from 'basalt-ui/core/cn'
 import { Alert } from 'basalt-ui/ui/alert'
 import { Button } from 'basalt-ui/ui/button'
 import { DocumentTabs } from 'basalt-ui/ui/document-tabs'
-import { FileX, Trash2, Undo2, X } from 'lucide-react'
+import { Undo2, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import type { DrawingId } from '../core/index.js'
@@ -71,8 +71,9 @@ export function DrawTabs(props: DrawTabsProps): ReactElement | null {
   const { storage, session } = useDraw()
   const { restore } = useDrawActions()
   const store = tabsStore(storage)
-  const [{ open, pinned }] = useControl(store)
+  const [{ open, pinned, closed }] = useControl(store)
   const gone = useGone(open)
+  const reopen = reopenAction({ storage, onActiveChange })
   /** The shown drawing for a handler that waited for a save: the reader may have switched meanwhile. */
   const shown = useRef(activeId)
 
@@ -125,7 +126,8 @@ export function DrawTabs(props: DrawTabsProps): ReactElement | null {
     }
   }
 
-  if (open.length === 0) return null
+  // with every tab closed the strip stays while a closed one can be reopened from its list menu
+  if (open.length === 0 && closed.length === 0) return null
   const shownGone = activeId === undefined ? undefined : gone.get(activeId)
 
   return (
@@ -137,8 +139,14 @@ export function DrawTabs(props: DrawTabsProps): ReactElement | null {
           id,
           label: displayName(id),
           pinned: pinned.includes(id),
-          icon: gone.has(id) ? (gone.get(id) === 'trashed' ? Trash2 : FileX) : undefined,
+          removed: gone.has(id),
+          ...(gone.get(id) === 'trashed' && {
+            actions: [
+              { id: 'restore', label: 'Restore', icon: Undo2, run: () => void restore([id]) },
+            ],
+          }),
         }))}
+        menuActions={[reopen]}
         onSelect={(id) => {
           if (id !== activeId) onActiveChange(id)
         }}
@@ -184,6 +192,26 @@ export function openDrawTab(id: DrawingId): void {
   tabsStore().set((state) => openTab(state, id))
 }
 
+/** Reopens the drawing closed last: the strip's list-menu item and the palette command are this one action. */
+function reopenAction(options: {
+  storage?: StorageLike | undefined
+  onActiveChange: (id: DrawingId) => void
+}) {
+  const { storage, onActiveChange } = options
+  return {
+    id: 'draw.reopen-tab',
+    label: 'Reopen closed tab',
+    enabled: (): boolean => tabsStore(storage).get().closed.length > 0,
+    run(): void {
+      const store = tabsStore(storage)
+      const id = store.get().closed[0]
+      if (id === undefined) return
+      store.set((state) => openTab(state, id))
+      onActiveChange(id)
+    },
+  }
+}
+
 /**
  * The command of the tabs, to spread into the host's `defineCommands`, which lists it in the palette. It is built
  * beside the provider, so it takes the provider's `storage` and the same `onActiveChange` as `DrawTabs`.
@@ -192,19 +220,6 @@ export function drawTabCommands(options: {
   storage?: StorageLike | undefined
   onActiveChange: (id: DrawingId) => void
 }) {
-  const { storage, onActiveChange } = options
-  return {
-    'draw.reopen-tab': {
-      label: 'Reopen closed tab',
-      group: 'Drawings',
-      enabled: (): boolean => tabsStore(storage).get().closed.length > 0,
-      run(): void {
-        const store = tabsStore(storage)
-        const id = store.get().closed[0]
-        if (id === undefined) return
-        store.set((state) => openTab(state, id))
-        onActiveChange(id)
-      },
-    },
-  }
+  const { label, enabled, run } = reopenAction(options)
+  return { 'draw.reopen-tab': { label, group: 'Drawings', enabled, run } }
 }

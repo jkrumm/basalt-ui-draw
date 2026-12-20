@@ -155,8 +155,9 @@ bumps the minor.
   strip only asks the host to navigate. A move rewrites the stored ids in `createDrawActions`, not in the strip, which
   may not be mounted; a trashed or missing drawing is read from the listing, never stored. A tab closes only after
   `session.documents` (filled by `DrawDocument`) says its drawing is saved; the one exception is a drawing gone for
-  good, which takes no save: its tab closes with a toast that the last changes were lost. basalt-ui's part takes no
-  item in its list menu, so reopening is a command (`drawTabCommands`).
+  good, which takes no save: its tab closes with a toast that the last changes were lost. Reopening is the strip's list-menu
+  item (`menuActions`) and also a palette command (`drawTabCommands`), both from one action; a gone drawing's tab is
+  `removed` (struck), and a trashed one's menu holds Restore.
 - **Live view** (`src/react/live`): `useLive` only triggers; the merge is the autosaver's `pull`, which owns the base
   rev. Give `useLive` the editor's API from `onInitialize` on, never from `onApi`: `initialData` is applied after it.
   The merge is `reconcileElements`, so a writer removes an element by tombstone (`applyOps` delete): one dropped from
