@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "scripts/copy-fonts.mjs no longer copies the editor's Liberation Sans into a host's /draw-assets: it is the 1.05 release, GPL v2 with a font exception. A host that draws with Liberation Sans supplies the 2.1.5 release (OFL) itself; the web app and the image already do."
+time: 2026-12-20T09:50:00+01:00

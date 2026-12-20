@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Copies the editor's fonts (every folder, the CJK one included) into `<dir>/fonts`.
+ * Copies the editor's fonts (every folder but the GPL-era Liberation, the CJK one included) into `<dir>/fonts`.
  *
  *   bun node_modules/basalt-ui-draw/scripts/copy-fonts.mjs <dir>
  *
