@@ -301,7 +301,7 @@ describe('/watch', () => {
     return { next, cancel: () => reader.cancel() }
   }
 
-  test('ready first, then a change with the new rev within 1 s', async () => {
+  test('ready first, then a change with the new rev, not a heartbeat later', async () => {
     const { app, save } = setup({ heartbeatMs: 60_000 })
     const created = (await (await save('w.excalidraw', MINIMAL)).json()) as { rev: string }
     const abort = new AbortController()

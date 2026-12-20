@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Browser, Page } from 'playwright-core'
 import { drawPalette } from '../../src/react/theme/palette.js'
+import { WAIT_MS } from '../setup/budget'
 import { launchChrome } from './chrome.js'
 
 // Builds fixtures/canvas-host with its fonts copied, serves it, and checks in headless Chrome that the chrome is
@@ -137,7 +138,7 @@ describe('the main menu', () => {
     const page = await openChrome()
     await page.getByTestId('main-menu-trigger').click()
     await page.getByRole('menuitem', { name: 'Find on canvas' }).click()
-    await page.locator('.layer-ui__search').waitFor({ timeout: 5_000 })
+    await page.locator('.layer-ui__search').waitFor({ timeout: WAIT_MS })
     await page.close()
   }, 60_000)
 
