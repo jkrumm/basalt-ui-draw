@@ -211,7 +211,8 @@ function PublishedLinks() {
   const [revoking, setRevoking] = useState<PublishedLink | null>(null)
   const revoke = useMutation({
     mutationFn: stopSharing,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharesQuery.queryKey }),
+    // A failed revoke refetches too: the link may already be gone.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sharesQuery.queryKey }),
     onError: (error) => void notify('error', { message: error.message }),
   })
   const table = useDataTable({
