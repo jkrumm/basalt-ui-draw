@@ -169,12 +169,19 @@ const settle = async (): Promise<void> => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
 }
 
+/** The px of a width query's bound, in `px` or `em` (16 px each, as basalt-ui writes them). */
+function bound(query: string, edge: 'max' | 'min'): number | undefined {
+  const found = new RegExp(`${edge}-width: ([\\d.]+)(px|em)`).exec(query)
+  if (found === null) return undefined
+  return Number(found[1]) * (found[2] === 'em' ? 16 : 1)
+}
+
 /** Whether a width query (`max-width`, `min-width`) holds on a screen of `width` px; any other query does not. */
 function fits(query: string, width: number): boolean {
-  const max = /max-width: (\d+)px/.exec(query)?.[1]
-  const min = /min-width: (\d+)px/.exec(query)?.[1]
+  const max = bound(query, 'max')
+  const min = bound(query, 'min')
   if (max === undefined && min === undefined) return false
-  return (max === undefined || width <= Number(max)) && (min === undefined || width >= Number(min))
+  return (max === undefined || width <= max) && (min === undefined || width >= min)
 }
 
 /** A screen of a set width, as the phone hook and the aside's dock query ask matchMedia for it. */

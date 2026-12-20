@@ -6,7 +6,5 @@ seam shell-custom apps/web/src/rail.tsx
 waiver basalt/color-literal packages/basalt-ui-draw/src/core/ops.ts -- the default stroke is a value written into the .excalidraw file, not a UI colour: no basalt-ui gap
 waiver basalt/data-primitive packages/basalt-ui-draw/src/http/sse-client.ts -- this is the fetch reader itself, UI-free and without basalt-ui, so the Transport adapter of an app can wrap it; no basalt-ui gap
 waiver basalt/tw-off-law packages/basalt-ui-draw/src/react/NoteCard.tsx -- the fade over clipped text has no shipped part; no basalt-ui gap
-waiver basalt/viewport-keyed packages/basalt-ui-draw/src/react/phone/use-phone.ts -- an input default, not a layout; no shipped read below 600 px, upstream:issue_8483
-waiver basalt/viewport-keyed packages/basalt-ui-draw/src/react/phone/use-phone.ts -- the same read as above, upstream:issue_8483
 waiver declaration-property-value-allowed-list packages/basalt-ui-draw/src/react/canvas/reset.css -- the editor's layout is built for the browser's normal line height; no basalt-ui gap (the case is local to the editor)
 waiver property-disallowed-list packages/basalt-ui-draw/src/react/theme/editor-theme.css -- these are the editor's own `--color-*` names, set to basalt tokens and derived from none; no basalt-ui gap (the case is local to the editor)

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/re
 import { usePhone } from '../../src/react/phone/use-phone.js'
 import { usePhoneProps } from '../../src/react/phone/use-phone-props.js'
 
-// A screen of a set width: `matchMedia` answers the hook's max-width query from it and tells its listeners.
+// A screen of a set width: `matchMedia` answers basalt-ui's max-width query (in em) from it and tells its listeners.
 
 const real = window.matchMedia
 let width = 390
@@ -20,7 +20,8 @@ beforeEach(() => {
   window.matchMedia = (query: string) =>
     ({
       get matches() {
-        return width <= Number(/max-width: (\d+)px/.exec(query)?.[1] ?? 0)
+        const found = /max-width: ([\d.]+)(px|em)/.exec(query)
+        return found !== null && width <= Number(found[1]) * (found[2] === 'em' ? 16 : 1)
       },
       media: query,
       addEventListener: (_: string, listener: () => void) => void listeners.add(listener),
