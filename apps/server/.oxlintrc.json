@@ -10,6 +10,7 @@
     },
     {
       "files": [
+        "src/account/index.ts",
         "src/auth/guard.ts",
         "src/auth/index.ts",
         "src/share/index.ts",

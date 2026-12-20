@@ -123,6 +123,7 @@ const hosted = () =>
     report: () => {},
     auth: {} as Auth,
     tokens: {} as TokenService,
+    usageOf: () => Promise.reject(new Error('no store')),
     isAllowed: () => false,
     origin: 'https://draw.example.com',
     signup: 'allowlist',

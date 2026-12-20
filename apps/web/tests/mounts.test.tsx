@@ -3,7 +3,7 @@
 // per key for the whole process.
 import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import { storage } from '../../../packages/basalt-ui-draw/tests/react/support'
-import { unregisterDom } from './setup/dom'
+import { registerDom, unregisterDom } from './setup/dom'
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { DrawingFile, Workspace } from 'basalt-ui-draw/core'
@@ -21,6 +21,8 @@ import { BasaltProvider, routerDefaults } from 'basalt-ui/router'
 import { AppShell } from 'basalt-ui/shell'
 import { useEffect, useRef } from 'react'
 import type { ReactElement, ReactNode } from 'react'
+
+registerDom()
 
 // happy-dom has no popover API, which the tab's context menu calls
 Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })

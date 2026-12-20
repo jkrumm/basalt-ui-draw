@@ -51,6 +51,8 @@ export type HostedEnv = {
   readonly trustedProxyHeaders: readonly string[]
   /** CIDR ranges of the proxies a forwarded chain passed through */
   readonly trustedProxies: readonly string[]
+  /** The legal pages the app links, set per deployment; only the set ones are present */
+  readonly legal: { readonly imprintUrl?: string; readonly privacyUrl?: string }
 }
 
 const LOOPBACK_BINDS = ['127.0.0.1', '::1', 'localhost']
@@ -95,6 +97,8 @@ const isPostgresUrl = (value: string) =>
 const isHttpUrl = (value: string) =>
   URL.canParse(value) && /^https?:$/.test(new URL(value).protocol)
 
+const isHttpsUrl = (value: string) => URL.canParse(value) && new URL(value).protocol === 'https:'
+
 /** An origin and nothing else: a path would move Better Auth's routes. */
 const isOrigin = (value: string) =>
   isHttpUrl(value) && new URL(value).origin === value.replace(/\/$/, '').toLowerCase()
@@ -128,10 +132,15 @@ const schema = z
     SIGNUP_ALLOWLIST: z.string().default(''),
     TRUSTED_PROXY_HEADERS: z.string().default(''),
     TRUSTED_PROXIES: z.string().default(''),
+    IMPRINT_URL: z.string().default(''),
+    PRIVACY_URL: z.string().default(''),
   })
   .superRefine((env, context) => {
     const issue = (path: string, message: string) =>
       context.addIssue({ code: 'custom', path: [path], message })
+    for (const name of ['IMPRINT_URL', 'PRIVACY_URL'] as const) {
+      if (env[name] !== '' && !isHttpsUrl(env[name])) issue(name, 'an https URL')
+    }
     if (env.DRAW_MODE === 'hosted') {
       for (const name of HOSTED_REQUIRED) {
         if (env[name] === undefined) issue(name, 'hosted mode needs it')
@@ -208,6 +217,10 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
             signupAllowlist: list(env.SIGNUP_ALLOWLIST),
             trustedProxyHeaders: list(env.TRUSTED_PROXY_HEADERS),
             trustedProxies: list(env.TRUSTED_PROXIES),
+            legal: {
+              ...(env.IMPRINT_URL !== '' && { imprintUrl: env.IMPRINT_URL }),
+              ...(env.PRIVACY_URL !== '' && { privacyUrl: env.PRIVACY_URL }),
+            },
           }
         : undefined,
   }

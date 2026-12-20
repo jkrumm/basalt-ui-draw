@@ -17,6 +17,7 @@ import type { Database } from '../src/db/client.ts'
 import { accessToken } from '../src/db/token-schema.ts'
 import { createHostedApp } from '../src/http/app.ts'
 import type { ShareService } from '../src/share/service.ts'
+import { usage } from '../src/store/quota.ts'
 import { createTokenService, purgeAccount } from '../src/tokens/service.ts'
 import type { TokenService } from '../src/tokens/service.ts'
 
@@ -59,6 +60,7 @@ beforeAll(async () => {
     report: () => {},
     auth,
     tokens,
+    usageOf: (accountId) => usage(store.db, accountId),
     isAllowed,
     origin: ORIGIN,
     signup: 'open',

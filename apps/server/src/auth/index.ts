@@ -11,7 +11,12 @@ const Config = t.Object({
   hosted: t.Boolean(),
   signup: t.Union([t.Literal('allowlist'), t.Literal('open')]),
   signin: t.Array(t.Literal('github')),
+  imprintUrl: t.Optional(t.String()),
+  privacyUrl: t.Optional(t.String()),
 })
+
+/** The legal pages of one deployment; an unset one is left out of the answer. */
+export type LegalUrls = { readonly imprintUrl?: string; readonly privacyUrl?: string }
 
 const Me = t.Object({
   id: t.String(),
@@ -23,7 +28,11 @@ const Me = t.Object({
 /** Better Auth reads the body itself and documents itself. */
 const RAW = { parse: 'none', detail: { hide: true } } as const
 
-export function authRoutes(options: { readonly auth: Auth; readonly signup: SignupMode }) {
+export function authRoutes(options: {
+  readonly auth: Auth
+  readonly signup: SignupMode
+  readonly legal?: LegalUrls
+}) {
   const handle = ({ request }: { request: Request }) => options.auth.handler(request)
   // GET and POST by name, not `.all`: the web build's `GET /*` wins over an any-method route, so the GitHub callback
   // would be answered with a 404.
@@ -33,7 +42,12 @@ export function authRoutes(options: { readonly auth: Auth; readonly signup: Sign
     .get(
       '/api/config',
       { detail: { summary: 'How this server signs a user in' }, response: { 200: Config } },
-      () => ({ hosted: true, signup: options.signup, signin: ['github' as const] }),
+      () => ({
+        hosted: true,
+        signup: options.signup,
+        signin: ['github' as const],
+        ...options.legal,
+      }),
     )
     .get(
       '/api/me',

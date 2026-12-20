@@ -234,6 +234,12 @@
                         "type": "string",
                         "const": "github"
                       }
+                    },
+                    "imprintUrl": {
+                      "type": "string"
+                    },
+                    "privacyUrl": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -873,6 +879,121 @@
           }
         },
         "operationId": "deleteApiAccountTokensById"
+      }
+    },
+    "/api/account/usage": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "What the account keeps, and its limits",
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drawings": {
+                      "type": "number"
+                    },
+                    "bytes": {
+                      "type": "number"
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "drawings": {
+                          "type": "number"
+                        },
+                        "bytes": {
+                          "type": "number"
+                        },
+                        "drawingBytes": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "drawings",
+                        "bytes",
+                        "drawingBytes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "drawings",
+                    "bytes",
+                    "limits"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "title": "Problem",
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "title": "Problem",
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getApiAccountUsage"
       }
     },
     "/api/share": {

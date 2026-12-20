@@ -20,6 +20,12 @@ once per account).
 | `EDGE_SECRET` | secret | the value the server expects in `x-draw-edge`; unset until draw-host-server |
 | `API_ORIGIN` | repository variable | the server's origin; empty switches the API off |
 
+## Legal links
+
+The server's optional `IMPRINT_URL` and `PRIVACY_URL` (https, else the boot fails) reach the app through
+`/api/config`: it links each one that is set in the shell's foot and the sign-in dialog. Both are empty by default, and
+the browser-only instance has no server to name them.
+
 ## Domain
 
 The hostname is attached once, not by the stack: `PUT /accounts/{account_id}/workers/domains` with hostname

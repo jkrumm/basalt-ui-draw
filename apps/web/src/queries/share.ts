@@ -18,7 +18,7 @@ const isJson = (response: Response) =>
   response.headers.get('content-type')?.includes('application/json') === true
 
 /** The server's own words for a refusal, or the status. */
-async function refusal(response: Response): Promise<Error> {
+export async function refusal(response: Response): Promise<Error> {
   const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
   const detail =
     typeof body?.detail === 'string' ? body.detail : `The server answered ${response.status}.`

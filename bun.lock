@@ -67,6 +67,7 @@
         "@tanstack/react-router": "1.170.46",
         "basalt-ui": "3.36.0",
         "basalt-ui-draw": "workspace:*",
+        "better-auth": "1.7.30",
         "lucide-react": "1.93.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",

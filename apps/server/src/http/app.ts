@@ -8,9 +8,11 @@ import type { PreviewStore, Workspace } from 'basalt-ui-draw/core'
 import { drawRoutes } from 'basalt-ui-draw/elysia'
 import type { DrawRoutesOptions } from 'basalt-ui-draw/elysia'
 import { Elysia } from 'elysia'
+import { accountRoutes } from '../account/index.ts'
 import { sessionGuard } from '../auth/guard.ts'
 import type { SessionGuardOptions } from '../auth/guard.ts'
 import { authRoutes } from '../auth/index.ts'
+import type { LegalUrls } from '../auth/index.ts'
 import type { SignupMode } from '../auth/service.ts'
 import { shareRoutes } from '../share/index.ts'
 import type { ShareRoutesOptions } from '../share/index.ts'
@@ -41,6 +43,9 @@ export type HostedAppDeps = CommonDeps &
   Pick<ShareRoutesOptions, 'shares' | 'log'> & {
     readonly signup: SignupMode
     readonly tokens: TokenService
+    readonly usageOf: Parameters<typeof accountRoutes>[0]
+    /** The legal pages `/api/config` names; none without it */
+    readonly legal?: LegalUrls
   }
 
 // First: the span wraps the whole request. Health is probed every few seconds and traced never.
@@ -64,6 +69,7 @@ export function createHostedApp(deps: HostedAppDeps) {
     .use(healthRoutes(deps.health))
     .use(authRoutes(deps))
     .use(tokenRoutes(deps.tokens))
+    .use(accountRoutes(deps.usageOf))
     .use(shareRoutes({ ...deps, workspaceFor }))
     .use(drawRoutes({ workspaceFor, ...(previewsFor && { previewsFor }) }))
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))

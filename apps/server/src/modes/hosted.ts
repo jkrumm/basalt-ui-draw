@@ -5,20 +5,21 @@
 import { problemResponse } from 'basalt-server/elysia'
 import type { Lifecycle } from 'basalt-server/lifecycle'
 import type { Log } from 'basalt-server/telemetry'
+import { accountPurgers } from '../account/index.ts'
 import { purgeAccount, registerPurger } from '../account/purge.ts'
 import { userOf } from '../auth/guard.ts'
 import { createAllowlist, createAuth } from '../auth/service.ts'
 import type { HostedEnv } from '../core/env.ts'
 import { createDatabase } from '../db/client.ts'
 import type { HostedAppDeps } from '../http/app.ts'
-import { createShareService, purgeShares } from '../share/service.ts'
+import { createShareService } from '../share/service.ts'
 import { startShareSweep } from '../share/sweep.ts'
 import { createS3ObjectStore } from '../store/object-store.ts'
 import { createServerPreviews } from '../store/previews.ts'
-import { purgeAccount as purgeStore } from '../store/quota.ts'
+import { usage } from '../store/quota.ts'
 import { createServerWorkspace } from '../store/server-workspace.ts'
 import { startSweep } from '../store/sweep.ts'
-import { createTokenService, purgeAccount as purgeTokens } from '../tokens/service.ts'
+import { createTokenService } from '../tokens/service.ts'
 
 export type HostedMode = Pick<
   HostedAppDeps,
@@ -27,6 +28,8 @@ export type HostedMode = Pick<
   | 'origin'
   | 'signup'
   | 'tokens'
+  | 'usageOf'
+  | 'legal'
   | 'workspaceFor'
   | 'previewsFor'
   | 'shares'
@@ -61,9 +64,7 @@ export async function bootHosted(
   }
   const objects = createS3ObjectStore(env.s3)
   const store = { db: database.db, objects }
-  registerPurger((accountId) => purgeStore(store, accountId))
-  registerPurger((accountId) => purgeTokens(database.db, accountId))
-  registerPurger((accountId) => purgeShares(store, accountId))
+  for (const purger of accountPurgers(store)) registerPurger(purger)
   const isAllowed = createAllowlist(env.signupMode, env.signupAllowlist)
   const auth = createAuth({
     db: database.db,
@@ -89,6 +90,8 @@ export async function bootHosted(
     origin: env.authUrl,
     signup: env.signupMode,
     tokens: createTokenService({ db: database.db, clock: Date.now }),
+    usageOf: (accountId) => usage(database.db, accountId),
+    legal: env.legal,
     shares: createShareService({ ...store, clock: Date.now }),
     log,
     workspaceFor: (request) =>

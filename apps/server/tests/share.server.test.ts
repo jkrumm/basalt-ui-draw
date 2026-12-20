@@ -20,6 +20,7 @@ import { TITLE_HEADER } from '../src/share/index.ts'
 import { MAX_REPORTS, MAX_SHARES, createShareService, purgeShares } from '../src/share/service.ts'
 import { sweepShares } from '../src/share/sweep.ts'
 import { createFakeObjectStore } from '../src/store/object-store.ts'
+import { usage } from '../src/store/quota.ts'
 import { createServerWorkspace } from '../src/store/server-workspace.ts'
 import { createTokenService } from '../src/tokens/service.ts'
 
@@ -62,6 +63,7 @@ beforeAll(async () => {
     report: () => {},
     auth,
     tokens: createTokenService({ db: store.db, clock }),
+    usageOf: (accountId) => usage(store.db, accountId),
     isAllowed: () => true,
     origin: ORIGIN,
     signup: 'open',

@@ -65,12 +65,16 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 
 ## Web app (`apps/web`)
 
-Browser-only: its Workspace is IndexedDB, so it imports no `basalt-ui-draw/{http,elysia,node}`. Its only server calls are
-publishing's (`src/queries/share.ts`: `/d/<id>`'s Share shows when `/api/me` answers, and `/s/<id>` reads a snapshot). Vite aliases the package to its
+Anonymous use is the default and needs no server. `/api/config`, read once with a 1.5 s timeout (`src/queries/hosted.ts`),
+says whether this origin has accounts; any other answer is the browser-only app. `useWorkspace` then picks the account's
+http Workspace for a signed-in user, else the IndexedDB one, the root route settles that before a page renders, and
+`DrawProvider` is keyed by the user. The app imports no `basalt-ui-draw/{elysia,node}`. Its other server calls are the
+account page's (`src/queries/account.ts`) and publishing's (`src/queries/share.ts`: `/d/<id>`'s Share shows when `/api/me`
+answers, and `/s/<id>` reads a snapshot). Vite aliases the package to its
 `src`, so `basalt()` sees only imports under `apps/web`: a basalt part that a package file imports goes in `src/parts.ts`. The editor's fonts are copied into the ignored `public/draw-assets` by
 `bun run fonts`, which `build` and `dev` run.
 
-`tests/mounts.test.tsx` registers its own DOM for that file alone (`tests/setup/dom.ts`) and imports `core` and the shared test `storage` before it: `bun test` runs every file in one process, and `core` captures `setTimeout` at load, so one loaded under happy-dom hangs the fs and server tests after it.
+An app test registers its own DOM for its file alone (`registerDom` of `tests/setup/dom.ts`); `tests/mounts.test.tsx` imports `core` and the shared test `storage` before it: `bun test` runs every file in one process, and `core` captures `setTimeout` at load, so one loaded under happy-dom hangs the fs and server tests after it.
 
 ## Deploy and verify
 

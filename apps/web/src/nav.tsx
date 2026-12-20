@@ -4,7 +4,7 @@
  */
 import { linkOptions } from '@tanstack/react-router'
 import { defineNav } from 'basalt-ui/router'
-import { Clock, Pencil, Star, Trash2 } from 'lucide-react'
+import { Clock, Pencil, Star, Trash2, User } from 'lucide-react'
 
 export const NAV = defineNav({
   sections: [
@@ -43,6 +43,14 @@ export const NAV = defineNav({
           exact: true,
           mobile: 'slot',
           link: linkOptions({ to: '/trash' }),
+        },
+        {
+          // hidden while signed out (routes/__root.tsx)
+          id: 'account',
+          label: 'Account',
+          icon: User,
+          exact: true,
+          link: linkOptions({ to: '/account' }),
         },
       ],
     },

@@ -9,50 +9,56 @@
  */
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
-GlobalRegistrator.register()
+/** Registers the DOM; a test file that runs after another one unregistered it calls this again. */
+export function registerDom(): void {
+  if (GlobalRegistrator.isRegistered) return
+  GlobalRegistrator.register()
 
-if (typeof window.ResizeObserver === 'undefined') {
-  class ResizeObserverShim {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+  if (typeof window.ResizeObserver === 'undefined') {
+    class ResizeObserverShim {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    window.ResizeObserver = ResizeObserverShim as unknown as typeof ResizeObserver
   }
-  window.ResizeObserver = ResizeObserverShim as unknown as typeof ResizeObserver
+
+  if (typeof window.matchMedia === 'undefined') {
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList
+  }
+
+  if (typeof document.fonts === 'undefined') {
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { addEventListener: () => {}, removeEventListener: () => {} },
+    })
+  }
+
+  // happy-dom lays nothing out, so a windowed list (basalt-ui's `Tree`) measures 0 px and draws no row: give its
+  // scroller a height, and only it.
+  for (const prop of ['offsetHeight', 'clientHeight'] as const) {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop)
+    Object.defineProperty(HTMLElement.prototype, prop, {
+      configurable: true,
+      get(this: HTMLElement): number {
+        if (this.dataset['slot'] === 'virtual-list') return 10_000
+        return (original?.get?.call(this) as number | undefined) ?? 0
+      },
+    })
+  }
 }
 
-if (typeof window.matchMedia === 'undefined') {
-  window.matchMedia = (query: string): MediaQueryList =>
-    ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    }) as MediaQueryList
-}
-
-if (typeof document.fonts === 'undefined') {
-  Object.defineProperty(document, 'fonts', {
-    configurable: true,
-    value: { addEventListener: () => {}, removeEventListener: () => {} },
-  })
-}
-
-// happy-dom lays nothing out, so a windowed list (basalt-ui's `Tree`) measures 0 px and draws no row: give its
-// scroller a height, and only it.
-for (const prop of ['offsetHeight', 'clientHeight'] as const) {
-  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop)
-  Object.defineProperty(HTMLElement.prototype, prop, {
-    configurable: true,
-    get(this: HTMLElement): number {
-      if (this.dataset['slot'] === 'virtual-list') return 10_000
-      return (original?.get?.call(this) as number | undefined) ?? 0
-    },
-  })
-}
+registerDom()
 
 const { cleanup } = await import('@testing-library/react')
 

@@ -16,7 +16,7 @@ import { createQueryClient } from 'basalt-ui/data'
 import { BasaltProvider, routerDefaults } from 'basalt-ui/router'
 import { LucideProvider } from 'lucide-react'
 import { RoutePending } from './components/route-pending'
-import { workspace } from './lib/workspace'
+import { localWorkspace } from './lib/workspace'
 import { seedIfFirstVisit } from './lib/seed'
 import './parts'
 import { routeTree } from './routeTree.gen'
@@ -52,7 +52,7 @@ declare module '@tanstack/react-router' {
 }
 
 // The first visit starts with three sample drawings; it runs before the first render so the home page lists them.
-await seedIfFirstVisit(workspace, localStorage)
+await seedIfFirstVisit(localWorkspace, localStorage)
 
 // `link` makes every link prop (`StatCard href`, `CardAction`, `col.entity`) navigate through the router: no document load.
 // Push updates: `live={bindInvalidation(queryClient, channel, o)}` here (docs/bind-invalidation.md).

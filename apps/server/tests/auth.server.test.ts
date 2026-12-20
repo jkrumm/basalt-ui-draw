@@ -16,6 +16,7 @@ import { createDatabase } from '../src/db/client.ts'
 import type { Database } from '../src/db/client.ts'
 import { createHostedApp } from '../src/http/app.ts'
 import type { ShareService } from '../src/share/service.ts'
+import { usage } from '../src/store/quota.ts'
 import { createTokenService } from '../src/tokens/service.ts'
 
 const ORIGIN = 'https://draw.example.com'
@@ -65,6 +66,7 @@ beforeAll(async () => {
     origin: ORIGIN,
     signup: 'allowlist',
     tokens: createTokenService({ db: store.db, clock: Date.now }),
+    usageOf: (accountId) => usage(store.db, accountId),
     workspaceFor: () => {
       throw new Response(null, { status: 501 })
     },
