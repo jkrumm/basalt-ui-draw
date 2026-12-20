@@ -3,8 +3,14 @@
  * account's id, so the next visitor of this browser is shown none of them. Editor settings and the library stay shared.
  */
 import type { StorageLike } from 'basalt-ui'
+import { RECENTS_KEY, TABS_KEY, TREE_PREFS_KEY } from 'basalt-ui-draw/react'
 
-const DRAWING_KEYS = ['basalt:draw:tabs', 'basalt:draw:recent', 'basalt:tree:draw']
+// basalt-ui's stores put these prefixes before the names the package gives them
+const DRAWING_KEYS = [
+  `basalt:${TABS_KEY}`,
+  `basalt:${RECENTS_KEY}`,
+  `basalt:tree:${TREE_PREFS_KEY}`,
+]
 
 export function accountStorage(userId: string, storage: Storage): StorageLike {
   const suffix = `@${userId}`

@@ -18,12 +18,15 @@ export const MAX_CLOSED = 20
 
 const none: TabsState = { open: [], pinned: [], active: null, closed: [] }
 
+/** The key of the open tabs: `basalt:draw:tabs`. */
+export const TABS_KEY = 'draw:tabs'
+
 /**
  * The store behind the tabs: `basalt:draw:tabs`. basalt-ui keeps one per key for the page, so the storage
  * of the first caller wins; `DrawProvider` calls it first, with its own.
  */
 export function tabsStore(storage?: StorageLike): Persisted<TabsState> {
-  return persisted<TabsState>('draw:tabs', {
+  return persisted<TabsState>(TABS_KEY, {
     version: 1,
     initial: none,
     ...(storage !== undefined && { storage }),

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: TABS_KEY and RECENTS_KEY name the stored open tabs and recently opened drawings beside TREE_PREFS_KEY, so a host can keep them per account through DrawProvider's storage.
+time: 2026-12-20T02:02:00.000000+01:00

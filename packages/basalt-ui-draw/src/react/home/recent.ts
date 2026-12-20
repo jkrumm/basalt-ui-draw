@@ -15,12 +15,15 @@ export const MAX_OPENED = 20
 
 const none: Opened[] = []
 
+/** The key of the recently opened list: `basalt:draw:recent`. */
+export const RECENTS_KEY = 'draw:recent'
+
 /**
  * The store behind the list: `basalt:draw:recent`. basalt-ui keeps one per key for the page, so the storage
  * of the first caller wins; `DrawProvider` calls it first, with its own.
  */
 export function recentStore(storage?: StorageLike): Persisted<Opened[]> {
-  return persisted<Opened[]>('draw:recent', {
+  return persisted<Opened[]>(RECENTS_KEY, {
     version: 1,
     initial: none,
     ...(storage !== undefined && { storage }),
