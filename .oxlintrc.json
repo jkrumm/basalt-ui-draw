@@ -201,7 +201,8 @@
         "RichTooltip": "div",
         "DocumentTabs": "div",
         "RecentList": "div",
-        "RevisionList": "div"
+        "RevisionList": "div",
+        "SmartInput": "div"
       }
     }
   }

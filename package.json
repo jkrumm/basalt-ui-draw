@@ -8,11 +8,11 @@
   ],
   "type": "module",
   "scripts": {
-    "fmt": "oxfmt --ignore-path=.gitignore packages apps *.json *.md",
-    "fmt:check": "oxfmt --check --ignore-path=.gitignore packages apps *.json *.md",
+    "fmt": "bun fmt --no-script --ignore-path=.gitignore packages apps *.json *.md",
+    "fmt:check": "bun fmt --no-script --check --ignore-path=.gitignore packages apps *.json *.md",
     "format": "bun run fmt",
     "lint": "basalt-ui lint",
-    "lint:basalt": "oxlint . && basalt-ui lint && basalt-ui doctor && basalt-ui sync --check",
+    "lint:basalt": "bun lint --no-script . && basalt-ui lint && basalt-ui doctor && basalt-ui sync --check",
     "alchemy": "infra/node_modules/.bin/alchemy",
     "typecheck": "bun --filter '*' typecheck",
     "test": "bun test --parallel=4",
@@ -27,17 +27,15 @@
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.4",
-    "basalt-config": "^1.1.2",
-    "basalt-ui": "3.36.0",
+    "basalt-config": "^2.0.0",
+    "basalt-ui": "3.37.0",
     "changie": "1.26.0",
     "happy-dom": "21.0.4",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
     "publint": "0.3.25",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tsup": "9.0.0",
     "typescript": "7.0.2"
   },
-  "packageManager": "bun@1.4.3"
+  "packageManager": "bun@1.5.0"
 }

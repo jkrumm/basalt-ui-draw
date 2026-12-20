@@ -12,8 +12,8 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 ## Validate
 
 `make check` runs `make typegen` (`bun install --frozen-lockfile`, `bun run build`), then `bun run pre`: `fmt:check`
-(oxfmt), `lint:basalt` (`oxlint .` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
-`basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`tsc --noEmit` per workspace, and the core alone
+(`bun fmt`), `lint:basalt` (`bun lint` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
+`basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`bun check` per workspace, and the core alone
 with no DOM and no Node types) and `test` (`bun test --parallel=4`), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
 `make typegen` emits the gitignored `dist/` the typecheck of later apps resolves. Spikes are outside `make check`.
 `bun run test` runs the suite in parallel (about 70 s); a plain `bun test` is serial, over 4 min.
@@ -175,7 +175,7 @@ bumps the minor.
 - The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the
   first `DrawProvider` is the page's for good, and the React tests share `tests/react/support.tsx`'s `storage` for it.
 
-<!-- basalt:begin 3.36.0 -->
+<!-- basalt:begin 3.37.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
