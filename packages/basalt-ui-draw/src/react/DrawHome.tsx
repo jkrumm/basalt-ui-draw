@@ -242,7 +242,8 @@ export function DrawHome({
       <EmptyState
         title="No drawings yet"
         cause="Start one here; it is stored as an .excalidraw file."
-        action={{ label: 'New drawing', onClick: create }}
+        // a host's own page bar holds the one New drawing
+        {...(toolbar === 'inline' && { action: { label: 'New drawing', onClick: create } })}
       />
     )
   }

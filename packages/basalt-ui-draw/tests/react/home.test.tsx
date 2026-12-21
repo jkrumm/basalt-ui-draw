@@ -405,6 +405,13 @@ describe('DrawHome', () => {
     expect(listing.drawings.map((entry) => entry.id)).toEqual(['Untitled.excalidraw'])
   })
 
+  test("an empty workspace under a host's own bar draws no New drawing of its own", async () => {
+    mount({ toolbar: 'none' })
+    await ui().findByText('No drawings yet')
+
+    expect(ui().queryByRole('button', { name: 'New drawing' })).toBeNull()
+  })
+
   test('New drawing on a vault lands beside the others under with-drawings, and at the top otherwise', async () => {
     for (const folder of ['inbox', 'journal', 'projects', 'archive', 'a']) {
       await ws.workspace.mkdir(folder)
