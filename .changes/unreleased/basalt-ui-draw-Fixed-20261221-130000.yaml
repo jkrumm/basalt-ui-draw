@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: 'A note card reads as a card: a title bar (note glyph, title, "Open note" button) over a hairline, then the note at a compact text size without its front matter or a first heading that repeats the title, and a new card is 360 by 240 px. The title, the button, the editor''s link badge and a click on a note: link in view mode all call NoteHost.open; none opens a browser tab. noteCardProps handles onLinkOpen (a note: link is default-prevented; any other link is left to the editor), and mergeCanvasProps chains onLinkOpen with a host''s own handler.'
+time: 2026-12-21T13:00:00.000000+01:00

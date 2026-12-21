@@ -109,14 +109,16 @@ describe('note card in the editor', () => {
   test("the card draws the note's text, and its title opens the note through the host", async () => {
     const { page, errors } = await open('')
     const card = page.locator('[data-note-card="hello"]')
-    await card.getByRole('heading', { name: 'Hello' }).waitFor({ timeout: 30_000 })
+    await card.getByRole('listitem').first().waitFor({ timeout: 30_000 })
     expect(await card.getByRole('listitem').allTextContents()).toEqual(['one', 'two', 'three'])
+    expect(await card.getByRole('heading', { name: 'Hello' }).count()).toBe(0) // the title bar says it
     // the editor passes pointer events to an embeddable once it is active: a double click activates it
     await card.dblclick({ force: true })
     await card.getByRole('button', { name: 'Hello' }).first().click()
+    await card.getByRole('button', { name: 'Open note' }).click()
     expect(
       await page.evaluate(() => (window as unknown as NoteCardWindow).notecard.opened),
-    ).toEqual(['hello'])
+    ).toEqual(['hello', 'hello'])
     expect(errors).toEqual([])
     await page.close()
   }, 120_000)

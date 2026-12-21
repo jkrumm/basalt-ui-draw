@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
-import { runExportTransforms } from '../../src/react/canvas/extensions.js'
+import { mergeCanvasProps, runExportTransforms } from '../../src/react/canvas/extensions.js'
 import {
   InsertNoteDialog,
   NoteCard,
@@ -13,6 +13,7 @@ import {
   registerNoteCardExport,
   firstLines,
 } from '../../src/react/index.js'
+import { cardMarkdown } from '../../src/react/notecard/body.js'
 import { knownNote, loadNote } from '../../src/react/notecard/notes.js'
 import type { InsertEngine, NoteContent, NoteHost, TitleCard } from '../../src/react/index.js'
 
@@ -54,17 +55,54 @@ describe('NoteCard', () => {
     ).toEqual(['one', 'two', 'three'])
   })
 
-  test('the title is a link that opens the note through the host', async () => {
+  test('the title and the "Open note" button each open the note through the host, never a browser tab', async () => {
     const host = fakeHost()
-    render(<NoteCard noteId="hello" host={host} />)
-    fireEvent.click(await ui().findByRole('button', { name: 'Greeting' }))
-    expect(host.opened).toEqual(['hello'])
+    const opened: unknown[] = []
+    const realOpen = window.open
+    window.open = ((...args: unknown[]) => void opened.push(args)) as typeof window.open
+    try {
+      render(<NoteCard noteId="hello" host={host} />)
+      fireEvent.click(await ui().findByRole('button', { name: 'Greeting' }))
+      expect(host.opened).toEqual(['hello'])
+      fireEvent.click(ui().getByRole('button', { name: 'Open note' }))
+      expect(host.opened).toEqual(['hello', 'hello'])
+      expect(opened).toEqual([])
+    } finally {
+      window.open = realOpen
+    }
+  })
+
+  test('a note that starts with front matter and its own title draws neither in the body', async () => {
+    const host = fakeHost({
+      resolve: async () => ({
+        title: 'Greeting',
+        markdown: '---\ntags: [a]\n---\n\n# Greeting\n\nbody text',
+        href: '/n',
+      }),
+    })
+    const view = render(<NoteCard noteId="hello" host={host} />)
+    await ui().findByText('body text', {}, { timeout: 10_000 })
+    expect(view.container.textContent).not.toContain('tags')
+    expect(ui().queryByRole('heading', { name: 'Greeting' })).toBeNull()
+    expect(ui().getAllByText('Greeting')).toHaveLength(1) // the title bar alone
+  })
+
+  test('while loading, the title bar shows the last segment of the note id without .md', () => {
+    const host = fakeHost({ resolve: () => new Promise(() => {}) })
+    render(<NoteCard noteId="work/ideas.md" host={host} />)
+    expect(ui().getByText('ideas')).not.toBeNull()
+    expect(ui().getByRole('button', { name: 'Open note' })).not.toBeNull()
+  })
+
+  test('without a host the card opens nothing', () => {
+    render(<NoteCard noteId="hello" host={undefined} />)
+    expect(ui().queryByRole('button', { name: 'Open note' })).toBeNull()
   })
 
   test('an unknown id draws "Note not found" with the id', async () => {
     render(<NoteCard noteId="gone" host={fakeHost()} />)
     expect(await ui().findByText('Note not found')).not.toBeNull()
-    expect(ui().getByText(/gone/)).not.toBeNull()
+    expect(ui().getByText(/No note has the id gone/)).not.toBeNull()
   })
 
   test('a host that fails draws the error state', async () => {
@@ -79,7 +117,7 @@ describe('NoteCard', () => {
     expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull()
     view.unmount()
     render(<NoteCard noteId="hello" host={undefined} />)
-    expect(ui().getByText(/hello/)).not.toBeNull()
+    expect(ui().getByText(/no notes to read: hello/)).not.toBeNull()
   })
 
   test('raw HTML in the note is drawn as text, never as an element', async () => {
@@ -111,6 +149,54 @@ describe('noteCardProps', () => {
     expect(props.renderEmbeddable?.(embed({ noteId: 'hello' }), {} as never)).not.toBeNull()
     expect(props.renderEmbeddable?.(embed(), {} as never)).toBeNull()
     expect(props.renderEmbeddable?.(embed({ other: 1 }), {} as never)).toBeNull()
+  })
+
+  const linkEvent = () => {
+    let prevented = false
+    return {
+      event: { preventDefault: () => void (prevented = true) } as never,
+      prevented: () => prevented,
+    }
+  }
+
+  test('onLinkOpen sends a note: link to the host and leaves any other link to the editor', () => {
+    const host = fakeHost()
+    const open = noteCardProps(host).onLinkOpen!
+    const note = linkEvent()
+    open({ id: 'e1', type: 'embeddable', link: 'note:a/b.md' } as never, note.event)
+    expect(note.prevented()).toBe(true)
+    expect(host.opened).toEqual(['a/b.md'])
+    const web = linkEvent()
+    open({ id: 'e2', type: 'embeddable', link: 'https://example.com' } as never, web.event)
+    expect(web.prevented()).toBe(false)
+    expect(host.opened).toEqual(['a/b.md'])
+  })
+
+  test('without a host a note: link is stopped and nothing opens', () => {
+    const note = linkEvent()
+    noteCardProps(undefined).onLinkOpen!({ id: 'e1', link: 'note:x' } as never, note.event)
+    expect(note.prevented()).toBe(true)
+  })
+
+  test("a host's own onLinkOpen still runs after the card's", () => {
+    const host = fakeHost()
+    const seen: string[] = []
+    const merged = mergeCanvasProps(noteCardProps(host), {
+      onLinkOpen: (element) => void seen.push(element.link ?? ''),
+    })
+    merged.onLinkOpen!({ id: 'e1', link: 'note:x' } as never, linkEvent().event)
+    expect(host.opened).toEqual(['x'])
+    expect(seen).toEqual(['note:x'])
+  })
+})
+
+describe('cardMarkdown', () => {
+  test('drops a leading front matter block and a first heading equal to the title, and nothing else', () => {
+    expect(cardMarkdown('---\na: 1\n---\n# Title\n\ntext', 'title')).toBe('text')
+    expect(cardMarkdown('---\r\na: 1\r\n---\r\n\r\n## Title ##\r\ntext', 'Title')).toBe('text')
+    expect(cardMarkdown('# Other\ntext', 'Title')).toBe('# Other\ntext')
+    expect(cardMarkdown('text\n---\nmore', 'Title')).toBe('text\n---\nmore')
+    expect(cardMarkdown('# Title', 'Title')).toBe('')
   })
 })
 
@@ -156,10 +242,10 @@ describe('insert', () => {
       type: 'embeddable',
       link: 'note:hello',
       customData: { noteId: 'hello' },
-      width: 320,
-      height: 220,
-      x: 1000 / 2 / 2 + 100 - 160,
-      y: 600 / 2 / 2 + 50 - 110,
+      width: 360,
+      height: 240,
+      x: 1000 / 2 / 2 + 100 - 180,
+      y: 600 / 2 / 2 + 50 - 120,
     })
     expect(scene.elements).toHaveLength(2)
     expect(scene.selected).toEqual({ [id]: true })

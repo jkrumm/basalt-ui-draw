@@ -13,6 +13,7 @@ const CHAINED = [
   'onLibraryChange',
   'onPointerUpdate',
   'onInitialize',
+  'onLinkOpen',
 ] as const
 
 type Handler = (...args: unknown[]) => unknown
@@ -61,7 +62,7 @@ function mergeInitialData(current: unknown, next: unknown): unknown {
 }
 
 /**
- * One props object from several parts, in order. `onChange`, `onLibraryChange`, `onPointerUpdate` and `onInitialize` run
+ * One props object from several parts, in order. `onChange`, `onLibraryChange`, `onPointerUpdate`, `onLinkOpen` and `onInitialize` run
  * each part's function; `onPaste` runs each and lets the editor paste only if all returned true.
  * `initialData` sources (object, promise, function or `null`) are combined key by key, their `libraryItems` in order. Any other prop (or
  * `initialData` key) given by two parts throws in development (the later one wins in production).

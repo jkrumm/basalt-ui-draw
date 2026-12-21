@@ -9,10 +9,17 @@ import { NoteCard } from '../NoteCard.js'
 import type { NoteHost } from './notes.js'
 
 export const NOTE_LINK_PREFIX = 'note:'
-export const CARD_WIDTH = 320
-export const CARD_HEIGHT = 220
+export const CARD_WIDTH = 360
+export const CARD_HEIGHT = 240
 
 export const noteLink = (noteId: string): string => `${NOTE_LINK_PREFIX}${noteId}`
+
+/** The id in a `note:` link, or `undefined` for any other link. */
+export function noteIdOfLink(link: string | null | undefined): string | undefined {
+  return link?.startsWith(NOTE_LINK_PREFIX) === true
+    ? link.slice(NOTE_LINK_PREFIX.length)
+    : undefined
+}
 
 /** The id of the note an element's card shows, or `undefined` when the element is no note card. */
 export function noteIdOf(element: {
@@ -27,11 +34,18 @@ export function noteIdOf(element: {
 /**
  * The editor props of a note card, for `mergeCanvasProps`. A `note:` link is a valid embed and an element
  * with a note id draws the card; any other element returns null, so a plain URL embed draws as it does
- * without these props.
+ * without these props. A `note:` link opens through the host and never as a browser address; any other link
+ * is the editor's.
  */
 export function noteCardProps(host: NoteHost | undefined): CanvasProps {
   return {
     validateEmbeddable: (link: string) => (link.startsWith(NOTE_LINK_PREFIX) ? true : undefined),
+    onLinkOpen: (element, event) => {
+      const noteId = noteIdOfLink(element.link)
+      if (noteId === undefined) return
+      event.preventDefault()
+      host?.open(noteId)
+    },
     renderEmbeddable: (element) => {
       const noteId = noteIdOf(element)
       if (noteId === undefined) return null
