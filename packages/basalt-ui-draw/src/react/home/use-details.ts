@@ -15,6 +15,7 @@ export function useDetails(
   const { details, session } = useDraw()
   const [, changed] = useReducer((n: number) => n + 1, 0)
   const asking = useRef(new Set<string>())
+  const newest = useRef(new Map<DrawingId, DrawingEntry['rev']>())
 
   useEffect(() => {
     if (details === undefined) return
@@ -22,10 +23,11 @@ export function useDetails(
       const key = `${id}\u0000${rev}`
       if (session.details.get(id)?.rev === rev || asking.current.has(key)) continue
       asking.current.add(key)
+      newest.current.set(id, rev)
       void (async () => {
         try {
           const next = await details.get(id, rev)
-          if (next === undefined) return
+          if (next === undefined || newest.current.get(id) !== rev) return
           session.details.set(id, { rev, details: next })
           changed()
         } catch {
