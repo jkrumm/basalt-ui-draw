@@ -1,14 +1,17 @@
-// One drawing on the home page: its preview, name and age, the whole card a link to it, with a star and
-// the actions of the tree behind a menu. A preview is an image the browser fetches only once it is near.
+// One drawing on the home page: its preview, whole name, summary and one line of facts, the whole card a link to
+// it, with a star and the actions of the tree behind a menu. A preview is an image the browser fetches only once
+// it is near.
 
 import { useFormat } from 'basalt-ui'
+import { cn } from 'basalt-ui/core/cn'
 import { Button } from 'basalt-ui/ui/button'
 import { Card, CardLink } from 'basalt-ui/ui/card'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from 'basalt-ui/ui/menu'
+import { Tooltip } from 'basalt-ui/ui/tooltip'
 import { Ellipsis, ExternalLink, Pencil, Shapes, Star, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { ReactElement } from 'react'
-import { useDraw } from '../DrawProvider.js'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactElement, RefObject } from 'react'
+import { useDraw } from '../draw-context.js'
 import type { HomeDrawing } from './use-home-model.js'
 
 /** The box every preview sits in, so a card is as tall before its image as after. */
@@ -19,9 +22,11 @@ interface ThumbnailProps {
   drawing: HomeDrawing
   /** A preview that is not there yet is asked for again when this changes. */
   now: number
+  /** The table's size: the image alone, 40 px wide, with no words. */
+  compact?: boolean
 }
 
-function Thumbnail({ drawing, now }: ThumbnailProps): ReactElement {
+export function Thumbnail({ drawing, now, compact = false }: ThumbnailProps): ReactElement {
   const { id, rev } = drawing
   const { previews } = useDraw()
   const [found, setFound] = useState<{ id: string; rev: string; url: string } | null>(null)
@@ -48,11 +53,16 @@ function Thumbnail({ drawing, now }: ThumbnailProps): ReactElement {
   }, [previews, id, rev, current, now])
 
   return (
-    <div className="flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-ctrl bg-accent">
+    <div
+      className={cn(
+        'flex aspect-4/3 items-center justify-center overflow-hidden rounded-ctrl bg-accent',
+        compact ? 'w-10' : 'w-full',
+      )}
+    >
       {url === undefined ? (
         <span className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
           <Shapes aria-hidden />
-          No preview yet
+          {!compact && 'No preview yet'}
         </span>
       ) : (
         <img
@@ -69,9 +79,31 @@ function Thumbnail({ drawing, now }: ThumbnailProps): ReactElement {
   )
 }
 
+/** The folder's last two segments, `a / b` of `x/a/b`; nothing at the top. */
+export const folderTail = (folder: string | null): string | undefined =>
+  folder === null ? undefined : folder.split('/').slice(-2).join(' / ')
+
+/** Whether the text of `ref` is cut by its line clamp, kept up to date as the card changes size. */
+function useCut(name: string): { ref: RefObject<HTMLSpanElement | null>; cut: boolean } {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const [cut, setCut] = useState(false)
+  useEffect(() => {
+    const element = ref.current
+    if (element === null) return undefined
+    const measure = (): void => setCut(element.scrollHeight > element.clientHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+    // the name decides what is cut, the observer what the card's width does to it
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new name is measured again
+  }, [name])
+  return { ref, cut }
+}
+
 export interface DrawCardProps {
   drawing: HomeDrawing
-  favourite: boolean
   now: number
   onFavourite: () => void
   onOpen: () => void
@@ -80,60 +112,83 @@ export interface DrawCardProps {
 }
 
 export function DrawCard(props: DrawCardProps): ReactElement {
-  const { drawing, favourite, now, onFavourite, onOpen, onRename, onTrash } = props
+  const { drawing, now, onFavourite, onOpen, onRename, onTrash } = props
   const { hrefFor } = useDraw()
   const f = useFormat()
-  const { name } = drawing
+  const { name, favourite, elements, summary } = drawing
+  const { ref, cut } = useCut(name)
+  const facts = [
+    folderTail(drawing.folder),
+    elements === undefined
+      ? undefined
+      : `${f.number(elements)} ${elements === 1 ? 'element' : 'elements'}`,
+    f.relative(Date.parse(drawing.updatedAt), now, { style: 'compact' }),
+  ].filter((fact) => fact !== undefined)
 
   return (
-    <Card>
-      <CardLink href={hrefFor(drawing.id)} label={name} />
-      <div className="flex min-w-0 flex-col gap-2">
-        <Thumbnail drawing={drawing} now={now} />
-        <span className="line-clamp-3 font-medium break-words">{name}</span>
-        <div className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            {f.relative(Date.parse(drawing.updatedAt), now, { style: 'compact' })}
+    // the whole name in a tooltip while the line clamp cuts it; the card's link covers the name itself
+    <Tooltip label={name} {...(!cut && { open: false })}>
+      <Card>
+        <CardLink href={hrefFor(drawing.id)} label={name} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <Thumbnail drawing={drawing} now={now} />
+          <span ref={ref} className="line-clamp-2 font-medium break-words">
+            {name}
           </span>
-          {/* above the card's link, which covers everything else */}
-          <div className="relative z-1 flex shrink-0 items-center">
-            <Button
-              shape="icon"
-              variant="ghost"
-              size="sm"
-              aria-label={favourite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
-              aria-pressed={favourite}
-              onClick={onFavourite}
-            >
-              <Star className={favourite ? 'fill-current' : undefined} />
-            </Button>
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button shape="icon" variant="ghost" size="sm" aria-label={`Actions for ${name}`}>
-                    <Ellipsis />
-                  </Button>
+          {summary !== undefined && (
+            <p className="line-clamp-2 text-sm break-words text-muted-foreground">{summary}</p>
+          )}
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="min-w-0 flex-1 text-xs break-words text-muted-foreground">
+              {facts.join(' · ')}
+            </span>
+            {/* above the card's link, which covers everything else */}
+            <div className="relative z-1 flex shrink-0 items-center">
+              <Button
+                shape="icon"
+                variant="ghost"
+                size="sm"
+                aria-label={
+                  favourite ? `Remove ${name} from favorites` : `Add ${name} to favorites`
                 }
-              />
-              <MenuContent align="end">
-                <MenuItem onClick={onOpen}>
-                  <ExternalLink />
-                  Open
-                </MenuItem>
-                <MenuItem onClick={onRename}>
-                  <Pencil />
-                  Rename
-                </MenuItem>
-                <MenuSeparator />
-                <MenuItem destructive onClick={onTrash}>
-                  <Trash2 />
-                  Move to trash
-                </MenuItem>
-              </MenuContent>
-            </Menu>
+                aria-pressed={favourite}
+                onClick={onFavourite}
+              >
+                <Star className={favourite ? 'fill-current' : undefined} />
+              </Button>
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      shape="icon"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Actions for ${name}`}
+                    >
+                      <Ellipsis />
+                    </Button>
+                  }
+                />
+                <MenuContent align="end">
+                  <MenuItem onClick={onOpen}>
+                    <ExternalLink />
+                    Open
+                  </MenuItem>
+                  <MenuItem onClick={onRename}>
+                    <Pencil />
+                    Rename
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem destructive onClick={onTrash}>
+                    <Trash2 />
+                    Move to trash
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+            </div>
           </div>
         </div>
-      </div>
-    </Card>
+      </Card>
+    </Tooltip>
   )
 }

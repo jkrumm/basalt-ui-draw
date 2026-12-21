@@ -34,7 +34,10 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
 - **Home** (`DrawHome`, `src/react/home`): its favourites are the tree's (`treePrefs('draw')`), one list. A route that
   opens a drawing calls `recordOpened(id)` from an effect under the `DrawProvider`, whose storage the recents then use.
   Like the chrome, its basalt parts (`page`, `table`, `controls`, `ui/{button,card,dialog,document-list,input,menu,
-  segmented,skeleton}`) are imports a host's Tailwind must be told of.
+  segmented,skeleton,tooltip}`) are imports a host's Tailwind must be told of. The filter text lives in `session.filter`,
+  so `useDrawHomeControls()` (a host's own page bar, with `toolbar="none"`) and the inline toolbar read one value; the
+  `details` seam's answers are kept in `session.details`, one read per id and rev. The table draws `Name` before
+  `Preview`: basalt-ui pins the entity column first.
 - **The chrome** (`src/react/chrome`) is a child of the editor, so the engine's own menu, footer and welcome screen are
   the ones replaced, and it reaches the editor through the `engine` and `api` that `DrawCanvas` hands it, never an
   import. Its toolbar and panel sit at `z-3`: above the canvas (2), below the editor's own layer (4) that holds the menu's

@@ -15,6 +15,19 @@ export interface PreviewStore {
   put(id: DrawingId, rev: Rev, blob: Blob): Promise<void>
 }
 
+/** What a host knows of a drawing beyond its file: shown on the home page's card and table. */
+export interface DrawingDetails {
+  /** How many elements the drawing holds. */
+  elements: number
+  /** A line or two on what the drawing shows, plain text; a host that writes none leaves it out. */
+  summary?: string | undefined
+}
+
+/** Where a host reads the details of a drawing, by the rev they describe. */
+export interface DetailsStore {
+  get(id: DrawingId, rev: Rev): Promise<DrawingDetails | undefined>
+}
+
 /** A set of values other code can read and watch. */
 export interface Watched<T> {
   get(): T
@@ -36,12 +49,17 @@ export interface DrawSession {
   listStale: { emit(): void; subscribe(cb: () => void): () => void }
   /** The drawings open in a `DrawDocument` now, so a tab saves one before it closes. */
   documents: Map<DrawingId, OpenDrawing>
+  /** The home page's filter text, so a host's own controls and the inline toolbar read one value. */
+  filter: Watched<string>
+  /** The details read so far, the newest rev of each drawing: one read per id and rev in a session. */
+  details: Map<DrawingId, { rev: Rev; details: DrawingDetails }>
 }
 
 export interface DrawContextValue {
   workspace: Workspace
   hrefFor: (id: DrawingId) => LinkHref
   previews?: PreviewStore
+  details?: DetailsStore
   storage?: StorageLike
   /**
    * The drawing tree's remembered state. basalt-ui keeps one store per key for the whole page, so the

@@ -10,8 +10,15 @@ import {
   createDrawActions,
   recordOpened,
   useDraw,
+  useDrawHomeControls,
 } from '../../src/react/index.js'
-import type { DrawContextValue, DrawHomeView, PreviewStore } from '../../src/react/index.js'
+import type {
+  DetailsStore,
+  DrawContextValue,
+  DrawHomeControls,
+  DrawHomeView,
+  PreviewStore,
+} from '../../src/react/index.js'
 import { seed, spied, storage } from './support.js'
 import type { Spied } from './support.js'
 
@@ -21,6 +28,7 @@ const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
 let ws: Spied
 let opened: string[]
 let draw: DrawContextValue
+let controls: DrawHomeControls
 
 const ui = () => within(document.body)
 
@@ -29,11 +37,33 @@ function Probe(): null {
   return null
 }
 
-const mount = (previews?: PreviewStore, view?: DrawHomeView) =>
+function ControlsProbe(): null {
+  controls = useDrawHomeControls()
+  return null
+}
+
+interface MountOptions {
+  previews?: PreviewStore
+  details?: DetailsStore
+  view?: DrawHomeView
+  toolbar?: 'inline' | 'none'
+}
+
+const mount = (options: MountOptions = {}) =>
   render(
-    <DrawProvider workspace={ws.workspace} storage={storage} previews={previews}>
+    <DrawProvider
+      workspace={ws.workspace}
+      storage={storage}
+      previews={options.previews}
+      details={options.details}
+    >
       <Probe />
-      <DrawHome onOpen={(id) => void opened.push(id)} view={view} />
+      <ControlsProbe />
+      <DrawHome
+        onOpen={(id) => void opened.push(id)}
+        view={options.view}
+        toolbar={options.toolbar}
+      />
     </DrawProvider>,
   )
 
@@ -43,10 +73,19 @@ const names = (section = 'All drawings'): string[] =>
     .getAllByRole('link')
     .map((link) => link.getAttribute('aria-label') ?? link.textContent ?? '')
 
+/** The links of the table's rows, in order. */
+const rows = (): string[] =>
+  within(ui().getByRole('table', { name: 'All drawings' }))
+    .getAllByRole('link')
+    .map((link) => link.textContent ?? '')
+
+/** Drawings to fill a workspace past the eight below which the page lists no recently opened. */
+const MORE = Array.from({ length: 9 }, (_, n) => `more${n}.excalidraw`)
+
 /** Seeds one drawing per id, each a second later than the one before. */
-async function seedInOrder(ids: readonly string[]): Promise<void> {
+async function seedInOrder(ids: readonly string[], gap = 1000): Promise<void> {
   for (const [index, id] of ids.entries()) {
-    setSystemTime(new Date(START + index * 1000))
+    setSystemTime(new Date(START + index * gap))
     await seed(ws.workspace, [id])
   }
 }
@@ -76,7 +115,7 @@ describe('DrawHome', () => {
       Array.from({ length: 200 }, (_, n) => `d${n}.excalidraw`),
     )
 
-    mount({ get: async () => PIXEL, put: async () => {} })
+    mount({ previews: { get: async () => PIXEL, put: async () => {} } })
 
     await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(200), {
       timeout: 10_000 + WAIT_MS,
@@ -131,7 +170,7 @@ describe('DrawHome', () => {
   })
 
   test('lists what was opened, newest first, and follows a rename', async () => {
-    await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw'])
+    await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw', ...MORE.slice(0, 7)])
     mount()
     await ui().findByRole('link', { name: 'a' })
     expect(ui().queryByRole('region', { name: 'Recently opened' })).toBeNull()
@@ -175,19 +214,70 @@ describe('DrawHome', () => {
     expect(ui().getByText(/No drawing's name has plans/)).toBeTruthy()
   })
 
-  test('the list view is a table of name, folder and age whose row opens the drawing', async () => {
+  test("the list view is a table of the drawing's facts whose row opens the drawing", async () => {
     await seed(ws.workspace, ['plans/roadmap.excalidraw'])
-    mount()
+    mount({ details: { get: async () => ({ elements: 3, summary: 'The plan' }) } })
     await ui().findByRole('link', { name: 'roadmap' })
 
     await click(ui().getByRole('button', { name: 'List' }))
 
     const table = ui().getByRole('table', { name: 'All drawings' })
-    for (const header of ['Name', 'Folder', 'Modified']) {
-      expect(within(table).getByRole('columnheader', { name: new RegExp(header) })).toBeTruthy()
-    }
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent?.trim())
+    // basalt-ui draws the entity column first; the preview follows it
+    const order = [
+      'Name',
+      'Preview',
+      'Summary',
+      'Folder',
+      'Elements',
+      'Size',
+      'Modified',
+      'Opened',
+      'Favorite',
+    ]
+    // the menu's column closes the row
+    expect(headers).toEqual([...order, 'Actions'])
+    expect(ui().queryByRole('button', { name: 'Sort by' })).toBeNull()
+    await waitFor(() => expect(within(table).getByText('The plan')).toBeTruthy())
     await click(within(table).getByText('plans'))
     expect(opened).toEqual(['plans/roadmap.excalidraw'])
+  })
+
+  test('a click on a column header reorders the rows', async () => {
+    // a day apart: the column compares as the relative time it draws
+    await seedInOrder(['b.excalidraw', 'a.excalidraw', 'c.excalidraw'], 86_400_000)
+    mount()
+    await ui().findByRole('link', { name: 'a' })
+    await click(ui().getByRole('button', { name: 'List' }))
+    expect(rows()).toEqual(['c', 'a', 'b'])
+
+    const sortBy = async (header: RegExp, direction: string): Promise<void> => {
+      await click(within(ui().getByRole('columnheader', { name: header })).getByRole('button'))
+      await click(await ui().findByRole('menuitemradio', { name: direction }))
+    }
+
+    await sortBy(/Modified/, 'Sort ascending')
+    expect(rows()).toEqual(['b', 'a', 'c'])
+
+    await sortBy(/Name/, 'Sort ascending')
+    expect(rows()).toEqual(['a', 'b', 'c'])
+  })
+
+  test("the table's star and menu act on their row", async () => {
+    await seed(ws.workspace, ['a.excalidraw'])
+    mount()
+    await ui().findByRole('link', { name: 'a' })
+    await click(ui().getByRole('button', { name: 'List' }))
+
+    await click(ui().getAllByRole('button', { name: 'Add a to favorites' })[0] as HTMLElement)
+    expect(treePrefs('draw', { storage }).get().favorites).toEqual(['a.excalidraw'])
+    expect(opened).toEqual([])
+
+    await click(ui().getAllByRole('button', { name: /^Actions/ })[0] as HTMLElement)
+    await click(await ui().findByRole('menuitem', { name: 'Move to trash' }))
+    await ui().findByText('No drawings yet')
   })
 
   test('the menu renames a drawing and moves it to the trash', async () => {
@@ -215,7 +305,7 @@ describe('DrawHome', () => {
   test('the favorites view lists the starred drawings alone', async () => {
     await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw'])
     treePrefs('draw', { storage }).set((old) => ({ ...old, favorites: ['b.excalidraw'] }))
-    mount(undefined, 'favorites')
+    mount({ view: 'favorites' })
 
     await ui().findByRole('link', { name: 'b' })
     expect(names('Favorites')).toEqual(['b'])
@@ -225,7 +315,7 @@ describe('DrawHome', () => {
 
   test('the recent view lists the opened drawings alone, and says so when there are none', async () => {
     await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw'])
-    mount(undefined, 'recent')
+    mount({ view: 'recent' })
     await ui().findByText('Nothing opened yet')
 
     await act(async () => {
@@ -248,5 +338,89 @@ describe('DrawHome', () => {
     await waitFor(() => expect(opened).toEqual(['Untitled.excalidraw']))
     const listing = await ws.workspace.list()
     expect(listing.drawings.map((entry) => entry.id)).toEqual(['Untitled.excalidraw'])
+  })
+
+  test('a details seam puts the count and the summary on the card, and no seam puts neither', async () => {
+    await seed(ws.workspace, ['plans/q1/roadmap.excalidraw'])
+    mount({ details: { get: async () => ({ elements: 47, summary: 'x' }) } })
+
+    await ui().findByText(/47 elements/)
+    const card = ui()
+      .getByRole('link', { name: 'roadmap' })
+      .closest('[data-slot=card]') as HTMLElement
+    expect(within(card).getByText('x')).toBeTruthy()
+    expect(card.textContent).toContain('plans / q1')
+    cleanup()
+
+    mount()
+    await ui().findByRole('link', { name: 'roadmap' })
+    expect(ui().queryByText(/elements/)).toBeNull()
+    expect(document.querySelector('[data-slot=card] p')).toBeNull()
+  })
+
+  test('details are read once per id and rev, and a read that fails shows nothing', async () => {
+    await seed(ws.workspace, ['a.excalidraw', 'b.excalidraw'])
+    const asked: string[] = []
+    mount({
+      details: {
+        get: async (id) => {
+          asked.push(id)
+          if (id === 'b.excalidraw') throw new Error('not there')
+          return { elements: 1 }
+        },
+      },
+    })
+
+    await ui().findByText(/1 element/)
+    await act(async () => controls.setView('list'))
+    await act(async () => controls.setView('grid'))
+
+    expect(ui().getAllByText(/element/)).toHaveLength(1)
+    expect(asked.filter((id) => id === 'a.excalidraw')).toHaveLength(1)
+  })
+
+  test('the recently opened list is drawn above eight drawings and not at eight', async () => {
+    await seed(ws.workspace, ['a.excalidraw', ...MORE.slice(0, 7)])
+    mount()
+    await ui().findByRole('link', { name: 'a' })
+    await act(async () => {
+      recordOpened('a.excalidraw')
+    })
+    expect(ui().queryByRole('navigation', { name: 'Recently opened' })).toBeNull()
+    cleanup()
+
+    await seed(ws.workspace, [MORE[7] as string])
+    mount()
+    await ui().findByRole('link', { name: 'a' })
+
+    expect(ui().getByRole('navigation', { name: 'Recently opened' })).toBeTruthy()
+  })
+
+  test('a name of 40 characters is whole on a card, clamped to two lines and never truncated', async () => {
+    const name = 'A-long-drawing-name-of-forty-characters!'
+    expect(name).toHaveLength(40)
+    await seed(ws.workspace, [`${name}.excalidraw`])
+    mount()
+
+    const text = await ui().findByText(name)
+    expect(text.className).toContain('line-clamp-2')
+    expect(text.className).not.toContain('truncate')
+    expect(text.textContent).toBe(name)
+  })
+
+  test('toolbar none draws no filter, and the host narrows the list through the controls', async () => {
+    await seed(ws.workspace, ['plans/roadmap.excalidraw', 'sketch.excalidraw'])
+    mount({ toolbar: 'none' })
+    await ui().findByRole('link', { name: 'sketch' })
+    expect(ui().queryByRole('searchbox', { name: 'Filter by name' })).toBeNull()
+    expect(ui().queryByRole('button', { name: 'New drawing' })).toBeNull()
+
+    await act(async () => controls.setQuery('ROAD'))
+
+    expect(names()).toEqual(['roadmap'])
+    await act(async () => controls.setView('list'))
+    expect(ui().getByRole('table', { name: 'All drawings' })).toBeTruthy()
+    const id = await controls.create()
+    expect(id).toBe('Untitled.excalidraw')
   })
 })

@@ -11,7 +11,13 @@ import { useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { DrawingId, Workspace } from '../core/index.js'
 import { DrawContext } from './draw-context.js'
-import type { DrawContextValue, DrawSession, PreviewStore, Watched } from './draw-context.js'
+import type {
+  DetailsStore,
+  DrawContextValue,
+  DrawSession,
+  PreviewStore,
+  Watched,
+} from './draw-context.js'
 import { recentStore } from './home/recent.js'
 import { tabsStore } from './tabs/tab-state.js'
 
@@ -39,6 +45,8 @@ function createSession(): DrawSession {
   return {
     folders: watched<ReadonlySet<string>>(new Set()),
     documents: new Map(),
+    filter: watched(''),
+    details: new Map(),
     listStale: {
       emit() {
         for (const listener of listeners) listener()
@@ -57,6 +65,11 @@ export interface DrawProviderProps {
   hrefFor?: ((id: DrawingId) => LinkHref) | undefined
   previews?: PreviewStore | undefined
   /**
+   * What a host knows of each drawing, read once per id and rev: the home page's cards and table show the
+   * element count and the summary. Without it they show neither.
+   */
+  details?: DetailsStore | undefined
+  /**
    * Where the tree's favourites, hidden nodes and open folders, the recents and the tabs live; the device's
    * `localStorage` without it.
    */
@@ -70,12 +83,27 @@ export interface DrawProviderProps {
 }
 
 export { useDraw } from './draw-context.js'
-export type { DrawContextValue, DrawSession, OpenDrawing, PreviewStore } from './draw-context.js'
+export type {
+  DetailsStore,
+  DrawContextValue,
+  DrawingDetails,
+  DrawSession,
+  OpenDrawing,
+  PreviewStore,
+} from './draw-context.js'
 
 export const defaultHrefFor = (id: DrawingId): LinkHref => inAppHref(`/d/${encodeURIComponent(id)}`)
 
 export function DrawProvider(props: DrawProviderProps): ReactElement {
-  const { workspace, hrefFor = defaultHrefFor, previews, storage, toasts = false, children } = props
+  const {
+    workspace,
+    hrefFor = defaultHrefFor,
+    previews,
+    details,
+    storage,
+    toasts = false,
+    children,
+  } = props
   const [session] = useState(createSession)
   const value: DrawContextValue = {
     workspace,
@@ -85,6 +113,7 @@ export function DrawProvider(props: DrawProviderProps): ReactElement {
     tabs: tabsStore(storage),
     session,
     ...(previews !== undefined && { previews }),
+    ...(details !== undefined && { details }),
     ...(storage !== undefined && { storage }),
   }
   return (

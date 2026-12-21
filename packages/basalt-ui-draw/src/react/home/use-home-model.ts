@@ -1,16 +1,15 @@
 // What the home page shows: the drawings of the listing, sorted and narrowed by name, the favourites (the
 // tree's own list) and the recently opened. The sort and the view are remembered on the device.
 
-import { persisted, useControl } from 'basalt-ui'
-import type { StorageLike } from 'basalt-ui'
-import { useLocalControl } from 'basalt-ui/controls'
-import type { DrawingEntry, DrawingId, Rev } from '../../core/index.js'
 import { useDrawList } from '../actions.js'
-import { useDraw } from '../DrawProvider.js'
+import { useDraw } from '../draw-context.js'
+import type { DrawingEntry, DrawingId, Rev } from '../../core/index.js'
 import { displayName, folderOf } from '../tree-model.js'
+import { useDetails } from './use-details.js'
+import { useDrawHomeControls } from './use-home-controls.js'
+import type { DrawHomeControls, HomeSort, HomeViewMode } from './use-home-controls.js'
 
-export type HomeSort = 'modified' | 'name'
-export type HomeViewMode = 'grid' | 'list'
+export type { DrawHomeControls, HomeSort, HomeViewMode }
 
 export interface HomeDrawing {
   id: DrawingId
@@ -20,6 +19,15 @@ export interface HomeDrawing {
   folder: string | null
   /** ISO time of the last content change. */
   updatedAt: string
+  /** Bytes of the file. */
+  size: number
+  /** From the `details` seam, once read. */
+  elements?: number | undefined
+  /** From the `details` seam, once read, and only if the host writes one. */
+  summary?: string | undefined
+  /** When this device last opened it, epoch ms; `null` if never. */
+  openedAt: number | null
+  favourite: boolean
 }
 
 export interface HomeOpened extends HomeDrawing {
@@ -27,7 +35,7 @@ export interface HomeOpened extends HomeDrawing {
   openedAt: number
 }
 
-export interface HomeModel {
+export interface HomeModel extends Omit<DrawHomeControls, 'create'> {
   /** `failed` only while no listing was ever read. */
   status: 'loading' | 'failed' | 'ready'
   /** How many drawings there are, before the filter. */
@@ -37,41 +45,12 @@ export interface HomeModel {
   favourites: HomeDrawing[]
   /** Newest opening first. */
   recent: HomeOpened[]
-  query: string
-  setQuery(query: string): void
-  sort: HomeSort
-  setSort(sort: HomeSort): void
-  view: HomeViewMode
-  setView(view: HomeViewMode): void
   isFavourite(id: DrawingId): boolean
   toggleFavourite(id: DrawingId): void
   /** The clock of the listing, for relative times. */
   now: number
   refresh(): void
 }
-
-interface HomeState {
-  sort: HomeSort
-  view: HomeViewMode
-}
-
-const initialHome: HomeState = { sort: 'modified', view: 'grid' }
-
-function homeStore(storage: StorageLike | undefined) {
-  return persisted<HomeState>('draw:home', {
-    version: 1,
-    initial: initialHome,
-    ...(storage !== undefined && { storage }),
-  })
-}
-
-const toDrawing = (entry: DrawingEntry): HomeDrawing => ({
-  id: entry.id,
-  rev: entry.rev,
-  name: displayName(entry.id),
-  folder: folderOf(entry.id) || null,
-  updatedAt: entry.updatedAt,
-})
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
@@ -82,28 +61,43 @@ const ORDER: Record<HomeSort, (a: HomeDrawing, b: HomeDrawing) => number> = {
 }
 
 export function useHomeModel(): HomeModel {
-  const { prefs, recents, storage } = useDraw()
+  const { prefs, recents } = useDraw()
   const { listing, error, readAt, refresh } = useDrawList()
-  const stored = homeStore(storage)
-  const filter = useLocalControl('')
-  const [home, setHome] = useControl(stored)
-  const [query, setQuery] = useControl(filter)
+  const { query, setQuery, sort, setSort, view, setView } = useDrawHomeControls()
+  const detailsOf = useDetails(listing?.drawings, readAt)
   const [{ favorites }] = prefs.useValue()
   const [opened] = recents.useValue()
+
+  const starred = new Set(favorites)
+  const openedAt = new Map(opened.map(({ id, at }) => [id, at]))
+  const toDrawing = (entry: DrawingEntry): HomeDrawing => {
+    const details = detailsOf(entry.id)
+    return {
+      id: entry.id,
+      rev: entry.rev,
+      name: displayName(entry.id),
+      folder: folderOf(entry.id) || null,
+      updatedAt: entry.updatedAt,
+      size: entry.size,
+      elements: details?.elements,
+      summary: details?.summary,
+      openedAt: openedAt.get(entry.id) ?? null,
+      favourite: starred.has(entry.id),
+    }
+  }
 
   const all = (listing?.drawings ?? []).map(toDrawing)
   const needle = query.trim().toLocaleLowerCase()
   const drawings = all
     .filter((drawing) => drawing.name.toLocaleLowerCase().includes(needle))
-    .toSorted(ORDER[home.sort])
+    .toSorted(ORDER[sort])
   const byId = new Map(drawings.map((drawing) => [drawing.id, drawing]))
-  const starred = new Set(favorites)
 
   return {
     status: listing !== null ? 'ready' : error === null ? 'loading' : 'failed',
     total: all.length,
     drawings,
-    favourites: drawings.filter((drawing) => starred.has(drawing.id)),
+    favourites: drawings.filter((drawing) => drawing.favourite),
     // an id that is trashed or gone has no row, and comes back with its drawing
     recent: opened.flatMap(({ id, at }) => {
       const drawing = byId.get(id)
@@ -111,10 +105,10 @@ export function useHomeModel(): HomeModel {
     }),
     query,
     setQuery,
-    sort: home.sort,
-    setSort: (sort) => setHome((old) => ({ ...old, sort })),
-    view: home.view,
-    setView: (view) => setHome((old) => ({ ...old, view })),
+    sort,
+    setSort,
+    view,
+    setView,
     isFavourite: (id) => starred.has(id),
     toggleFavourite: (id) =>
       prefs.set((old) => ({

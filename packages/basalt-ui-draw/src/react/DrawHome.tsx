@@ -1,8 +1,9 @@
-// The home page: every drawing as a grid of previews or as a table, with the favourites and the recently
+// The home page: every drawing as a grid of cards or as a table, with the favourites and the recently
 // opened above, a filter by name and the way to start a new one. The host draws the page around it and
 // navigates when `onOpen` says which drawing was chosen; the cards and names are links of their own.
 
-import { Pencil, Plus, Search } from 'lucide-react'
+import { useFormat } from 'basalt-ui'
+import { ExternalLink, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react'
 import { ControlHome } from 'basalt-ui/controls'
 import { CardGrid, EmptyState, Section } from 'basalt-ui/page'
 import { col, DataTable, useDataTable } from 'basalt-ui/table'
@@ -16,8 +17,9 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { DrawingId } from '../core/index.js'
 import { useDrawActions } from './actions.js'
-import { useDraw } from './DrawProvider.js'
-import { DrawCard } from './home/DrawCard.js'
+import { useDraw } from './draw-context.js'
+import { DrawCard, Thumbnail } from './home/DrawCard.js'
+import { useDrawHomeControls } from './home/use-home-controls.js'
 import { useHomeModel } from './home/use-home-model.js'
 import type { HomeDrawing, HomeModel, HomeSort, HomeViewMode } from './home/use-home-model.js'
 
@@ -29,7 +31,15 @@ export interface DrawHomeProps {
   onOpen: (id: DrawingId) => void
   /** Which list the page shows; a host gives `/recent` and `/favorites` a page each. Default `all`. */
   view?: DrawHomeView | undefined
+  /**
+   * `inline` draws the filter, the sort, the view switch and New drawing above the page; `none` leaves them to a
+   * host that draws them in its own page bar from `useDrawHomeControls()`. Default `inline`.
+   */
+  toolbar?: 'inline' | 'none' | undefined
 }
+
+/** More drawings than this and the page lists the recently opened above the grid; below it they repeat the grid. */
+const RECENT_ABOVE = 8
 
 const SORTS: { value: HomeSort; label: string }[] = [
   { value: 'modified', label: 'Modified' },
@@ -47,17 +57,71 @@ interface DrawingTableProps {
   drawings: readonly HomeDrawing[]
   now: number
   onOpen: (id: DrawingId) => void
+  onRename: (drawing: HomeDrawing) => void
+  onTrash: (drawing: HomeDrawing) => void
+  onFavourite: (drawing: HomeDrawing) => void
 }
 
-function DrawingTable({ drawings, now, onOpen }: DrawingTableProps): ReactElement {
+function DrawingTable(props: DrawingTableProps): ReactElement {
+  const { drawings, now, onOpen, onRename, onTrash, onFavourite } = props
   const { hrefFor } = useDraw()
+  const f = useFormat()
   const table = useDataTable({
     id: 'draw-home',
     label: 'All drawings',
     columns: [
+      // basalt-ui draws the entity column first, so the preview follows it
       column.entity('name', { header: 'Name', href: (row) => hrefFor(row.id) }),
+      column.cell('preview', {
+        header: 'Preview',
+        value: (row) => row.id,
+        text: () => '',
+        sort: false,
+        width: 7,
+        render: (_id, row) => <Thumbnail drawing={row} now={now} compact />,
+      }),
+      column.text('summary', { header: 'Summary', quiet: true, priority: 3 }),
       column.text('folder', { header: 'Folder' }),
-      column.relativeTime('updatedAt', { header: 'Modified' }),
+      column.number('elements', { header: 'Elements' }),
+      column.cell('size', {
+        header: 'Size',
+        priority: 3,
+        value: (row) => row.size,
+        text: (size) => f.bytes(size),
+        align: 'end',
+        render: (size) => f.bytes(size),
+      }),
+      column.relativeTime('updatedAt', { header: 'Modified', priority: 1 }),
+      column.relativeTime('openedAt', { header: 'Opened', priority: 3 }),
+      column.cell('favourite', {
+        header: 'Favorite',
+        value: (row) => row.favourite,
+        text: (favourite) => (favourite ? 'Favorite' : ''),
+        width: 8,
+        render: (favourite, row) => (
+          <Button
+            shape="icon"
+            variant="ghost"
+            size="sm"
+            aria-label={
+              favourite ? `Remove ${row.name} from favorites` : `Add ${row.name} to favorites`
+            }
+            aria-pressed={favourite}
+            onClick={(event) => {
+              // the row opens its drawing
+              event.stopPropagation()
+              onFavourite(row)
+            }}
+          >
+            <Star className={favourite ? 'fill-current' : undefined} />
+          </Button>
+        ),
+      }),
+      column.actions([
+        { id: 'open', label: 'Open', icon: ExternalLink, run: (row) => onOpen(row.id) },
+        { id: 'rename', label: 'Rename', icon: Pencil, run: onRename },
+        { id: 'trash', label: 'Move to trash', icon: Trash2, destructive: true, run: onTrash },
+      ]),
     ],
     data: drawings,
     getRowId: (row) => row.id,
@@ -114,12 +178,15 @@ function Toolbar({ model, onCreate }: { model: HomeModel; onCreate: () => void }
         onChange={(event) => model.setQuery(event.currentTarget.value)}
       />
       <ControlHome home="view-mode">
-        <Segmented
-          aria-label="Sort by"
-          options={SORTS}
-          value={model.sort}
-          onValueChange={model.setSort}
-        />
+        {/* the table's column headers sort a list */}
+        {model.view === 'grid' && (
+          <Segmented
+            aria-label="Sort by"
+            options={SORTS}
+            value={model.sort}
+            onValueChange={model.setSort}
+          />
+        )}
         <Segmented
           aria-label="View"
           options={VIEWS}
@@ -135,20 +202,25 @@ function Toolbar({ model, onCreate }: { model: HomeModel; onCreate: () => void }
   )
 }
 
-export function DrawHome({ onOpen, view = 'all' }: DrawHomeProps): ReactElement {
+export function DrawHome({
+  onOpen,
+  view = 'all',
+  toolbar = 'inline',
+}: DrawHomeProps): ReactElement {
   const { hrefFor } = useDraw()
   const model = useHomeModel()
+  const { create: createDrawing } = useDrawHomeControls()
   const actions = useDrawActions()
   const [renaming, setRenaming] = useState<HomeDrawing | null>(null)
 
   const create = (): void => {
-    void actions.create({ folder: '' }).then((id) => (id === undefined ? undefined : onOpen(id)))
+    void createDrawing().then((id) => (id === undefined ? undefined : onOpen(id)))
   }
 
   if (model.status === 'loading') {
     return (
       <div aria-busy="true">
-        <CardGrid min="tile">
+        <CardGrid min="list">
           <Skeleton ratio={4 / 3} />
           <Skeleton ratio={4 / 3} />
           <Skeleton ratio={4 / 3} />
@@ -179,12 +251,26 @@ export function DrawHome({ onOpen, view = 'all' }: DrawHomeProps): ReactElement 
     <DrawCard
       key={drawing.id}
       drawing={drawing}
-      favourite={model.isFavourite(drawing.id)}
       now={model.now}
       onFavourite={() => model.toggleFavourite(drawing.id)}
       onOpen={() => onOpen(drawing.id)}
       onRename={() => setRenaming(drawing)}
       onTrash={() => void actions.trash([drawing.id])}
+    />
+  )
+
+  const recentItems = (limit?: number): ReactElement => (
+    <RecentList
+      label="Recently opened"
+      className="max-w-regular"
+      {...(limit !== undefined && { limit })}
+      items={model.recent.map((drawing) => ({
+        id: drawing.id,
+        label: drawing.name,
+        sub: drawing.folder ?? undefined,
+        at: drawing.openedAt,
+        href: hrefFor(drawing.id),
+      }))}
     />
   )
 
@@ -204,7 +290,7 @@ export function DrawHome({ onOpen, view = 'all' }: DrawHomeProps): ReactElement 
           <EmptyState title="No favorites yet" cause="Star a drawing and it is listed here." />
         ) : (
           <Section title="Favorites">
-            <CardGrid min="tile">{model.favourites.map(card)}</CardGrid>
+            <CardGrid min="list">{model.favourites.map(card)}</CardGrid>
           </Section>
         )}
         {rename}
@@ -216,25 +302,13 @@ export function DrawHome({ onOpen, view = 'all' }: DrawHomeProps): ReactElement 
     return model.recent.length === 0 ? (
       <EmptyState title="Nothing opened yet" cause="The drawings you open are listed here." />
     ) : (
-      <Section title="Recently opened">
-        <RecentList
-          label="Recently opened"
-          className="max-w-regular"
-          items={model.recent.map((drawing) => ({
-            id: drawing.id,
-            label: drawing.name,
-            sub: drawing.folder ?? undefined,
-            at: drawing.openedAt,
-            href: hrefFor(drawing.id),
-          }))}
-        />
-      </Section>
+      <Section title="Recently opened">{recentItems()}</Section>
     )
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <Toolbar model={model} onCreate={create} />
+      {toolbar === 'inline' && <Toolbar model={model} onCreate={create} />}
       {model.drawings.length === 0 ? (
         <EmptyState
           tier="section"
@@ -246,35 +320,24 @@ export function DrawHome({ onOpen, view = 'all' }: DrawHomeProps): ReactElement 
         <>
           {model.favourites.length > 0 && (
             <Section title="Favorites">
-              <CardGrid min="tile">{model.favourites.map(card)}</CardGrid>
+              <CardGrid min="list">{model.favourites.map(card)}</CardGrid>
             </Section>
           )}
-          {model.recent.length > 0 && (
-            <Section title="Recently opened">
-              <RecentList
-                label="Recently opened"
-                limit={5}
-                className="max-w-regular"
-                items={model.recent.map((drawing) => ({
-                  id: drawing.id,
-                  label: drawing.name,
-                  sub: drawing.folder ?? undefined,
-                  at: drawing.openedAt,
-                  href: hrefFor(drawing.id),
-                }))}
-              />
-            </Section>
+          {/* a few drawings are all on the grid below: the list would repeat it */}
+          {model.total > RECENT_ABOVE && model.recent.length > 0 && (
+            <Section title="Recently opened">{recentItems(5)}</Section>
           )}
           <Section title="All drawings">
             {model.view === 'grid' ? (
-              <CardGrid min="tile">{model.drawings.map(card)}</CardGrid>
+              <CardGrid min="list">{model.drawings.map(card)}</CardGrid>
             ) : (
-              // a new order from the toolbar drops the order a column header chose
               <DrawingTable
-                key={model.sort}
                 drawings={model.drawings}
                 now={model.now}
                 onOpen={onOpen}
+                onRename={setRenaming}
+                onTrash={(drawing) => void actions.trash([drawing.id])}
+                onFavourite={(drawing) => model.toggleFavourite(drawing.id)}
               />
             )}
           </Section>

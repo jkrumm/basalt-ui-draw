@@ -1,0 +1,9 @@
+project: basalt-ui-draw
+kind: Changed
+body: >-
+  A drawing on the home page is a card at least 260 px wide that shows the whole name on up to two lines, its summary, and one line of its folder, element count and age.
+  `DrawProvider` takes an optional `details` seam (`DetailsStore`, `DrawingDetails` = `{ elements, summary? }`), read once per drawing and rev, that supplies the count and the summary; without it neither is shown.
+  The list view is a table of the name, preview, summary, folder, element count, size, modified, opened, favourite and the row's menu, and its column headers sort it; the toolbar's sort control is drawn in the grid only.
+  The recently opened list above the grid is drawn only when the workspace holds more than 8 drawings.
+  `DrawHome` takes `toolbar="none"`, and `useDrawHomeControls()` gives a host's own page bar the filter, the sort, the view and `create`.
+time: 2026-12-21T14:00:00.000000+01:00
