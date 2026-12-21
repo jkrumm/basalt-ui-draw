@@ -29,7 +29,7 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - The guard refuses an access token (`src/tokens`) on `/api/auth/*` and `/api/account/*`: a route only a signed-in
   person may call goes under them (`SESSION_PATHS`). `/api/share` and `/api/shares*` take a session or a write token
   (`PUBLISH_PATHS`); a read token is refused there, even to list.
-- Publishing (`src/share`, [apps/server/docs/share.md](apps/server/docs/share.md)): a snapshot is its own object under
+- Publishing (`src/share`, [docs/share.md](docs/share.md)): a snapshot is its own object under
   `shares/`, never `drawings/`. Its sweep (03:20 UTC) keeps only what a live link names. A malformed, unknown and
   revoked id are one 404, so nothing may answer them apart.
 - `githubLogin` decides who may come in, and Better Auth keeps a mapped profile value only for a writable field: its
