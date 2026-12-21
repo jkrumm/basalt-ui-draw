@@ -5,13 +5,15 @@ deploy:
   mode: make # CI deploys the web app on a push to master; `make verify` proves it is live
   targets:
     - { name: draw, verify: make verify }
-  paths: # what the deploy workflows watch; a change outside them (CI, project.yaml) deploys nothing
+  paths: # what the deploy workflows watch, workflow files included; a change outside them (other CI, project.yaml) deploys nothing
     - apps/server/**
     - apps/web/**
     - packages/basalt-ui-draw/**
     - infra/**
     - bun.lock
     - package.json
+    - .github/workflows/deploy-web.yml
+    - .github/workflows/deploy-server.yml
 ship:
   - { via: push } # a published package, shipped by push like the notes reader; a release is `make release`, never a merge
 ciWorkflow: check.yml
