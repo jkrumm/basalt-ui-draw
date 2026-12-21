@@ -1,14 +1,56 @@
-import { useNavigate } from '@tanstack/react-router'
-import { Page } from 'basalt-ui/page'
+import { linkOptions, useNavigate } from '@tanstack/react-router'
+import { filterSlot, spec } from 'basalt-ui/controls'
+import { Page, PageBar } from 'basalt-ui/page'
+import { navTarget } from 'basalt-ui/router'
 import { DrawHome } from 'basalt-ui-draw/react'
 import type { DrawHomeView } from 'basalt-ui-draw/react'
+import { LayoutGrid, Plus, Rows3, Trash2 } from 'lucide-react'
+import { useHomeBar } from '../lib/home-bar'
 
-/** The home page of one view: a chosen drawing opens at `/d/<id>`. */
+const TRASH = navTarget(linkOptions({ to: '/trash' }))
+
+/**
+ * The home page of one view: a chosen drawing opens at `/d/<id>`. The drawings page is one page bar (the filter, the
+ * sort of the grid, Grid or List, Trash and New drawing as the one primary) over the content; Recent and Favorites
+ * have no control to bar.
+ */
 export function HomePage({ view }: { view: DrawHomeView }) {
   const navigate = useNavigate()
+  const open = (id: string): void => void navigate({ to: '/d/$id', params: { id } })
   return (
     <Page>
-      <DrawHome view={view} onOpen={(id) => void navigate({ to: '/d/$id', params: { id } })} />
+      {view === 'all' && <HomeBar onOpen={open} />}
+      <DrawHome view={view} toolbar="none" onOpen={open} />
     </Page>
+  )
+}
+
+function HomeBar({ onOpen }: { onOpen: (id: string) => void }) {
+  const { filter, sort, view, controls } = useHomeBar()
+  return (
+    <PageBar
+      search={{ state: filter, label: 'Filter by name', placeholder: 'Filter by name' }}
+      // the table's column headers sort a list
+      {...(controls.view === 'grid' && { controls: filterSlot([spec(sort, 'Sort by')]) })}
+      layout={{
+        state: view,
+        label: 'View',
+        options: [
+          { value: 'grid', label: 'Grid', icon: LayoutGrid },
+          { value: 'list', label: 'List', icon: Rows3 },
+        ],
+      }}
+      actions={[
+        { id: 'trash', label: 'Trash', icon: Trash2, href: TRASH },
+        {
+          id: 'new',
+          label: 'New drawing',
+          icon: Plus,
+          primary: true,
+          onClick: () =>
+            void controls.create().then((id) => (id === undefined ? undefined : onOpen(id))),
+        },
+      ]}
+    />
   )
 }

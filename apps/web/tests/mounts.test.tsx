@@ -134,6 +134,8 @@ afterAll(async () => {
 const { DrawProvider } = await import('basalt-ui-draw/react')
 const { DrawPage } = await import('../src/components/draw-page')
 const { TrashPage } = await import('../src/components/trash-page')
+const { HomePage } = await import('../src/components/home-page')
+const { browserDetails } = await import('../src/lib/details')
 const { railBlocks } = await import('../src/rail')
 const { NAV } = await import('../src/nav')
 
@@ -245,7 +247,132 @@ describe('the web app', () => {
     )
   }
 
+  /** A page of one route inside the app's shell, as the root route composes it, on an in-memory router. */
+  function mountRoute(options: {
+    path: string
+    page: () => ReactElement
+    details?: boolean
+  }): void {
+    const root = createRootRoute({
+      component: () => (
+        <DrawProvider
+          workspace={workspace}
+          storage={storage}
+          details={options.details === true ? browserDetails(workspace) : undefined}
+        >
+          <AppShell
+            nav={NAV}
+            brand={{ name: 'Draw' }}
+            blocks={railBlocks({ active: undefined, onOpen: () => {} })}
+          >
+            <Outlet />
+          </AppShell>
+        </DrawProvider>
+      ),
+    })
+    const routes = [options.path, '/trash'].map((path) =>
+      createRoute({
+        getParentRoute: () => root,
+        path,
+        component: path === options.path ? options.page : () => null,
+      }),
+    )
+    const router = createRouter({
+      routeTree: root.addChildren(routes),
+      history: createMemoryHistory({ initialEntries: [options.path] }),
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BasaltProvider link={routerDefaults().link}>
+          <RouterProvider router={router} />
+        </BasaltProvider>
+      </QueryClientProvider>,
+    )
+  }
+
+  describe('/', () => {
+    test('has one New drawing button, one search field and the controls in the page bar', async () => {
+      mountRoute({ path: '/', page: () => <HomePage view="all" /> })
+      await settle()
+      const main = within(ui().getByRole('main'))
+      expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
+      // the rail's search sits outside the main region. The bar draws its one field twice, one per width (the
+      // second in the line under the bar below the wide tier); either way the page holds one text field
+      const fields = [
+        ...ui()
+          .getByRole('main')
+          .querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([aria-hidden])'),
+      ].filter((field) => field.closest('[data-slot=page-bar-search-line]') === null)
+      expect(fields).toHaveLength(1)
+      expect(fields[0]?.closest('[data-slot=page-bar-search]')).not.toBeNull()
+      expect(main.getByRole('link', { name: 'Trash' })).toBeTruthy()
+      expect(main.getAllByLabelText('Sort by').length).toBeGreaterThan(0)
+      // the cards are in the content, below the bar
+      expect(main.getAllByText('plan').length).toBeGreaterThan(0)
+    })
+
+    test("filters the drawings by the bar's field and keeps one New drawing button", async () => {
+      mountRoute({ path: '/', page: () => <HomePage view="all" /> })
+      await settle()
+      const main = within(ui().getByRole('main'))
+      const box = main.getAllByRole('searchbox')[0]!
+      await act(async () => box.focus())
+      await act(async () => {
+        fireEvent.change(box, { target: { value: 'sket' } })
+        fireEvent.keyUp(box, { key: 'x', code: 'KeyX' })
+      })
+      await waitFor(() => expect(main.queryByText('plan')).toBeNull(), { timeout: WAIT_MS })
+      expect(main.getByText('sketch')).toBeTruthy()
+      expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
+    })
+
+    test('an empty home still has one New drawing button', async () => {
+      await workspace.trash('plan.excalidraw')
+      await workspace.trash('sketch.excalidraw')
+      mountRoute({ path: '/', page: () => <HomePage view="all" /> })
+      await settle()
+      const main = within(ui().getByRole('main'))
+      expect(main.getByText('No drawings yet')).toBeTruthy()
+      expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
+    })
+
+    test('a card shows the count of live elements the details seam reads', async () => {
+      mountRoute({ path: '/', page: () => <HomePage view="all" />, details: true })
+      await waitFor(() => expect(ui().getByText(/\b1 element\b/)).toBeTruthy(), {
+        timeout: WAIT_MS,
+      })
+      expect(ui().getByText(/\b0 elements\b/)).toBeTruthy()
+    })
+  })
+
+  describe('browserDetails', () => {
+    test('counts the elements that are not deleted and has no summary', async () => {
+      const marked = doc('kept')
+      marked.elements.push({ ...marked.elements[0]!, id: 't2', isDeleted: true })
+      await workspace.save('marked.excalidraw', marked, null)
+      expect(await browserDetails(workspace).get('marked.excalidraw', 'rev')).toEqual({
+        elements: 1,
+      })
+    })
+
+    test('a drawing that is not there rejects, so its card shows no count', async () => {
+      await expect(browserDetails(workspace).get('gone.excalidraw', 'rev')).rejects.toThrow()
+    })
+  })
+
   describe('/d/<id>', () => {
+    test("the open drawing's name is in the tab strip and nowhere else in the main region", async () => {
+      mountPage()
+      await settle()
+      const main = within(ui().getByRole('main'))
+      expect(main.getAllByText('plan')).toHaveLength(1)
+      expect(main.getByRole('tab', { name: /plan/ })).toBeTruthy()
+      // one page bar: History and Move to trash, then the tab strip
+      expect(main.getByRole('button', { name: 'History' })).toBeTruthy()
+      expect(main.getByRole('button', { name: 'Move to trash' })).toBeTruthy()
+      expect(main.queryByRole('heading', { name: 'plan' })).toBeNull()
+    })
+
     test('shows the tab strip, History, and the Settings, Templates and Export entries', async () => {
       mountPage()
       await settle()

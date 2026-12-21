@@ -22,11 +22,14 @@ import { SignInDialog, callbackError } from '../components/SignIn'
 import { accountStorage } from '../lib/account-storage'
 import { authClient } from '../lib/auth-client'
 import { useHosted } from '../lib/hosted'
-import { useWorkspace } from '../lib/workspace'
+import { browserDetails } from '../lib/details'
+import { localWorkspace, useWorkspace } from '../lib/workspace'
 import { NAV } from '../nav'
 import { sessionQuery } from '../queries/session'
 import type { SessionUser } from '../queries/session'
 import { railBlocks } from '../rail'
+
+const localDetails = browserDetails(localWorkspace)
 
 export type RouterContext = { queryClient: QueryClient }
 
@@ -44,8 +47,10 @@ function RootLayout() {
   }, [changed])
 
   if (changed) return null
+  // only the browser's store has details: the public server writes none (yet)
+  const details = workspace === localWorkspace ? localDetails : undefined
   return (
-    <DrawProvider workspace={workspace} storage={storage} toasts>
+    <DrawProvider workspace={workspace} storage={storage} details={details} toasts>
       <Shell user={user} />
     </DrawProvider>
   )
