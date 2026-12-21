@@ -193,6 +193,23 @@ describe('a notes vault', () => {
   })
 })
 
+describe('a folder the tree activates', () => {
+  test('is no drawing to open: onActiveChange is not called with its id', async () => {
+    const active: string[] = []
+    await seed(ws.workspace, ['a/b/one.excalidraw'])
+    render(
+      <DrawProvider workspace={ws.workspace} storage={storage}>
+        <DrawTree onActiveChange={(id) => void active.push(id)} />
+      </DrawProvider>,
+    )
+    await ui().findByRole('treeitem', { name: 'a' })
+
+    await select('a')
+
+    expect(active).toEqual([])
+  })
+})
+
 describe('a new drawing', () => {
   test('is opened: New file calls onActiveChange with its id', async () => {
     const active: string[] = []

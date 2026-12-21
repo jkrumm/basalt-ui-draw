@@ -3,7 +3,7 @@
  * one index the palette's source (`drawPaletteSource`) reads too. A deployment with legal pages links them in the
  * rail's foot.
  */
-import { DRAWING_EXTENSION, DrawSearch, DrawTree } from 'basalt-ui-draw/react'
+import { DrawSearch, DrawTree } from 'basalt-ui-draw/react'
 import type { DrawingId } from 'basalt-ui-draw/core'
 import type { RailBlock } from 'basalt-ui/shell'
 import { LegalLinks } from './components/LegalLinks'
@@ -19,13 +19,8 @@ export function railBlocks(options: {
     {
       kind: 'custom',
       id: 'drawings',
-      // The tree opens a drawing made in it through this; a folder's activation is no drawing to open.
-      render: () => (
-        <DrawTree
-          active={active}
-          onActiveChange={(id) => (id.endsWith(DRAWING_EXTENSION) ? onOpen(id) : undefined)}
-        />
-      ),
+      // The tree opens a drawing through this, a drawing it made included; a folder's activation never gets here.
+      render: () => <DrawTree active={active} onActiveChange={onOpen} />,
     },
   ]
   if (legal) {

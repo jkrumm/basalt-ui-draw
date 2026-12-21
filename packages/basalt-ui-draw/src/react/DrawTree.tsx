@@ -30,6 +30,10 @@ export function DrawTree(props: DrawTreeProps): ReactElement {
   const narrowed = folders.mode === 'with-drawings'
   const start = narrowed && listing !== null ? defaultFolderOf(listing) : ''
   const items = listing === null ? noNodes : buildTree(listing, sessionFolders, folders.mode)
+  // A folder's activation is no drawing: only a drawing the listing holds reaches the host.
+  const opened = (id: string): void => {
+    if (listing?.drawings.some((entry) => entry.id === id)) onActiveChange?.(id)
+  }
   // What switching to the full tree would add: the folders of the full tree this one does not draw.
   const hidden =
     narrowed && listing !== null
@@ -55,7 +59,7 @@ export function DrawTree(props: DrawTreeProps): ReactElement {
       itemChildren={(node) => node.children}
       itemHref={(node) => (node.kind === 'drawing' ? hrefFor(node.id) : undefined)}
       active={active}
-      onActiveChange={onActiveChange}
+      onActiveChange={onActiveChange === undefined ? undefined : opened}
       prefs={prefs}
       selection="multiple"
       header
