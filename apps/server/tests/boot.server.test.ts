@@ -42,7 +42,12 @@ async function read(stream: Reader, pattern: RegExp) {
 test('boots on a folder, keeps a quiet watch stream open and exits 0 on SIGTERM with it open', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'draw-boot-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
-  const child = spawn({ PORT: '0', DRAW_DIR: join(dir, 'drawings'), GIT_SHA: 'smoke' })
+  const child = spawn({
+    PORT: '0',
+    DRAW_DIR: join(dir, 'drawings'),
+    GIT_SHA: 'smoke',
+    DRAW_SSE_HEARTBEAT_MS: '200',
+  })
   const line = await read(child.stdout.getReader(), /listening on (http:\S+) \(dev, smoke\)/)
   const base = line[1] ?? ''
 
@@ -56,18 +61,16 @@ test('boots on a folder, keeps a quiet watch stream open and exits 0 on SIGTERM 
   const stream = watch.body?.getReader()
   if (!stream) throw new Error('the watch has no body')
   await read(stream, /^event: ready/)
-  // Bun closes a connection that is quiet for 10 s: only the heartbeat keeps this one.
-  let ended = false
+  // Three heartbeats in a row, 200 ms apart: the stream stays open through each quiet stretch. Bun closes a connection
+  // quiet for 10 s, and the default heartbeat (5 s) is under that; the test runs the same wiring at a short interval.
+  await read(stream, /: heartbeat\n\n[^]*: heartbeat\n\n[^]*: heartbeat\n\n/)
   const drained = (async () => {
     try {
       while (!(await stream.read()).done) continue
     } catch {
       // A forced close at the end of the drain is an end too.
     }
-    ended = true
   })()
-  await Bun.sleep(11_000)
-  expect(ended).toBe(false)
 
   const began = performance.now()
   child.kill('SIGTERM')

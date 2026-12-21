@@ -42,7 +42,7 @@ async function hostedApp(hosted: HostedEnv) {
   const mode = await bootHosted(hosted, lifecycle, log)
   closeMode = () => mode.close()
   stopSchedules = () => mode.stopSchedules()
-  return createHostedApp({ ...shared, ...mode })
+  return createHostedApp({ ...shared, ...mode, heartbeatMs: env.heartbeatMs })
 }
 
 async function localApp() {
@@ -54,6 +54,7 @@ async function localApp() {
     previews: createMemoryPreviewStore(),
     allowedHosts: env.allowedHosts,
     port: () => (env.trustNetwork ? null : listeningPort),
+    heartbeatMs: env.heartbeatMs,
   })
 }
 

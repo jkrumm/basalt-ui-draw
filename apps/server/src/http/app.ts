@@ -36,6 +36,7 @@ export type AppDeps = CommonDeps &
   GuardOptions & {
     readonly workspace: Workspace
     readonly previews: PreviewStore
+    readonly heartbeatMs?: number | undefined
   }
 
 export type HostedAppDeps = CommonDeps &
@@ -43,6 +44,8 @@ export type HostedAppDeps = CommonDeps &
   Pick<DrawRoutesOptions, 'workspaceFor' | 'previewsFor'> &
   Pick<ShareRoutesOptions, 'shares' | 'log'> & {
     readonly signup: SignupMode
+    /** A watch stream's comment-line interval; absent takes the package's default */
+    readonly heartbeatMs?: number | undefined
     /** `EDGE_SECRET`: with it every path but `/health` needs `x-draw-edge`. Unset only where a test has no Worker. */
     readonly edgeSecret?: string
     readonly tokens: TokenService
@@ -77,6 +80,7 @@ export function createApp(deps: AppDeps) {
         workspaceFor: () => deps.workspace,
         previewsFor: () => deps.previews,
         mediaTypes: false,
+        ...(deps.heartbeatMs !== undefined && { heartbeatMs: deps.heartbeatMs }),
       }),
     )
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
@@ -92,7 +96,14 @@ export function createHostedApp(deps: HostedAppDeps) {
     .use(tokenRoutes(deps.tokens))
     .use(accountRoutes(deps.usageOf))
     .use(shareRoutes({ ...deps, workspaceFor }))
-    .use(drawRoutes({ workspaceFor, mediaTypes: false, ...(previewsFor && { previewsFor }) }))
+    .use(
+      drawRoutes({
+        workspaceFor,
+        mediaTypes: false,
+        ...(previewsFor && { previewsFor }),
+        ...(deps.heartbeatMs !== undefined && { heartbeatMs: deps.heartbeatMs }),
+      }),
+    )
   return app.use(openApiRoutes(() => app)).use(webRoutes(deps.webDir))
 }
 

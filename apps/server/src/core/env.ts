@@ -17,6 +17,8 @@ export type Env = {
   readonly webDir: string
   /** A container publishes the port on loopback only, so a non-loopback bind is safe */
   readonly trustNetwork: boolean
+  /** A comment line on each watch stream this often, in ms; absent takes the package's default */
+  readonly heartbeatMs: number | undefined
   /** Names the `Host` header may carry besides the loopback ones, lower case */
   readonly allowedHosts: readonly string[]
   /** The OTLP base URL; absent sends no telemetry */
@@ -116,6 +118,7 @@ const schema = z
     DRAW_DIR: z.string().optional(),
     WEB_DIR: z.string().default(DEFAULT_WEB_DIR),
     DRAW_TRUST_NETWORK: z.literal('1').optional(),
+    DRAW_SSE_HEARTBEAT_MS: z.coerce.number().int().min(1).optional(),
     DRAW_ALLOWED_HOSTS: z.string().default(''),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
     OTEL_EXPORTER_OTLP_HEADERS: headers.optional(),
@@ -201,6 +204,7 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
     drawDir: env.DRAW_DIR ?? '',
     webDir: env.WEB_DIR,
     trustNetwork: env.DRAW_TRUST_NETWORK === '1',
+    heartbeatMs: env.DRAW_SSE_HEARTBEAT_MS,
     allowedHosts: list(env.DRAW_ALLOWED_HOSTS.toLowerCase()),
     otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
     otlpHeaders: env.OTEL_EXPORTER_OTLP_HEADERS ?? {},
