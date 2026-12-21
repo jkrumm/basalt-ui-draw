@@ -7,7 +7,26 @@ deploy:
     - { name: draw, verify: make verify }
 ship:
   - { via: push } # a published package, shipped by push like the notes reader; a release is `make release`, never a merge
+ciWorkflow: check.yml
 signals:
   github:
     author: jkrumm
     since: 2026-12-19T00:00:00Z
+about:
+  title: "Basalt Draw"
+  line: "File-first drawing workspace around Excalidraw, in the Basalt look."
+  text: "Open a folder of .excalidraw files in the browser, or draw in the hosted app, where files stay in your browser. A CLI lets an agent read, change, lint and render each drawing."
+  state: beta
+  group: stack
+  parent: basalt-ui
+  site: https://draw.basalt-ui.com
+  packages:
+    - { registry: npm, name: basalt-ui-draw }
+    - { registry: ghcr, name: ghcr.io/jkrumm/basalt-ui-draw }
+  topics: [excalidraw, drawing, diagrams, react, cli, ai-agents, basalt-ui, whiteboard]
+  uses: [basalt-ui, rollhook]
+  facts:
+    - "One package holds a UI-free core, React parts and a CLI."
+    - "The CLI lists, patches, lints and renders drawings; a removed one stays in the trash 30 days."
+    - "The Docker image serves a folder of drawings with no sign-in, so keep its port on localhost."
+  show: true
