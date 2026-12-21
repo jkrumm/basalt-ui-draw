@@ -69,6 +69,7 @@ basalt-ui-draw <command>: a folder of .excalidraw drawings
   history <id>                                  list revisions, newest first: rev, time, bytes
   search <words...> [--limit n]                 find drawings by name and text: id, element, text
   apply <id> [<patch-file>|-] [--dry-run]       change a drawing with a JSON patch of operations
+  restyle <id> --look clean|hand-drawn [--dry-run]  give a drawing the clean or the hand-drawn look
   import <file> [<id>]                          copy in a .excalidraw or .excalidraw.md file
   render <id> [--rev <rev>] [--as png|svg] [--scale <1-4>] [--dark] [--background <css color>|transparent] [--out <file>] [--preview]  draw a drawing as a PNG or SVG file and print its path
   check <id>                                    lint the layout: one line per finding, exit 1 when there is one

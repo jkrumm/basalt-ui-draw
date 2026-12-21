@@ -135,9 +135,9 @@ function Editor({
   useEffect(() => {
     if (loaded === null) return
     const whole = lookedAt.current !== loaded && !ownLook
-    applyLook(loaded, engine, value, whole ? 'all' : 'shape')
+    applyLook(loaded, value, whole ? 'all' : 'shape')
     lookedAt.current = loaded
-  }, [loaded, engine, value, ownLook])
+  }, [loaded, value, ownLook])
   const props = mergeCanvasProps(
     excalidrawProps ?? {},
     chrome === undefined ? {} : chromeCanvasProps(chrome),

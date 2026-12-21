@@ -71,6 +71,7 @@ interface Element {
   type: string
   isDeleted: boolean
   strokeColor: string
+  roughness: number
   strokeWidth: number
   version: number
   versionNonce: number
@@ -124,6 +125,8 @@ describe('the main menu', () => {
       'Shape library',
       'Help',
       'Reset the drawing',
+      'Apply clean look to this drawing',
+      'Apply hand-drawn look to this drawing',
       'Canvas background',
       'Look: clean or hand-drawn',
     ])
@@ -185,6 +188,42 @@ describe('the main menu', () => {
     await page.waitForFunction(() =>
       window.canvasApi.getSceneElements().some((element) => !element.isDeleted),
     )
+    await page.close()
+  }, 60_000)
+})
+
+describe('the restyle items', () => {
+  test('clean look is one undo step on a rough drawing', async () => {
+    const page = await openChrome()
+    await drawRectangle(page)
+    // an older drawing: hand-drawn lines in the editor's default stroke
+    await page.evaluate(() => {
+      const rough = window.canvasApi.getSceneElements().map((element) => ({
+        ...element,
+        roughness: 1,
+        strokeColor: '#1e1e1e',
+        version: element.version + 1,
+      }))
+      window.canvasApi.updateScene({ elements: rough, captureUpdate: 'IMMEDIATELY' })
+    })
+    await page.getByTestId('main-menu-trigger').click()
+    await page.getByRole('menuitem', { name: 'Apply clean look to this drawing' }).click()
+    await page.waitForFunction(() =>
+      window.canvasApi.getSceneElements().every((element) => element.roughness === 0),
+    )
+    const [clean] = await elements(page)
+    expect(clean).toMatchObject({ roughness: 0, strokeColor: '#18181b' })
+
+    // the click that leaves the menu deselects the shape, which is an undo step of its own: undo until the roughness is back
+    await page.mouse.click(900, 600)
+    const rough = (): Promise<boolean> =>
+      page.evaluate(() => window.canvasApi.getSceneElements().some((e) => e.roughness === 1))
+    for (let press = 0; press < 3 && !(await rough()); press += 1) {
+      await page.keyboard.press('ControlOrMeta+z')
+      await page.waitForTimeout(500)
+    }
+    // the stroke came back in the same step as the roughness
+    expect((await elements(page))[0]).toMatchObject({ roughness: 1, strokeColor: '#1e1e1e' })
     await page.close()
   }, 60_000)
 })

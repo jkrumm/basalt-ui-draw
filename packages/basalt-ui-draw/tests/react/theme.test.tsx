@@ -1,10 +1,11 @@
 import '../setup/dom'
+import { act, fireEvent, render, within } from '@testing-library/react'
+import { ToastHost } from 'basalt-ui/page'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BP, p } from 'basalt-ui/tokens'
-import type { Engine } from '../../src/react/canvas/engine.js'
-import { applyLook, look, storesLook } from '../../src/react/theme/look.js'
+import { applyLook, look, restyleScene, storesLook } from '../../src/react/theme/look.js'
 import {
   displayData,
   displayPage,
@@ -13,14 +14,11 @@ import {
   storedPageOf,
 } from '../../src/react/theme/page.js'
 import { drawPalette } from '../../src/react/theme/palette.js'
-import { createMemoryWorkspace } from '../../src/core/index.js'
-import type { DrawingFile } from '../../src/core/index.js'
+import { CLEAN_STROKE, DEFAULT_STYLE, LOOKS, createMemoryWorkspace } from '../../src/core/index.js'
+import type { DrawingElement, DrawingFile } from '../../src/core/index.js'
 import { createAutosaver } from '../../src/react/save/use-autosave.js'
 import type { SaveApi, SaveEngine } from '../../src/react/save/use-autosave.js'
 import { ID, ManualClock, el, fakeApi as fakeEditor } from './save-support.js'
-
-const FONT_FAMILY = { Nunito: 6, Excalifont: 5 } as unknown as Engine['FONT_FAMILY']
-const engine = { FONT_FAMILY }
 
 function fakeApi(): { api: Parameters<typeof applyLook>[0]; calls: unknown[] } {
   const calls: unknown[] = []
@@ -35,12 +33,12 @@ afterEach(() => look.reset())
 describe('applyLook', () => {
   test('clean: no roughness, the normal font, the palette stroke and the default page shown as the surface', () => {
     const { api, calls } = fakeApi()
-    applyLook(api, engine, 'clean')
+    applyLook(api, 'clean')
     expect(calls).toEqual([
       {
         appState: {
           currentItemRoughness: 0,
-          currentItemFontFamily: FONT_FAMILY.Nunito,
+          currentItemFontFamily: LOOKS.clean.fontFamily,
           currentItemStrokeColor: BP.black,
           viewBackgroundColor: 'transparent',
         },
@@ -48,14 +46,14 @@ describe('applyLook', () => {
     ])
   })
 
-  test('hand-drawn: roughness 1 and the hand-drawn font, ids read from the engine', () => {
+  test('hand-drawn: roughness 1 and the hand-drawn font', () => {
     const { api, calls } = fakeApi()
-    applyLook(api, engine, 'hand-drawn')
+    applyLook(api, 'hand-drawn')
     expect(calls).toEqual([
       {
         appState: {
           currentItemRoughness: 1,
-          currentItemFontFamily: FONT_FAMILY.Excalifont,
+          currentItemFontFamily: LOOKS['hand-drawn'].fontFamily,
           currentItemStrokeColor: BP.black,
           viewBackgroundColor: 'transparent',
         },
@@ -65,15 +63,20 @@ describe('applyLook', () => {
 
   test("scope 'shape': only the roughness and the font, so the user's colours stay", () => {
     const { api, calls } = fakeApi()
-    applyLook(api, engine, 'hand-drawn', 'shape')
+    applyLook(api, 'hand-drawn', 'shape')
     expect(calls).toEqual([
-      { appState: { currentItemRoughness: 1, currentItemFontFamily: FONT_FAMILY.Excalifont } },
+      {
+        appState: {
+          currentItemRoughness: 1,
+          currentItemFontFamily: LOOKS['hand-drawn'].fontFamily,
+        },
+      },
     ])
   })
 
   test('touches no element: only appState is passed', () => {
     const { api, calls } = fakeApi()
-    applyLook(api, engine, 'hand-drawn')
+    applyLook(api, 'hand-drawn')
     expect(Object.keys(calls[0] as object)).toEqual(['appState'])
   })
 })
@@ -246,5 +249,81 @@ describe('the default page', () => {
     await saver.flush()
     expect(written).toEqual([{ viewBackgroundColor: BP.white }])
     expect(seen.viewBackgroundColor).toBe('transparent')
+  })
+})
+
+describe('the constants of a look', () => {
+  test("are the installed editor's font ids, and the palette's stroke", async () => {
+    const { FONT_FAMILY } = await import('@excalidraw/excalidraw')
+    expect(LOOKS.clean.fontFamily).toBe(FONT_FAMILY.Nunito)
+    expect(LOOKS['hand-drawn'].fontFamily).toBe(FONT_FAMILY.Excalifont)
+    expect(CLEAN_STROKE).toBe(BP.black)
+    expect(DEFAULT_STYLE.strokeColor).toBe('#1e1e1e')
+  })
+})
+
+describe('restyleScene', () => {
+  const IMMEDIATELY = 'immediately'
+  const engine = { CaptureUpdateAction: { IMMEDIATELY } } as never
+
+  const el = (id: string, fields: Record<string, unknown> = {}): DrawingElement => ({
+    id,
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 50,
+    strokeColor: '#1e1e1e',
+    roughness: 1,
+    version: 4,
+    versionNonce: 1,
+    isDeleted: false,
+    ...fields,
+  })
+
+  function scene(elements: DrawingElement[]) {
+    const calls: { elements: DrawingElement[]; captureUpdate: unknown }[] = []
+    let current = elements
+    const api = {
+      getSceneElementsIncludingDeleted: () => current as never,
+      updateScene: ((update: { elements: DrawingElement[]; captureUpdate: unknown }) => {
+        calls.push(update)
+        current = update.elements
+      }) as never,
+    }
+    return { api, calls, now: () => current }
+  }
+
+  test('restyles in one undoable update, with the palette stroke', () => {
+    const { api, calls, now } = scene([el('a'), el('b', { roughness: 0, strokeColor: BP.black })])
+
+    expect(restyleScene(api, engine, 'clean')).toBe(1)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.captureUpdate).toBe(IMMEDIATELY)
+    expect(now()[0]).toMatchObject({ roughness: 0, strokeColor: BP.black, version: 5 })
+    expect(now()[1]).toMatchObject({ version: 4 })
+  })
+
+  test('does nothing, and says so, on a drawing that has the look', () => {
+    const { api, calls } = scene([el('a', { roughness: 0, strokeColor: BP.black })])
+    expect(restyleScene(api, engine, 'clean')).toBe(0)
+    expect(calls).toEqual([])
+  })
+
+  test('the toast says how many, and its Undo puts the old look back under a higher version', async () => {
+    render(<ToastHost />).unmount()
+    const { api, now } = scene([el('a'), el('b', { x: 9 })])
+
+    restyleScene(api, engine, 'clean')
+    render(<ToastHost />)
+    const body = within(document.body)
+    expect((await body.findAllByText('Restyled 2 elements')).length).toBeGreaterThan(0)
+    await act(async () => {
+      fireEvent.click(await body.findByRole('button', { name: /undo/i }))
+    })
+
+    expect(now()[0]).toMatchObject({ roughness: 1, strokeColor: '#1e1e1e', version: 6 })
+    expect(now()[1]).toMatchObject({ x: 9, roughness: 1, version: 6 })
   })
 })

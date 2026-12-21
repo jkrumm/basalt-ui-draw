@@ -27,6 +27,8 @@ npx -y -p basalt-ui-draw -p @excalidraw/cli@1.4.0 -p playwright-core@1.66.0 -p @
 6. `basalt-ui-draw check <id>` and fix every finding.
 7. `basalt-ui-draw render <id> --preview` and look at the picture before you say it is done. It prints the path of an SVG; if you only see its markup, `basalt-ui-draw render <id> --out <file>.png` writes a PNG.
 
+An older drawing may be rough and hand-lettered: `basalt-ui-draw restyle <id> --look clean --dry-run` prints the counts, then `basalt-ui-draw restyle <id> --look clean` gives it straight lines, the normal font and basalt black (other colours stay; a text is measured again, its box grows to fit). `--look hand-drawn` goes back. Run it only when the user asks for the look.
+
 For a flow, sequence or ER diagram, start with `basalt-ui-draw mermaid <id> --from <file>`, then `basalt-ui-draw show <id>`, and continue at step 3.
 
 ## The patch

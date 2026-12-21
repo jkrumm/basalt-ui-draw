@@ -511,8 +511,24 @@ interface Run {
   style: DrawingStyle
 }
 
+function nonceOf(random: () => number): number {
+  return Math.min(MAX_INT, 1 + Math.floor(random() * MAX_INT))
+}
+
 function randomInt(run: Run): number {
-  return Math.min(MAX_INT, 1 + Math.floor(run.random() * MAX_INT))
+  return nonceOf(run.random)
+}
+
+/**
+ * What an element gets when it changes: the next version, a new versionNonce and the time. The canvas merge keeps the
+ * copy with the higher version, so the operations, `restyle` and a revert of it take it from here.
+ */
+export function nextVersion(
+  version: number,
+  random: () => number = Math.random,
+  now: () => number = Date.now,
+): { version: number; versionNonce: number; updated: number } {
+  return { version: version + 1, versionNonce: nonceOf(random), updated: now() }
 }
 
 function generateId(run: Run): string {
@@ -543,9 +559,7 @@ function bump(run: Run, element: DrawingElement): void {
   if (run.touched.has(element.id)) return
   run.touched.add(element.id)
   run.changed.add(element.id)
-  element.version += 1
-  element.versionNonce = randomInt(run)
-  element['updated'] = run.now()
+  Object.assign(element, nextVersion(element.version, run.random, run.now))
 }
 
 /** Sets the fields whose values differ; bumps once if any did. Returns whether anything changed. */
@@ -655,7 +669,7 @@ function boundShape(run: Run, binding: unknown): DrawingElement | undefined {
 }
 
 /** The middle of an element's box; for an arrow, of its path. */
-function centre(element: DrawingElement): Point {
+export function centreOf(element: DrawingElement): Point {
   const points = pointsOf(element)
   if (points.length === 0) return [element.x + element.width / 2, element.y + element.height / 2]
   const xs = points.map((p) => p[0])
@@ -672,8 +686,8 @@ function resolveStyle(run: Run, style: DrawingStyle | undefined): Fields {
   return { ...DEFAULT_STYLE, ...run.style, ...style }
 }
 
-/** The text size is estimated; the engine measures it again when it loads the file. */
-function measure(
+/** The text size is estimated; the engine measures it again when it loads the file. Also what `restyle` measures a text with. */
+export function measureText(
   text: string,
   fontSize: number,
   lineHeight: number,
@@ -731,8 +745,12 @@ function textElement(
   },
 ): DrawingElement {
   const { id, text, style, container } = input
-  const size = measure(text, numberOr(style['fontSize'], 20), numberOr(style['lineHeight'], 1.25))
-  const [cx, cy] = container === undefined ? [0, 0] : centre(container)
+  const size = measureText(
+    text,
+    numberOr(style['fontSize'], 20),
+    numberOr(style['lineHeight'], 1.25),
+  )
+  const [cx, cy] = container === undefined ? [0, 0] : centreOf(container)
   const x = container === undefined ? (input.x ?? 0) : round2(cx - size.width / 2)
   const y = container === undefined ? (input.y ?? 0) : round2(cy - size.height / 2)
   const isLabel = container !== undefined
@@ -765,12 +783,16 @@ function addLabel(
 
 /** Puts a bound text back in the middle of its container. */
 function placeLabel(run: Run, label: DrawingElement, container: DrawingElement): void {
-  const [cx, cy] = centre(container)
+  const [cx, cy] = centreOf(container)
   assign(run, label, { x: round2(cx - label.width / 2), y: round2(cy - label.height / 2) })
 }
 
 function retext(run: Run, label: DrawingElement, text: string): void {
-  const size = measure(text, numberOr(label['fontSize'], 20), numberOr(label['lineHeight'], 1.25))
+  const size = measureText(
+    text,
+    numberOr(label['fontSize'], 20),
+    numberOr(label['lineHeight'], 1.25),
+  )
   assign(run, label, { text, originalText: text, ...size })
 }
 
@@ -799,7 +821,7 @@ function reach(
 
 /** Where the line from a shape's centre toward a point leaves the shape, moved `inset` outward. */
 function edge(shape: DrawingElement, toward: Point, inset: number = GAP): Point {
-  const [cx, cy] = centre(shape)
+  const [cx, cy] = centreOf(shape)
   const length = Math.hypot(toward[0] - cx, toward[1] - cy)
   const [ux, uy] = length === 0 ? [1, 0] : [(toward[0] - cx) / length, (toward[1] - cy) / length]
   const distance = reach(shape.type, shape.width / 2, shape.height / 2, ux, uy) + inset
@@ -811,8 +833,8 @@ function edge(shape: DrawingElement, toward: Point, inset: number = GAP): Point 
  * Infinity when the centres coincide (there is no direction to measure).
  */
 function clearSpace(from: DrawingElement, to: DrawingElement): number {
-  const [fx, fy] = centre(from)
-  const [tx, ty] = centre(to)
+  const [fx, fy] = centreOf(from)
+  const [tx, ty] = centreOf(to)
   const length = Math.hypot(tx - fx, ty - fy)
   if (length === 0) return Infinity
   const ux = (tx - fx) / length
@@ -845,10 +867,10 @@ function insets(from: DrawingElement, to: DrawingElement): [number, number] {
 function connectEnds(from: DrawingElement, to: DrawingElement): [Point, Point] {
   if (clearSpace(from, to) >= 0) {
     const [fromInset, toInset] = insets(from, to)
-    return [edge(from, centre(to), fromInset), edge(to, centre(from), toInset)]
+    return [edge(from, centreOf(to), fromInset), edge(to, centreOf(from), toInset)]
   }
-  const [fx, fy] = centre(from)
-  const [tx, ty] = centre(to)
+  const [fx, fy] = centreOf(from)
+  const [tx, ty] = centreOf(to)
   return [
     [round2(fx + (tx - fx) / 4), round2(fy + (ty - fy) / 4)],
     [round2(fx + (3 * (tx - fx)) / 4), round2(fy + (3 * (ty - fy)) / 4)],
@@ -936,9 +958,11 @@ function recut(run: Run, arrow: DrawingElement): void {
     path[path.length - 1] = tail
   } else {
     path[0] =
-      start === undefined ? first : edge(start, end === undefined ? last : centre(end), startInset)
+      start === undefined
+        ? first
+        : edge(start, end === undefined ? last : centreOf(end), startInset)
     path[path.length - 1] =
-      end === undefined ? last : edge(end, start === undefined ? first : centre(start), endInset)
+      end === undefined ? last : edge(end, start === undefined ? first : centreOf(start), endInset)
   }
   assign(run, arrow, {
     ...pathFields(path),
@@ -1000,7 +1024,11 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   if (retextLabel) {
     const text = fields['text'] as string
     fields['originalText'] ??= text
-    const size = measure(text, numberOr(next['fontSize'], 20), numberOr(next['lineHeight'], 1.25))
+    const size = measureText(
+      text,
+      numberOr(next['fontSize'], 20),
+      numberOr(next['lineHeight'], 1.25),
+    )
     fields['width'] ??= size.width
     fields['height'] ??= size.height
   }

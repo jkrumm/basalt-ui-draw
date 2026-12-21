@@ -1,12 +1,13 @@
-// The editor's main menu, cut down to what this tool keeps: find, the shape library, help, reset, the page colour and the look. Files,
+// The editor's main menu, cut down to what this tool keeps: find, the shape library, help, reset, the page colour, the look
+// and the two actions that give the open drawing a look. Files,
 // export, the command palette, the scheme and collaboration are the app's or other parts'.
 
 import { useControl } from 'basalt-ui'
-import { Library } from 'lucide-react'
+import { Library, Pencil, Ruler } from 'lucide-react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { ReactElement, ReactNode } from 'react'
 import type { Engine } from '../canvas/engine.js'
-import { look } from '../theme/look.js'
+import { look, restyleScene } from '../theme/look.js'
 import { useViewMode } from './state.js'
 
 export interface DrawMainMenuProps {
@@ -54,6 +55,22 @@ export function DrawMainMenu({ engine, api, menuExtra }: DrawMainMenuProps): Rea
         <MainMenu.Item onSelect={() => api !== null && resetDrawing(api, engine)}>
           Reset the drawing
         </MainMenu.Item>
+      )}
+      {!viewMode && (
+        <>
+          <MainMenu.Item
+            icon={<Ruler />}
+            onSelect={() => api !== null && restyleScene(api, engine, 'clean')}
+          >
+            Apply clean look to this drawing
+          </MainMenu.Item>
+          <MainMenu.Item
+            icon={<Pencil />}
+            onSelect={() => api !== null && restyleScene(api, engine, 'hand-drawn')}
+          >
+            Apply hand-drawn look to this drawing
+          </MainMenu.Item>
+        </>
       )}
       <MainMenu.DefaultItems.ChangeCanvasBackground />
       <MainMenu.Separator />

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: One action gives an existing drawing the clean look, or the hand-drawn one, and never on open. restyle(doc, look) in the UI-free core sets roughness 0, the normal font for a hand-drawn text and basalt black for the editor's default stroke, keeps every other colour, raises version once per touched element, measures a changed text again and grows a container that no longer fits it; a second run touches nothing. The CLI has basalt-ui-draw restyle <id> --look clean|hand-drawn [--dry-run], the editor's main menu has "Apply clean look to this drawing" and "Apply hand-drawn look to this drawing" as one undo step with a toast and Undo, and restyleScene(api, engine, look) from basalt-ui-draw/react serves a host that draws its own button. applyLook no longer takes the engine.
+time: 2026-12-21T14:00:00.000000+01:00

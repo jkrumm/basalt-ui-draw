@@ -7,12 +7,14 @@ import { importCommands } from './import.js'
 import { readCommands } from './read.js'
 import { remoteCommands } from './remote.js'
 import { renderCommands } from './render.js'
+import { restyleCommands } from './restyle.js'
 import { skillCommands } from './skill.js'
 
 export const COMMANDS: readonly Command[] = [
   ...fileCommands,
   ...readCommands,
   ...applyCommands,
+  ...restyleCommands,
   ...importCommands,
   ...renderCommands,
   ...remoteCommands,
