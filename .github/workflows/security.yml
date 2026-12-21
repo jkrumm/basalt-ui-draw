@@ -1,0 +1,21 @@
+# Weekly OSV scan of the lockfiles. A finding fails the run and uploads SARIF to Code Scanning. No push trigger: a
+# dependency that goes bad between merges is caught on the schedule, not on each commit.
+name: security
+
+on:
+  schedule:
+    - cron: "5 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    permissions:
+      actions: read
+      security-events: write
+      contents: read
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@5c1b03db0f3b2748c69987dccbe5b360ed0135f7 # v2.8.0
+    with:
+      fail-on-vuln: true
