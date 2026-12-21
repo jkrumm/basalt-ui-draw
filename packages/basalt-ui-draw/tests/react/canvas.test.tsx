@@ -90,6 +90,8 @@ describe('DrawCanvas', () => {
     const apis: unknown[] = []
     const view = render(<DrawCanvas onApi={(api) => apis.push(api)} />)
     await waitFor(() => expect(view.queryByTestId('editor')).not.toBeNull())
+    // The editor calls onApi from its effect, which can run after its DOM is there: wait for the call, not the markup.
+    await waitFor(() => expect(apis.length).toBeGreaterThan(0))
     expect(apis[0]).toEqual({ fake: true })
     expect(document.documentElement.getAttribute('dir')).toBe('rtl')
     view.unmount()
