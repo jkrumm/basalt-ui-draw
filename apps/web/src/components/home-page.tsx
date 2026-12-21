@@ -20,7 +20,8 @@ export function HomePage({ view }: { view: DrawHomeView }) {
   return (
     <Page>
       {view === 'all' && <HomeBar onOpen={open} />}
-      <DrawHome view={view} toolbar="none" onOpen={open} />
+      {/* Recent and Favorites have no bar, so an empty vault keeps the button of DrawHome's empty state there */}
+      <DrawHome view={view} toolbar={view === 'all' ? 'none' : 'inline'} onOpen={open} />
     </Page>
   )
 }

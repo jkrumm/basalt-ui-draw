@@ -345,6 +345,19 @@ describe('the web app', () => {
     })
   })
 
+  test.each(['recent', 'favorites'] as const)(
+    'an empty vault on %s keeps one New drawing button',
+    async (view) => {
+      await workspace.trash('plan.excalidraw')
+      await workspace.trash('sketch.excalidraw')
+      mountRoute({ path: '/', page: () => <HomePage view={view} /> })
+      await settle()
+      const main = within(ui().getByRole('main'))
+      expect(main.getByText('No drawings yet')).toBeTruthy()
+      expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
+    },
+  )
+
   describe('browserDetails', () => {
     test('counts the elements that are not deleted and has no summary', async () => {
       const marked = doc('kept')
