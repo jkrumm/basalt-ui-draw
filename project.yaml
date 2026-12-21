@@ -41,4 +41,4 @@ about:
   show: true
 hygiene:
   holds:
-    - { name: "@excalidraw/excalidraw", version: "0.18.1", reason: "the stable line drops the root exportScene export that engine.ts, use-autosave.ts and export-entry.ts use; filed as a signal for the migration" }
+    - { name: "@excalidraw/excalidraw", version: "0.18.1", reason: "0.18.1 is the older stable line: it has no ui prop, onInitialize, setViewport or isDestroyed, so the basalt toolbar and panel cannot replace the editor's (docs/spikes/engine.md M1); the pin 0.18.0-<hash> is the newer next line, which semver sorts below 0.18.1" }
