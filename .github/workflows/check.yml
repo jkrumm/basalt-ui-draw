@@ -1,5 +1,6 @@
-# The gate, as CI runs it: `make check` is the one step, the same recipe a developer runs (frozen install, the
-# package's build, then fmt, lint, typecheck and tests).
+# The gate, as CI runs it: `make check` is the gate, the same recipe a developer runs (frozen install, the browser,
+# the package's build, then fmt, lint, typecheck and tests). The browser has its own cached step before it, keyed on
+# playwright-core's version, so a missing or partial one fails there by name.
 name: check
 
 on:
@@ -25,4 +26,12 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+      - run: make install
+      - id: playwright
+        run: echo "version=$(jq -r .version packages/basalt-ui-draw/node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: make browser
       - run: make check

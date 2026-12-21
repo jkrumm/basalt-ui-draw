@@ -1,12 +1,18 @@
-.PHONY: help typegen check image release release-dry deploy verify version
+.PHONY: help install browser typegen check image release release-dry deploy verify version
 .DEFAULT_GOAL := help
 
 help: ## Show targets
 	@awk 'BEGIN{FS=":.*##"; printf "Targets:\n"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-typegen: ## Install from the lockfile and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
+install: ## Install from the lockfile
 	bun install --frozen-lockfile
+
+# CI runs this beside a cache of the browser directory, keyed on playwright-core's version. The launch fails on a missing or partial browser.
+browser: ## Install Playwright's headless shell for the installed playwright-core and launch it once. Needs make install first
 	cd packages/basalt-ui-draw && ./node_modules/.bin/playwright-core install --only-shell chromium
+	cd packages/basalt-ui-draw && bun -e "import { chromium } from 'playwright-core'; await (await chromium.launch()).close()"
+
+typegen: install browser ## Install from the lockfile, install the browser and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
 	bun run build
 
 check: typegen ## Run all local validation: typegen, then fmt check, lint, typecheck and tests (bun run pre) and the server's doctor. Non-zero on failure
