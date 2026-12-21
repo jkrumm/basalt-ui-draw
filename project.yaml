@@ -30,3 +30,6 @@ about:
     - "The CLI lists, patches, lints and renders drawings; a removed one stays in the trash 30 days."
     - "The Docker image serves a folder of drawings with no sign-in, so keep its port on localhost."
   show: true
+hygiene:
+  holds:
+    - { name: "@excalidraw/excalidraw", version: "0.18.1", reason: "the stable line drops the root exportScene export that engine.ts, use-autosave.ts and export-entry.ts use; filed as a signal for the migration" }
