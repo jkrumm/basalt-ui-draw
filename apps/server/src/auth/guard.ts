@@ -8,7 +8,7 @@
  * the database and hands a refreshed or cleared `Set-Cookie` back, and `guardedPrefixes` leaves the web build open.
  * What it cannot say stays here, each with its reason: a 403 (it only answers 401, so the same-origin write check,
  * the allowlist re-check and the read token's refusal run in a hook after it), a token's per-path scope (a token is
- * refused on `SESSION_PATHS`, checked inside `authenticate`), and a public prefix (`publicPaths` compares whole
+ * refused on the sign-in prefix and `SESSION_PATHS`, checked inside `authenticate`), and a public prefix (`publicPaths` compares whole
  * paths, so `/api/auth/*` and `/api/s/*` are admitted inside `authenticate` until basalt-server has
  * `publicPrefixes`, issue_9034).
  */
