@@ -14,11 +14,11 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 `make check` runs `make typegen` (`bun install --frozen-lockfile`, the headless-shell install `playwright-core install --only-shell chromium`, `bun run build`), then `bun run pre`: `fmt:check`
 (`bun fmt`), `lint:basalt` (`bun lint` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
 `basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`bun check` per workspace, and the core alone
-with no DOM and no Node types) and `test` (`bun test --parallel=4`), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
+with no DOM and no Node types) and `test` (`test:light` at `--parallel=4`, then `test:browsers` at `--parallel=2`: the files that start a Chrome run two at a time, as four at once peaked at 3 GiB, over the 2 GiB step budget), then the server's `doctor`. CI's `check.yml` runs `make check` and nothing else.
 After a dependency change run `bun scripts/licences.ts` and commit `docs/licences.md` and `NOTICE` (written from
 `licences/fonts/`): `make check` fails on a stale one, or on an editor font with no licence text there.
 `make typegen` emits the gitignored `dist/` the typecheck of later apps resolves. Spikes are outside `make check`.
-`bun run test` runs the suite in parallel (about 70 s); a plain `bun test` is serial, over 4 min.
+`bun run test` runs the suite in parallel (about 130 s); a plain `bun test` is serial, over 4 min.
 
 ## Apps and package
 
