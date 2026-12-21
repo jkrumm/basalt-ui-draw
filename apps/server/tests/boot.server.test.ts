@@ -63,7 +63,10 @@ test('boots on a folder, keeps a quiet watch stream open and exits 0 on SIGTERM 
   await read(stream, /^event: ready/)
   // Three heartbeats in a row, 200 ms apart: the stream stays open through each quiet stretch. Bun closes a connection
   // quiet for 10 s, and the default heartbeat (5 s) is under that; the test runs the same wiring at a short interval.
+  const heartbeats = performance.now()
   await read(stream, /: heartbeat\n\n[^]*: heartbeat\n\n[^]*: heartbeat\n\n/)
+  // The default 5 s heartbeat takes 15 s for these three: a boot that ignores the setting fails here, not only slower.
+  expect(performance.now() - heartbeats).toBeLessThan(5_000)
   const drained = (async () => {
     try {
       while (!(await stream.read()).done) continue
