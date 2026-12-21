@@ -433,6 +433,21 @@ describe('DrawHome', () => {
     expect(await controls.create()).toBe('a/b/Untitled.excalidraw')
   })
 
+  test('create resolves undefined, not a rejection, when the start folder cannot be read', async () => {
+    await seed(ws.workspace, ['a/b/one.excalidraw'])
+    mount({ folders: 'with-drawings', toolbar: 'none' })
+    await ui().findByText('one')
+    const failing = { ...ws.workspace, list: async () => Promise.reject(new Error('offline')) }
+    const realList = ws.workspace.list.bind(ws.workspace)
+    ws.workspace.list = failing.list as typeof ws.workspace.list
+
+    try {
+      expect(await controls.create()).toBeUndefined()
+    } finally {
+      ws.workspace.list = realList
+    }
+  })
+
   test('a details seam puts the count and the summary on the card, and no seam puts neither', async () => {
     await seed(ws.workspace, ['plans/q1/roadmap.excalidraw'])
     mount({ details: { get: async () => ({ elements: 47, summary: 'x' }) } })

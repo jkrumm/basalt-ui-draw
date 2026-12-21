@@ -2,7 +2,7 @@
 // sort and the view (remembered on the device) and the way to start a drawing. A host that draws the controls
 // in its own page bar (`DrawHome toolbar="none"`) reads and writes them here.
 
-import { persisted, useControl } from 'basalt-ui'
+import { notify, persisted, useControl } from 'basalt-ui'
 import type { StorageLike } from 'basalt-ui'
 import { useSyncExternalStore } from 'react'
 import type { DrawingId } from '../../core/index.js'
@@ -61,9 +61,16 @@ export function useDrawHomeControls(): DrawHomeControls {
     setSort: (sort) => setHome((old) => ({ ...old, sort })),
     view: home.view,
     setView: (view) => setHome((old) => ({ ...old, view })),
-    create: async () =>
-      actions.create({
-        folder: folders === 'with-drawings' ? defaultFolderOf(await workspace.list()) : '',
-      }),
+    create: async () => {
+      try {
+        const folder = folders === 'with-drawings' ? defaultFolderOf(await workspace.list()) : ''
+        return await actions.create({ folder })
+      } catch (error) {
+        notify('error', {
+          message: `Could not create a drawing: ${error instanceof Error ? error.message : String(error)}`,
+        })
+        return undefined
+      }
+    },
   }
 }
