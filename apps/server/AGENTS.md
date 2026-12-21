@@ -11,8 +11,9 @@ the trash go to `<folder>/.draw`. `src/core/env.ts` lists every variable; `src/m
 `process.env`. No Effect code (the Workspace seam is promise-based), so it declares no `effect`.
 
 **Hosted mode** (`DRAW_MODE=hosted`) is Better Auth over Postgres, schema `basalt_ui_draw`: GitHub sign-in only, no
-password and no mail. `src/auth/guard.ts` requires a session or an access token on every `/api` path except `/api/auth/*`,
-`/api/config`, `/api/health`, `/api/openapi.json` and `/api/s/*`. `src/store` keeps an account's drawings: a row per drawing and per revision
+password and no mail. `src/auth/guard.ts` (basalt-server's `bearer`, its async `authenticate` and `guardedPrefixes: ['/api']`) requires a
+session or an access token on every `/api` path except `/api/auth/*`, `/api/config`, `/api/health`,
+`/api/openapi.json` and `/api/s/*`; the 403 rules run in a hook after it. `src/store` keeps an account's drawings: a row per drawing and per revision
 in Postgres, and each revision's scene as an immutable object in an S3-compatible bucket, under `S3_PREFIX`.
 
 - A save is decided by one compare-and-set on the row's rev. The object goes in first, under a fresh key, and is

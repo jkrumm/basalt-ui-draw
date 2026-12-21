@@ -52,7 +52,11 @@ const TITLES: Record<number, string> = {
   422: 'Unprocessable Content',
 }
 
-/** An `application/problem+json` response: `{ type, title, status, detail }` and any `extra` fields. */
+/**
+ * An `application/problem+json` response: `{ type, title, status, detail }` and any `extra` fields. Not basalt-server's
+ * `problemResponse`: it has no extra members (a conflict's `rev` and `doc`, a 422's `problems`; basalt-server
+ * issue_9035) and this package does not depend on basalt-server.
+ */
 export function problem(
   status: number,
   type: string,
