@@ -275,6 +275,22 @@ describe('export', () => {
     expect(calls[1]!.config['canvasBackgroundColor']).toBe(false)
   })
 
+  test('a default page is shown transparent and exported with its stored white', async () => {
+    const seen: unknown[] = []
+    const engine = {
+      exportScene: async (options: { data: { appState: unknown } }) => {
+        seen.push(options.data.appState)
+        return new Blob(['png'])
+      },
+    } as unknown as ExportEngine
+    const api = {
+      ...exportApi,
+      getAppState: () => ({ viewBackgroundColor: 'transparent' }),
+    } as unknown as ExportApi
+    await renderExport({ api, engine }, settings)
+    expect(seen).toMatchObject([{ viewBackgroundColor: '#ffffff' }])
+  })
+
   test('a .excalidraw export is the drawing itself', async () => {
     const { engine, calls } = exportEngine()
     const blob = await renderExport(

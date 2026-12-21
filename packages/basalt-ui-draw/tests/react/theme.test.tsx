@@ -146,7 +146,7 @@ describe('the default page', () => {
     }
   })
 
-  test('is handed to the editor transparent; a page of its own as stored', () => {
+  test('is handed to the editor transparent; a page of its own as stored', async () => {
     expect(displayPage('#ffffff')).toBe('transparent')
     expect(displayPage('#fff5e6')).toBe('#fff5e6')
     const shown = (colour?: string) =>
@@ -161,8 +161,16 @@ describe('the default page', () => {
     expect(shown('#fff5e6')).toBe('#fff5e6')
     // a new drawing has no data at all; a deferred source is not read
     expect(displayData(undefined)).toEqual({ appState: { viewBackgroundColor: 'transparent' } })
-    const deferred = () => ({ elements: [] })
-    expect(displayData(deferred)).toBe(deferred)
+    // a deferred source resolves to the mapped data
+    const page = (data: unknown) => (data as { appState: { viewBackgroundColor: string } }).appState
+    expect(
+      page(await displayData(Promise.resolve({ elements: [], appState: {} }))).viewBackgroundColor,
+    ).toBe('transparent')
+    const deferred = displayData(async () => ({
+      elements: [],
+      appState: { viewBackgroundColor: '#fff5e6' },
+    }))
+    expect(page(await (deferred as () => Promise<unknown>)()).viewBackgroundColor).toBe('#fff5e6')
   })
 
   test('maps back to the page the file stores, and touches no other', () => {
@@ -176,7 +184,9 @@ describe('the default page', () => {
     const own = { viewBackgroundColor: '#fff5e6' }
     expect(storedAppState(own)).toBe(own)
     expect(storedPageOf({ appState: { viewBackgroundColor: '#FFFFFF' } })).toBe('#FFFFFF')
-    expect(storedPageOf({ appState: { viewBackgroundColor: '#fff5e6' } })).toBe(BP.white)
+    // a file that stores `transparent` or a colour of its own is written back as it was
+    expect(storedPageOf({ appState: { viewBackgroundColor: 'transparent' } })).toBe('transparent')
+    expect(storedPageOf({ appState: { viewBackgroundColor: '#fff5e6' } })).toBe('#fff5e6')
     expect(storedPageOf({})).toBe(BP.white)
   })
 

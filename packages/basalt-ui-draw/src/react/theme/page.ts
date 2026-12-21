@@ -23,12 +23,17 @@ export function displayPage<T>(colour: T): T | typeof SURFACE_PAGE {
 }
 
 /**
- * `initialData` with a default page handed over as transparent. A deferred source (a function or a promise) is not
- * read here and keeps the page it stores. No data at all is a new drawing: its page is the default.
+ * `initialData` with a default page handed over as transparent. A deferred source (a function or a promise) is
+ * wrapped, so what it resolves to is mapped the same way. No data at all is a new drawing: its page is the default.
  */
 export function displayData<T>(initialData: T): NonNullable<T> {
-  if (typeof initialData === 'function' || initialData instanceof Promise) {
-    return initialData as NonNullable<T>
+  if (typeof initialData === 'function') {
+    const source = initialData as () => unknown
+    return (() =>
+      Promise.resolve(source()).then((data) => displayData(data))) as unknown as NonNullable<T>
+  }
+  if (initialData instanceof Promise) {
+    return initialData.then((data: unknown) => displayData(data)) as unknown as NonNullable<T>
   }
   if (initialData !== undefined && initialData !== null && typeof initialData !== 'object') {
     return initialData as NonNullable<T>
@@ -53,10 +58,10 @@ export function storedAppState<T extends { viewBackgroundColor?: string }>(
   return { ...appState, viewBackgroundColor: stored }
 }
 
-/** The page colour a file stores when its page is the default, else the default one: what `storedAppState` maps to. */
+/** The page a file opened with, as it stores it (the default when it has none): what `storedAppState` maps back to. */
 export function storedPageOf(doc: {
   appState?: { viewBackgroundColor?: unknown } | undefined
 }): string {
   const colour = doc.appState?.viewBackgroundColor
-  return typeof colour === 'string' && isDefaultPage(colour) ? colour : STORED_PAGE
+  return typeof colour === 'string' ? colour : STORED_PAGE
 }
