@@ -71,7 +71,8 @@ test('50 outside rename writes 100 ms apart report only written revs, the last o
 
   const seen: Change[] = []
   const stop = workspace.watch(id, (change) => seen.push(change))
-  // A watcher is not armed the instant it is created (docs/spikes/live.md): the first write waits for it.
+  // The watch attaches once the store has loaded, and a watcher is not armed the instant it is created
+  // (docs/spikes/live.md): the first write waits for both.
   await sleep(300)
 
   const expected: string[] = []
@@ -120,20 +121,15 @@ test('a watch on a folder that does not exist yet sees the file created in it', 
 
   await mkdir(join(root, 'later/deep'), { recursive: true })
   await sleep(100)
-  // The watcher of the new folder is armed some time after the folder is (docs/spikes/live.md), longer on a loaded
-  // host: a write before that is not seen, so the file is written again, with new content, until a write is.
-  const written: string[] = []
-  const sawWrite = (): boolean =>
-    seen.some((change) => change.rev !== null && written.includes(change.rev))
-  for (let attempt = 0; attempt < 5 && !sawWrite(); attempt++) {
-    const doc = drawing(`created outside ${attempt}`)
-    written.push(await revOf(serialiseDrawing(doc)))
-    await renameWrite(join(root, id), doc)
-    await until(sawWrite, 2000)
-  }
+  // The folder appears under the watch: its watcher is armed some time after the folder is (docs/spikes/live.md), and
+  // the hub reads the file at the arming checks of the new folder, so one write is seen.
+  const doc = drawing('created outside')
+  const rev = await revOf(serialiseDrawing(doc))
+  await renameWrite(join(root, id), doc)
+  await until(() => seen.some((change) => change.rev === rev), EVENT_MS)
   stop()
 
-  expect(sawWrite()).toBe(true)
+  expect(seen.some((change) => change.rev === rev)).toBe(true)
 })
 
 test('a file deleted outside is reported gone', async () => {

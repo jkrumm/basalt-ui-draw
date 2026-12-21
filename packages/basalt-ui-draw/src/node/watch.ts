@@ -7,7 +7,8 @@
 // own operations report at once (`report`), so their later file events change nothing.
 //
 // A watcher is not armed the instant fs.watch returns (the spike's first write was missed), so a new
-// subscription also reads the file again at 0, 150 and 500 ms and reports what differs.
+// subscription also reads the file again at 0, 150 and 500 ms and reports what differs. A folder that appears under
+// a watch gets the same reads once its watcher is armed.
 
 import * as fs from 'node:fs'
 import { basename, dirname } from 'node:path'
@@ -133,7 +134,14 @@ export function createWatchHub(options: WatchHubOptions): WatchHub {
         if (target !== watch.dir) {
           // The directory we wait for may exist now; watch it and read everything once.
           arm(watch)
-          for (const id of watch.ids.keys()) schedule(watch, id)
+          for (const id of watch.ids.keys()) {
+            schedule(watch, id)
+            for (const ms of ARMING_CHECKS_MS) {
+              later(ms, () => {
+                if (subscribers.has(id)) void check(id)
+              })
+            }
+          }
           return
         }
         const name = filename === null || filename === undefined ? null : String(filename)
