@@ -1,0 +1,8 @@
+project: basalt-ui-draw
+kind: Changed
+body: >-
+  A preview is drawn on the page surface in both schemes: a save of a drawing on the default white page stores it with no page fill, and the home page's card, its table's preview cell and the revision panel show it on `--basalt-surface`, in the dark scheme through the editor's own dark filter (read from the pinned editor's stylesheet), so strokes are light on dark as on the canvas through one shared part, `PreviewImage`.
+  A drawing with a page colour of its own keeps it in the preview.
+  `PreviewStore.put` now takes the `PREVIEW_FORMAT` the image was made in (2) as its fourth argument, and `get` may return `{ url, format }`: a host keeps the format beside the image, and a bare URL is an image of format 1, the old white-page kind, which is drawn as it is on a white box in both schemes until the drawing's next save replaces it.
+  `basalt-ui-draw render --background none` writes the same transparent image (`transparent` still works).
+time: 2026-12-21T17:00:00.000000+01:00

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { act, cleanup, render, within } from '@testing-library/react'
 import { WorkspaceError } from '../../src/core/index.js'
 import type { Workspace } from '../../src/core/index.js'
+import { PREVIEW_FORMAT, renderPreview } from '../../src/react/save/preview.js'
 import { SaveStatus, wordOf } from '../../src/react/save/SaveStatus.js'
 import type { UseAutosave } from '../../src/react/save/use-autosave.js'
 import { spied } from './support.js'
@@ -13,6 +14,7 @@ import {
   el,
   fakeApi,
   fakeEngine,
+  pixelOf,
   recordingPreviews,
   seeded,
 } from './save-support.js'
@@ -354,7 +356,41 @@ describe('preview', () => {
     await act(async () => t.clock.runIdle())
     await settle()
     const stored = (await t.inner.read(ID)).rev
-    expect(t.previews.puts).toEqual([{ id: ID, rev: stored }])
+    expect(t.previews.puts).toEqual([{ id: ID, rev: stored, format: PREVIEW_FORMAT }])
+  })
+
+  test('a drawing on the default page is stored with no page fill: its corner pixel is transparent', async () => {
+    const t = await open()
+    await act(async () => {
+      // the editor holds a default page as transparent (page.ts)
+      t.editor.edit([el('a', { version: 2 })], { viewBackgroundColor: 'transparent' })
+      t.clock.advance(1500)
+    })
+    await settle()
+    await act(async () => t.clock.runIdle())
+    await settle()
+    expect(t.previews.blobs).toHaveLength(1)
+    expect(await pixelOf(t.previews.blobs[0]!)).toEqual([0, 0, 0, 0])
+  })
+
+  test('a drawing file with no appState is drawn on the default page', async () => {
+    const blob = await renderPreview(
+      { elements: [], appState: undefined, files: {} } as never,
+      fakeEngine().engine,
+    )
+    expect(await pixelOf(blob)).toEqual([0, 0, 0, 0])
+  })
+
+  test('a drawing with a page colour of its own keeps it in the preview', async () => {
+    const t = await open()
+    await act(async () => {
+      t.editor.edit([el('a', { version: 2 })], { viewBackgroundColor: '#ffec99' })
+      t.clock.advance(1500)
+    })
+    await settle()
+    await act(async () => t.clock.runIdle())
+    await settle()
+    expect(await pixelOf(t.previews.blobs[0]!)).toEqual([255, 236, 153, 255])
   })
 
   test('a failed render is silent, and the next save draws it again', async () => {

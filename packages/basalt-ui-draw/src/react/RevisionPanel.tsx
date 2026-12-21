@@ -18,6 +18,8 @@ import { diffCounts, formatCounts } from './history/diff-counts.js'
 import { restoreDoc } from './history/restore-doc.js'
 import { createRevisionPreviews } from './history/revision-preview.js'
 import type { RevisionPreviews } from './history/revision-preview.js'
+import { PreviewImage } from './preview/PreviewImage.js'
+import { PREVIEW_FORMAT } from './save/preview.js'
 import type { PreviewEngine } from './save/preview.js'
 
 export interface RevisionPanelProps {
@@ -211,10 +213,12 @@ function Preview({ workspace, id, rev, current, previews }: PreviewProps): React
       ) : shown.url === null ? (
         <Skeleton height={160} aria-busy="true" />
       ) : (
-        <img
+        <PreviewImage
           src={shown.url}
+          format={PREVIEW_FORMAT}
           alt="The drawing at this revision"
-          className="w-full rounded-ctrl border border-border"
+          className="w-full"
+          imageClassName="h-auto"
         />
       )}
     </div>

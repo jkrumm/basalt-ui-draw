@@ -64,6 +64,11 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   Display only: whatever reads the scene back maps it with `storedAppState` (the autosaver's save and its preview, the
   export dialog), so the file, its `rev` and the scene hash do not move. A new place that reads `getAppState()` for
   a file or a picture does the same; `isDefaultPage` is the one predicate.
+- **A preview** (`preview/PreviewImage.tsx`, `save/preview.ts`): a save stores it with no page fill when the drawing stores the default page,
+  and `PreviewImage` is the one part that shows one (card, table cell, revision panel): the `bg-surface` box, and in the dark scheme
+  `DARK_FILTER`, which `scripts/gen-dark-filter.ts` reads from the pinned editor's stylesheet (`make check` fails on a stale `theme/dark-filter.ts`).
+  The format (`PREVIEW_FORMAT`) travels with the image through `PreviewStore`: an image of format 1 has its white page painted in, so it is
+  drawn on a white box with no filter. A change to what a preview contains bumps the format.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the

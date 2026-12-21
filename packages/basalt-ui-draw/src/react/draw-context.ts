@@ -6,13 +6,23 @@ import type { TreePrefs } from 'basalt-ui/ui/tree'
 import { createContext, useContext } from 'react'
 import type { DrawingId, Rev, Workspace } from '../core/index.js'
 import type { recentStore } from './home/recent.js'
+import type { PreviewFormat } from './save/preview.js'
 import type { SaveState } from './save/use-autosave.js'
 import type { tabsStore } from './tabs/tab-state.js'
 
-/** Where a host keeps the thumbnails of drawings, by the rev they were drawn from. */
+/** A stored thumbnail: the URL of its image and the `PREVIEW_FORMAT` it was made in. */
+export interface StoredPreview {
+  url: string
+  format: PreviewFormat
+}
+
+/**
+ * Where a host keeps the thumbnails of drawings, by the rev they were drawn from. `put` receives the format the image
+ * was made in and the host keeps it beside the image; `get` returns it back, and a bare URL is an image of format 1.
+ */
 export interface PreviewStore {
-  get(id: DrawingId, rev: Rev): Promise<string | undefined>
-  put(id: DrawingId, rev: Rev, blob: Blob): Promise<void>
+  get(id: DrawingId, rev: Rev): Promise<string | StoredPreview | undefined>
+  put(id: DrawingId, rev: Rev, blob: Blob, format: PreviewFormat): Promise<void>
 }
 
 /** What a host knows of a drawing beyond its file: shown on the home page's card and table. */

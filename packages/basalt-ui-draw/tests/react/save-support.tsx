@@ -1,11 +1,12 @@
 // Fakes for the save tests: an editor API that is a list of elements, an engine that serialises and merges them,
 // and a clock the test moves by hand. The real editor runs in a browser (tests/browser).
 
+import { deflateSync, crc32 } from 'node:zlib'
 import type { ReactElement } from 'react'
 import { createMemoryWorkspace } from '../../src/core/index.js'
 import type { DrawingElement, DrawingFile, Rev, Workspace } from '../../src/core/index.js'
 import { DrawProvider } from '../../src/react/index.js'
-import type { PreviewStore } from '../../src/react/index.js'
+import type { PreviewFormat, PreviewStore } from '../../src/react/index.js'
 import { useLive } from '../../src/react/live/use-live.js'
 import { ConflictDialog } from '../../src/react/save/ConflictDialog.js'
 import { useAutosave } from '../../src/react/save/use-autosave.js'
@@ -99,6 +100,49 @@ const reconcile = (
   return [...merged, ...byId.values()]
 }
 
+/** A 1 x 1 PNG of one RGBA pixel: what the fake engine draws, so a test can read a pixel back. */
+function pngOf(pixel: readonly [number, number, number, number]): Blob {
+  const chunk = (type: string, data: Uint8Array): Uint8Array => {
+    const body = new Uint8Array(4 + data.length)
+    body.set(new TextEncoder().encode(type))
+    body.set(data, 4)
+    const out = new Uint8Array(12 + data.length)
+    const view = new DataView(out.buffer)
+    view.setUint32(0, data.length)
+    out.set(body, 4)
+    view.setUint32(8 + data.length, crc32(body))
+    return out
+  }
+  const header = new Uint8Array(13)
+  const view = new DataView(header.buffer)
+  view.setUint32(0, 1)
+  view.setUint32(4, 1)
+  header.set([8, 6, 0, 0, 0], 8) // 8 bit RGBA
+  const scanline = Uint8Array.from([0, ...pixel]) // filter 0, then the pixel
+  return new Blob([
+    Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(scanline)),
+    chunk('IEND', new Uint8Array()),
+  ])
+}
+
+/** The RGBA of the only pixel of a PNG made by the fake engine. */
+export async function pixelOf(blob: Blob): Promise<number[]> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  const view = new DataView(bytes.buffer)
+  for (let at = 8; at < bytes.length;) {
+    const length = view.getUint32(at)
+    const type = new TextDecoder().decode(bytes.subarray(at + 4, at + 8))
+    if (type === 'IDAT') {
+      const { inflateSync } = await import('node:zlib')
+      return [...inflateSync(bytes.subarray(at + 8, at + 8 + length)).subarray(1)]
+    }
+    at += 12 + length
+  }
+  throw new Error('no pixel in this PNG')
+}
+
 export interface FakeEngine {
   engine: SaveEngine
   /** Makes the next `exportScene` fail. */
@@ -117,10 +161,18 @@ export function fakeEngine(): FakeEngine {
       ),
     restoreElements: (elements: readonly DrawingElement[]) => elements,
     reconcileElements: reconcile,
-    exportScene: async () => {
+    // draws one pixel of the page: clear when the export is told to leave the page unpainted, else the page colour
+    exportScene: async (request: {
+      data: { appState?: { viewBackgroundColor?: string } }
+      config?: { canvasBackgroundColor?: string | false }
+    }) => {
       exported += 1
       if (fail) throw new Error('no canvas')
-      return new Blob(['png'])
+      const unpainted = request.config?.canvasBackgroundColor === false
+      const page = request.data.appState?.viewBackgroundColor
+      return pngOf(
+        unpainted ? [0, 0, 0, 0] : page === '#ffec99' ? [255, 236, 153, 255] : [255, 255, 255, 255],
+      )
     },
     CaptureUpdateAction: { NEVER: 'NEVER', IMMEDIATELY: 'IMMEDIATELY', EVENTUALLY: 'EVENTUALLY' },
   } as unknown as SaveEngine
@@ -174,12 +226,20 @@ export class ManualClock implements Clock {
   }
 }
 
-export function recordingPreviews(): PreviewStore & { puts: { id: string; rev: Rev }[] } {
-  const puts: { id: string; rev: Rev }[] = []
+export function recordingPreviews(): PreviewStore & {
+  puts: { id: string; rev: Rev; format: PreviewFormat }[]
+  blobs: Blob[]
+} {
+  const puts: { id: string; rev: Rev; format: PreviewFormat }[] = []
+  const blobs: Blob[] = []
   return {
     puts,
+    blobs,
     get: async () => undefined,
-    put: async (id, rev) => void puts.push({ id, rev }),
+    put: async (id, rev, blob, format) => {
+      puts.push({ id, rev, format })
+      blobs.push(blob)
+    },
   }
 }
 

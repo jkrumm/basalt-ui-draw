@@ -13,12 +13,14 @@ import {
   storedAppState,
   storedPageOf,
 } from '../../src/react/theme/page.js'
+import { DARK_FILTER } from '../../src/react/theme/dark-filter.js'
 import { drawPalette } from '../../src/react/theme/palette.js'
 import { CLEAN_STROKE, DEFAULT_STYLE, LOOKS, createMemoryWorkspace } from '../../src/core/index.js'
 import type { DrawingElement, DrawingFile } from '../../src/core/index.js'
 import { createAutosaver } from '../../src/react/save/use-autosave.js'
 import type { SaveApi, SaveEngine } from '../../src/react/save/use-autosave.js'
 import { ID, ManualClock, el, fakeApi as fakeEditor } from './save-support.js'
+import { engineDarkFilter } from '../../scripts/gen-dark-filter.js'
 
 function fakeApi(): { api: Parameters<typeof applyLook>[0]; calls: unknown[] } {
   const calls: unknown[] = []
@@ -29,6 +31,12 @@ function fakeApi(): { api: Parameters<typeof applyLook>[0]; calls: unknown[] } {
 }
 
 afterEach(() => look.reset())
+
+describe('the dark filter of a preview', () => {
+  test('is the one the pinned editor puts on its canvas in the dark scheme', () => {
+    expect(DARK_FILTER).toBe(engineDarkFilter())
+  })
+})
 
 describe('applyLook', () => {
   test('clean: no roughness, the normal font, the palette stroke and the default page shown as the surface', () => {

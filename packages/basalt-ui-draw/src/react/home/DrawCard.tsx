@@ -12,6 +12,8 @@ import { Ellipsis, ExternalLink, Pencil, Shapes, Star, Trash2 } from 'lucide-rea
 import { useEffect, useRef, useState } from 'react'
 import type { ReactElement, RefObject } from 'react'
 import { useDraw } from '../draw-context.js'
+import { PreviewImage } from '../preview/PreviewImage.js'
+import type { PreviewFormat } from '../save/preview.js'
 import type { HomeDrawing } from './use-home-model.js'
 
 /** The box every preview sits in, so a card is as tall before its image as after. */
@@ -29,10 +31,15 @@ interface ThumbnailProps {
 export function Thumbnail({ drawing, now, compact = false }: ThumbnailProps): ReactElement {
   const { id, rev } = drawing
   const { previews } = useDraw()
-  const [found, setFound] = useState<{ id: string; rev: string; url: string } | null>(null)
+  const [found, setFound] = useState<{
+    id: string
+    rev: string
+    url: string
+    format: PreviewFormat
+  } | null>(null)
   const current = found?.id === id && found.rev === rev
   // the image of the revision before stays until the new one is there
-  const url = found?.id === id ? found.url : undefined
+  const shown = found?.id === id ? found : undefined
 
   useEffect(() => {
     if (previews === undefined || current) return undefined
@@ -40,7 +47,12 @@ export function Thumbnail({ drawing, now, compact = false }: ThumbnailProps): Re
     void (async () => {
       try {
         const next = await previews.get(id, rev)
-        if (live && next !== undefined) setFound({ id, rev, url: next })
+        // a bare URL is an image of the first format, the one a store that keeps no format hands back
+        if (live && next !== undefined) {
+          setFound(
+            typeof next === 'string' ? { id, rev, url: next, format: 1 } : { id, rev, ...next },
+          )
+        }
       } catch {
         // a preview that cannot be read is one that is not there
       }
@@ -52,30 +64,32 @@ export function Thumbnail({ drawing, now, compact = false }: ThumbnailProps): Re
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the clock is the retry
   }, [previews, id, rev, current, now])
 
-  return (
-    <div
-      className={cn(
-        'flex aspect-4/3 items-center justify-center overflow-hidden rounded-ctrl bg-accent',
-        compact ? 'w-10' : 'w-full',
-      )}
-    >
-      {url === undefined ? (
+  const box = cn('aspect-4/3', compact ? 'w-10' : 'w-full')
+  if (shown === undefined) {
+    return (
+      <div
+        className={cn(
+          'flex items-center justify-center overflow-hidden rounded-ctrl bg-accent',
+          box,
+        )}
+      >
         <span className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
           <Shapes aria-hidden />
           {!compact && 'No preview yet'}
         </span>
-      ) : (
-        <img
-          src={url}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          width={WIDTH}
-          height={HEIGHT}
-          className="size-full object-contain"
-        />
-      )}
-    </div>
+      </div>
+    )
+  }
+  return (
+    <PreviewImage
+      src={shown.url}
+      format={shown.format}
+      loading="lazy"
+      decoding="async"
+      width={WIDTH}
+      height={HEIGHT}
+      className={box}
+    />
   )
 }
 

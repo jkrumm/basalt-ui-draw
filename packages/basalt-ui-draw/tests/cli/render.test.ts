@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { inflateSync } from 'node:zlib'
 import { findingsOf, zeroLengthArrows } from '../../src/cli/commands/render.js'
 import { ENGINE_COMMAND } from '../../src/cli/excalidraw.js'
 import { parseDrawing } from '../../src/core/index.js'
@@ -215,6 +216,34 @@ describe('with a browser', () => {
       expect(path).toStartWith(fileOf('cache/basalt-ui-draw/previews/'))
       expect(path).toEndWith('.svg')
       expect(readFileSync(path, 'utf8')).toStartWith('<svg')
+    },
+    SLOW,
+  )
+
+  test.skipIf(withoutBrowser)(
+    'render --background none leaves the page unpainted: the corner pixel is transparent',
+    () => {
+      copy('two-boxes.excalidraw')
+      const result = folder.run([
+        'render',
+        'two-boxes.excalidraw',
+        '--background',
+        'none',
+        '--out',
+        fileOf('none.png'),
+      ])
+
+      expect(result.exit).toBe(0)
+      const png = readFileSync(fileOf('none.png'))
+      const data: Buffer[] = []
+      for (let at = 8; at < png.length;) {
+        const length = png.readUInt32BE(at)
+        if (png.toString('latin1', at + 4, at + 8) === 'IDAT')
+          data.push(png.subarray(at + 8, at + 8 + length))
+        at += 12 + length
+      }
+      // 8 bit RGBA; the first scanline has no row above, so its first pixel is stored as it is whatever the filter
+      expect([...inflateSync(Buffer.concat(data)).subarray(1, 5)]).toEqual([0, 0, 0, 0])
     },
     SLOW,
   )

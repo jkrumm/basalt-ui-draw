@@ -38,7 +38,9 @@ function requestOf(flags: Invocation['flags']): RenderRequest {
   const scale = Number(flags['scale'] ?? 1)
   if (!(scale >= 1 && scale <= 4)) throw usage('--scale takes a number from 1 to 4')
   if (text(flags['out'])?.endsWith('.excalidraw')) throw usage('--out is an image, not a drawing')
-  const background = text(flags['background'])
+  const given = text(flags['background'])
+  // `none` is the plain word for no page fill; the export page knows it as `transparent`
+  const background = given === 'none' ? 'transparent' : given
   const browserPath = process.env['EXCALIDRAW_BROWSER_PATH']
   return {
     as,
@@ -77,7 +79,7 @@ async function rendered(id: DrawingId, doc: DrawingFile, options: RenderOptions)
 const render: Command = {
   name: 'render',
   usage:
-    '<id> [--rev <rev>] [--as png|svg] [--scale <1-4>] [--dark] [--background <css color>|transparent] [--out <file>] [--preview]',
+    '<id> [--rev <rev>] [--as png|svg] [--scale <1-4>] [--dark] [--background <css color>|none] [--out <file>] [--preview]',
   summary: 'draw a drawing as a PNG or SVG file and print its path',
   args: [1, 1],
   options: {

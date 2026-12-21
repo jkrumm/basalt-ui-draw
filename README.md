@@ -73,7 +73,7 @@ basalt-ui-draw <command>: a folder of .excalidraw drawings
   apply <id> [<patch-file>|-] [--dry-run]       change a drawing with a JSON patch of operations
   restyle <id> --look clean|hand-drawn [--dry-run]  give a drawing the clean or the hand-drawn look
   import <file> [<id>]                          copy in a .excalidraw or .excalidraw.md file
-  render <id> [--rev <rev>] [--as png|svg] [--scale <1-4>] [--dark] [--background <css color>|transparent] [--out <file>] [--preview]  draw a drawing as a PNG or SVG file and print its path
+  render <id> [--rev <rev>] [--as png|svg] [--scale <1-4>] [--dark] [--background <css color>|none] [--out <file>] [--preview]  draw a drawing as a PNG or SVG file and print its path
   check <id>                                    lint the layout: one line per finding, exit 1 when there is one
   mermaid <id> --from <file|->                  create a drawing from a Mermaid definition
   login [--url <origin>] [--token -]            store a hosted instance and an access token, read from stdin or the environment

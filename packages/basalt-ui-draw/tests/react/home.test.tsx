@@ -1,8 +1,11 @@
 import '../setup/dom'
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
+import { BP } from 'basalt-ui/tokens'
 import { treePrefs } from 'basalt-ui/ui/tree'
 import { createMemoryWorkspace } from '../../src/core/index.js'
+import { PREVIEW_FORMAT } from '../../src/react/save/preview.js'
+import { DARK_FILTER } from '../../src/react/theme/dark-filter.js'
 import { WAIT_MS } from '../setup/budget'
 import {
   DrawHome,
@@ -127,6 +130,66 @@ describe('DrawHome', () => {
       expect(img.getAttribute('height')).toBe('480')
     }
   }, 60_000)
+
+  describe('a preview on the page surface', () => {
+    const only = async (format: 1 | 2): Promise<HTMLImageElement> => {
+      await seed(ws.workspace, ['plans/roadmap.excalidraw'])
+      mount({ previews: { get: async () => ({ url: PIXEL, format }), put: async () => {} } })
+      return waitFor(() => {
+        const img = document.querySelector('img')
+        if (img === null) throw new Error('no image yet')
+        return img
+      })
+    }
+    const scheme = async (value: 'light' | 'dark'): Promise<void> => {
+      await act(async () => document.documentElement.setAttribute('data-theme', value))
+    }
+
+    // unmounted first, so the attribute change reaches no mounted card outside act
+    afterEach(() => {
+      cleanup()
+      document.documentElement.removeAttribute('data-theme')
+    })
+
+    test('in the dark scheme the image carries the editor filter, on the surface', async () => {
+      await scheme('dark')
+      const img = await only(PREVIEW_FORMAT)
+      await waitFor(() => expect(img.style.getPropertyValue('--preview-filter')).toBe(DARK_FILTER))
+      expect(img.className).toContain('filter-(--preview-filter)')
+      expect(img.parentElement?.className).toContain('bg-surface')
+    })
+
+    test('in the light scheme the image carries none', async () => {
+      await scheme('light')
+      const img = await only(PREVIEW_FORMAT)
+      expect(img.className).not.toContain('filter-')
+      expect(img.parentElement?.className).toContain('bg-surface')
+    })
+
+    test('a preview of the first format is drawn as it is, on a white box, in both schemes', async () => {
+      for (const value of ['dark', 'light'] as const) {
+        cleanup()
+        await scheme(value)
+        const img = await only(1)
+        expect(img.className).not.toContain('filter-')
+        expect(img.parentElement?.className).toContain('bg-(--preview-page)')
+        expect(img.parentElement?.className).not.toContain('bg-surface')
+        expect(img.parentElement?.style.getPropertyValue('--preview-page')).toBe(BP.white)
+      }
+    })
+
+    test('a store that returns a bare URL has the first format', async () => {
+      await seed(ws.workspace, ['plans/roadmap.excalidraw'])
+      await scheme('dark')
+      mount({ previews: { get: async () => PIXEL, put: async () => {} } })
+      const img = await waitFor(() => {
+        const found = document.querySelector('img')
+        if (found === null) throw new Error('no image yet')
+        return found
+      })
+      expect(img.className).not.toContain('filter-')
+    })
+  })
 
   test('a drawing with no preview says so, and links to its page', async () => {
     await seed(ws.workspace, ['plans/roadmap.excalidraw'])
