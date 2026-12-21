@@ -202,7 +202,8 @@
         "DocumentTabs": "div",
         "RecentList": "div",
         "RevisionList": "div",
-        "SmartInput": "div"
+        "SmartInput": "div",
+        "StaticTable": "div"
       }
     }
   }

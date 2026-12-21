@@ -55,7 +55,7 @@ bumps the minor.
   `docs/spikes/<name>.md`.
 - Ideas and formats come only from excaliself, ExcaliDash, the Obsidian plugin and excalidraw-full. Copy no code.
 
-<!-- basalt:begin 3.39.0 -->
+<!-- basalt:begin 3.40.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
