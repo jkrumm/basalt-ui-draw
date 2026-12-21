@@ -119,3 +119,95 @@ describe('the drawing tree', () => {
     await waitFor(() => expect(ws.calls).toContain('move(a.excalidraw, x/a.excalidraw)'))
   })
 })
+
+describe('a notes vault', () => {
+  const VAULT = ['inbox', 'journal', 'projects', 'archive', 'a']
+  const DRAWINGS = ['a/b/c/one.excalidraw', 'a/b/c/two.excalidraw', 'a/b/c/three.excalidraw']
+
+  async function mountVault(
+    options: { onActiveChange?: (id: string) => void } = {},
+  ): Promise<void> {
+    for (const folder of VAULT) await ws.workspace.mkdir(folder)
+    await seed(ws.workspace, DRAWINGS)
+    render(
+      <DrawProvider workspace={ws.workspace} storage={storage} folders="with-drawings">
+        <DrawTree onActiveChange={options.onActiveChange} />
+      </DrawProvider>,
+    )
+    await ui().findByRole('treeitem', { name: 'one' })
+  }
+
+  test('only the drawings show, under the folder they share, and a button names what is hidden', async () => {
+    await mountVault()
+
+    expect(
+      ui()
+        .getAllByRole('treeitem')
+        .map((item) => item.textContent),
+    ).toEqual(['one', 'three', 'two'])
+    expect(ui().getByRole('tree', { name: 'b / c' })).toBeTruthy()
+    // five top folders, a/b and a/b/c
+    ui().getByRole('button', { name: 'Show all folders (7 hidden)' })
+  })
+
+  test('the button shows the whole tree from the root and the same button goes back', async () => {
+    await mountVault()
+
+    await act(async () => {
+      fireEvent.click(ui().getByRole('button', { name: 'Show all folders (7 hidden)' }))
+    })
+    await ui().findByRole('treeitem', { name: 'inbox' })
+    expect(ui().getByRole('tree', { name: 'Drawings' })).toBeTruthy()
+
+    await act(async () => {
+      fireEvent.click(ui().getByRole('button', { name: 'Show only folders with drawings' }))
+    })
+    await waitFor(() => expect(ui().queryByRole('treeitem', { name: 'inbox' })).toBeNull())
+    ui().getByRole('button', { name: 'Show all folders (7 hidden)' })
+  })
+
+  test('New file makes the drawing in the start folder and opens it', async () => {
+    const active: string[] = []
+    await mountVault({ onActiveChange: (id) => void active.push(id) })
+
+    await act(async () => {
+      fireEvent.click(ui().getByRole('button', { name: 'New file' }))
+    })
+
+    await waitFor(() => expect(active).toEqual(['a/b/c/Untitled.excalidraw']))
+    expect((await ws.workspace.list()).drawings.map((entry) => entry.id)).toContain(
+      'a/b/c/Untitled.excalidraw',
+    )
+  })
+
+  test('without the mode the tree is whole and has no button', async () => {
+    await seed(ws.workspace, DRAWINGS)
+    render(
+      <DrawProvider workspace={ws.workspace} storage={storage}>
+        <DrawTree />
+      </DrawProvider>,
+    )
+    await ui().findByRole('treeitem', { name: 'a' })
+
+    expect(ui().queryByRole('button', { name: /folders/ })).toBeNull()
+  })
+})
+
+describe('a new drawing', () => {
+  test('is opened: New file calls onActiveChange with its id', async () => {
+    const active: string[] = []
+    await seed(ws.workspace, ['a.excalidraw'])
+    render(
+      <DrawProvider workspace={ws.workspace} storage={storage}>
+        <DrawTree onActiveChange={(id) => void active.push(id)} />
+      </DrawProvider>,
+    )
+    await ui().findByRole('treeitem', { name: 'a' })
+
+    await act(async () => {
+      fireEvent.click(ui().getByRole('button', { name: 'New file' }))
+    })
+
+    await waitFor(() => expect(active).toEqual(['Untitled.excalidraw']))
+  })
+})

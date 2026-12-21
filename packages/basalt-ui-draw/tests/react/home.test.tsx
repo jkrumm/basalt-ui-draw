@@ -50,6 +50,7 @@ interface MountOptions {
   details?: DetailsStore
   view?: DrawHomeView
   toolbar?: 'inline' | 'none'
+  folders?: 'all' | 'with-drawings'
 }
 
 const mount = (options: MountOptions = {}) =>
@@ -59,6 +60,7 @@ const mount = (options: MountOptions = {}) =>
       storage={storage}
       previews={options.previews}
       details={options.details}
+      folders={options.folders}
     >
       <Probe />
       <ControlsProbe />
@@ -401,6 +403,34 @@ describe('DrawHome', () => {
     await waitFor(() => expect(opened).toEqual(['Untitled.excalidraw']))
     const listing = await ws.workspace.list()
     expect(listing.drawings.map((entry) => entry.id)).toEqual(['Untitled.excalidraw'])
+  })
+
+  test('New drawing on a vault lands beside the others under with-drawings, and at the top otherwise', async () => {
+    for (const folder of ['inbox', 'journal', 'projects', 'archive', 'a']) {
+      await ws.workspace.mkdir(folder)
+    }
+    await seed(ws.workspace, ['a/b/c/one.excalidraw', 'a/b/c/two.excalidraw'])
+    mount({ folders: 'with-drawings' })
+    await ui().findByText('one')
+
+    await click(ui().getAllByRole('button', { name: 'New drawing' })[0] as HTMLElement)
+    await waitFor(() => expect(opened).toEqual(['a/b/c/Untitled.excalidraw']))
+    cleanup()
+
+    mount()
+    await ui().findByText('one')
+    await click(ui().getAllByRole('button', { name: 'New drawing' })[0] as HTMLElement)
+    await waitFor(() =>
+      expect(opened).toEqual(['a/b/c/Untitled.excalidraw', 'Untitled.excalidraw']),
+    )
+  })
+
+  test('useDrawHomeControls().create follows the provider too', async () => {
+    await seed(ws.workspace, ['a/b/one.excalidraw'])
+    mount({ folders: 'with-drawings', toolbar: 'none' })
+    await ui().findByText('one')
+
+    expect(await controls.create()).toBe('a/b/Untitled.excalidraw')
   })
 
   test('a details seam puts the count and the summary on the card, and no seam puts neither', async () => {

@@ -20,6 +20,7 @@ import type {
 } from './draw-context.js'
 import { recentStore } from './home/recent.js'
 import { tabsStore } from './tabs/tab-state.js'
+import type { FoldersMode } from './tree-model.js'
 
 /** The key of the drawing tree's remembered state: `basalt:tree:draw`. */
 export const TREE_PREFS_KEY = 'draw'
@@ -79,6 +80,12 @@ export interface DrawProviderProps {
    * renders its own: basalt-ui connects one host per page, and a second one replaces the first.
    */
   toasts?: boolean | undefined
+  /**
+   * Which folders the tree shows; the home reads it too. `with-drawings` leaves out a folder with no drawing
+   * below it, starts the tree at the folder every drawing shares and makes a new drawing there: for a
+   * workspace that holds more than drawings, such as a notes vault. Default `all`.
+   */
+  folders?: FoldersMode | undefined
   children: ReactNode
 }
 
@@ -102,11 +109,13 @@ export function DrawProvider(props: DrawProviderProps): ReactElement {
     details,
     storage,
     toasts = false,
+    folders = 'all',
     children,
   } = props
   const [session] = useState(createSession)
   const value: DrawContextValue = {
     workspace,
+    folders,
     hrefFor,
     prefs: treePrefs(TREE_PREFS_KEY, storage === undefined ? {} : { storage }),
     recents: recentStore(storage),

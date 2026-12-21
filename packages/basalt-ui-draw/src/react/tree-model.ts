@@ -52,11 +52,88 @@ function byName(a: DrawNode, b: DrawNode): number {
   return a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' })
 }
 
+/** Which folders the tree shows: every one the listing names, or only those with a drawing below them. */
+export type FoldersMode = 'all' | 'with-drawings'
+
+/**
+ * The folder that holds every drawing (the deepest one): where the drawings of a vault that holds more than
+ * drawings all lie. `''` when the drawings spread over the top, or there is none.
+ */
+export function defaultFolderOf(listing: Listing): string {
+  let common: string[] | undefined
+  for (const entry of listing.drawings) {
+    const parts = folderOf(entry.id)
+      .split('/')
+      .filter((part) => part !== '')
+    if (common === undefined) {
+      common = parts
+      continue
+    }
+    let shared = 0
+    while (shared < common.length && shared < parts.length && common[shared] === parts[shared]) {
+      shared += 1
+    }
+    common = common.slice(0, shared)
+  }
+  return (common ?? []).join('/')
+}
+
+/** A folder's name in the tree's header: its last two segments (`a/b/c` gives `b / c`); `Drawings` at the top. */
+export function startLabel(folder: string): string {
+  return folder === '' ? 'Drawings' : folder.split('/').slice(-2).join(' / ')
+}
+
+/** How many folders a list of nodes holds, at any depth. */
+export function countFolders(nodes: readonly DrawNode[]): number {
+  let count = 0
+  for (const node of nodes) {
+    if (node.kind === 'folder') count += 1 + countFolders(node.children ?? [])
+  }
+  return count
+}
+
+function hasDrawing(node: DrawNode): boolean {
+  return node.kind === 'drawing' || (node.children ?? []).some(hasDrawing)
+}
+
 /**
  * The tree of a listing: every folder named by a drawing, by the listing or by `sessionFolders` (folders
  * made in this session, which no drawing holds yet). Folders first, then drawings, each by name.
+ *
+ * With `with-drawings` a folder stays only when a drawing lies below it or it is a session folder (or holds
+ * one), and the rows are the content of `defaultFolderOf(listing)`, the folder every drawing shares.
  */
-export function buildTree(listing: Listing, sessionFolders: Iterable<string> = []): DrawNode[] {
+export function buildTree(
+  listing: Listing,
+  sessionFolders: Iterable<string> = [],
+  mode: FoldersMode = 'all',
+): DrawNode[] {
+  const session = [...sessionFolders]
+  const full = buildFullTree(listing, session)
+  if (mode === 'all') return full
+
+  const kept = (node: DrawNode): boolean =>
+    node.kind === 'drawing' ||
+    hasDrawing(node) ||
+    session.some((path) => path === node.id || path.startsWith(`${node.id}/`))
+  const prune = (nodes: readonly DrawNode[]): DrawNode[] =>
+    nodes
+      .filter(kept)
+      .map((node) =>
+        node.children === undefined ? node : { ...node, children: prune(node.children) },
+      )
+
+  let rows = prune(full)
+  for (const segment of defaultFolderOf(listing)
+    .split('/')
+    .filter((part) => part !== '')) {
+    const next = rows.find((node) => node.kind === 'folder' && node.name === segment)
+    rows = next?.children ?? []
+  }
+  return rows
+}
+
+function buildFullTree(listing: Listing, sessionFolders: readonly string[]): DrawNode[] {
   const roots: DrawNode[] = []
   const folders = new Map<string, DrawNode>()
 

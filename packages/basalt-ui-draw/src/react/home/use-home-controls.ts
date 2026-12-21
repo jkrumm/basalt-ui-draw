@@ -7,6 +7,7 @@ import type { StorageLike } from 'basalt-ui'
 import { useSyncExternalStore } from 'react'
 import type { DrawingId } from '../../core/index.js'
 import { useDrawActions } from '../actions.js'
+import { defaultFolderOf } from '../tree-model.js'
 import { useDraw } from '../draw-context.js'
 
 export type HomeSort = 'modified' | 'name'
@@ -37,7 +38,7 @@ export interface DrawHomeControls {
   view: HomeViewMode
   setView(view: HomeViewMode): void
   /**
-   * Makes an empty drawing at the top and resolves its id, or `undefined` when it could not be made (a toast
+   * Makes an empty drawing at the top (beside the others under `folders="with-drawings"`) and resolves its id, or `undefined` when it could not be made (a toast
    * says why). The host opens it.
    */
   create(): Promise<DrawingId | undefined>
@@ -45,7 +46,7 @@ export interface DrawHomeControls {
 
 /** The controls of the home page; call it under a `DrawProvider`. */
 export function useDrawHomeControls(): DrawHomeControls {
-  const { session, storage } = useDraw()
+  const { session, storage, workspace, folders } = useDraw()
   const actions = useDrawActions()
   const [home, setHome] = useControl(homeStore(storage))
   const query = useSyncExternalStore(
@@ -60,6 +61,9 @@ export function useDrawHomeControls(): DrawHomeControls {
     setSort: (sort) => setHome((old) => ({ ...old, sort })),
     view: home.view,
     setView: (view) => setHome((old) => ({ ...old, view })),
-    create: () => actions.create({ folder: '' }),
+    create: async () =>
+      actions.create({
+        folder: folders === 'with-drawings' ? defaultFolderOf(await workspace.list()) : '',
+      }),
   }
 }

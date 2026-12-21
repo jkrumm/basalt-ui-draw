@@ -1,0 +1,9 @@
+project: basalt-ui-draw
+kind: Changed
+body: >-
+  `DrawProvider` takes `folders` (`all`, the default, or `with-drawings`) for a workspace that holds more than drawings, such as a notes vault.
+  With `with-drawings` the tree leaves out a folder with no drawing below it and starts at the folder every drawing shares (`defaultFolderOf(listing)`, exported; its header names the last two segments), New file and New folder in the header create there, and a button under the tree, "Show all folders (N hidden)", switches this device to the whole tree and back.
+  `DrawHome`'s New drawing and `useDrawHomeControls().create` make the drawing in that folder.
+  `buildTree(listing, sessionFolders, mode)` takes the mode as its third argument.
+  A drawing made from the tree now opens: `DrawTree` calls `onActiveChange` with its id, and the row stays in rename.
+time: 2026-12-21T17:00:00.000000+01:00

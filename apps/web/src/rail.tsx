@@ -16,7 +16,11 @@ export function railBlocks(options: {
   const { active, onOpen, legal = false } = options
   const blocks: RailBlock[] = [
     { kind: 'custom', id: 'search', render: () => <DrawSearch onOpen={onOpen} /> },
-    { kind: 'custom', id: 'drawings', render: () => <DrawTree active={active} /> },
+    {
+      kind: 'custom',
+      id: 'drawings',
+      render: () => <DrawTree active={active} onActiveChange={onOpen} />,
+    },
   ]
   if (legal) {
     blocks.push({

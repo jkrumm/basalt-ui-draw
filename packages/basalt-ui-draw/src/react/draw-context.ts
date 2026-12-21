@@ -9,6 +9,7 @@ import type { recentStore } from './home/recent.js'
 import type { PreviewFormat } from './save/preview.js'
 import type { SaveState } from './save/use-autosave.js'
 import type { tabsStore } from './tabs/tab-state.js'
+import type { FoldersMode } from './tree-model.js'
 
 /** A stored thumbnail: the URL of its image and the `PREVIEW_FORMAT` it was made in. */
 export interface StoredPreview {
@@ -67,6 +68,11 @@ export interface DrawSession {
 
 export interface DrawContextValue {
   workspace: Workspace
+  /**
+   * Which folders the tree shows and where a new drawing on the home page lands: `all`, or `with-drawings`
+   * for a workspace that holds more than drawings (see `defaultFolderOf`).
+   */
+  folders: FoldersMode
   hrefFor: (id: DrawingId) => LinkHref
   previews?: PreviewStore
   details?: DetailsStore
