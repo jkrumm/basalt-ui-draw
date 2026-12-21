@@ -25,6 +25,7 @@ import { loadEngine } from '../canvas/engine.js'
 import type { Engine } from '../canvas/engine.js'
 import type { PreviewStore } from '../DrawProvider.js'
 import { useDraw } from '../DrawProvider.js'
+import { storedAppState, storedPageOf } from '../theme/page.js'
 import { storePreview } from './preview.js'
 
 /** The debounce between the last change and its save. */
@@ -188,6 +189,8 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS
   const getEngine = options.engine ?? (loadEngine as () => Promise<SaveEngine>)
   const clock = options.clock ?? realClock
+  /** What a transparent page stores again: the colour the file opened with. */
+  const page = storedPageOf(initial.doc)
 
   let api: SaveApi | null = null
   let latest: Snapshot | null = null
@@ -280,8 +283,10 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     })
   }
 
-  async function persist(scene: Snapshot, hash: string): Promise<void> {
+  async function persist(shown: Snapshot, hash: string): Promise<void> {
     set({ kind: 'saving' })
+    // the editor shows a default page as transparent; the file and its preview keep the page it stores
+    const scene = { ...shown, appState: storedAppState(shown.appState, page) }
     try {
       const engine = await getEngine()
       const doc = JSON.parse(

@@ -59,6 +59,14 @@
 }
 /* stylelint-enable property-disallowed-list */
 
+/*
+ * A drawing with the default white page is handed to the editor as `transparent` (page.ts), so this is what the page
+ * shows: the surface of the pane around the editor, in both schemes. A page with a colour of its own paints over it.
+ */
+.excalidraw.excalidraw {
+  background-color: var(--basalt-surface);
+}
+
 /* The editor writes the empty library's hint in the outline colour, which is a hairline here. */
 .excalidraw .library-menu-items__no-items__hint {
   color: var(--basalt-ink-muted);

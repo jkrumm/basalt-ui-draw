@@ -5,6 +5,7 @@ import { persisted } from 'basalt-ui'
 import type { Persisted } from 'basalt-ui'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type { Engine } from '../canvas/engine.js'
+import { displayPage } from './page.js'
 import { drawPalette } from './palette.js'
 
 export type Look = 'clean' | 'hand-drawn'
@@ -62,7 +63,8 @@ export function applyLook(
     appState: {
       ...shape,
       currentItemStrokeColor: palette.stroke,
-      viewBackgroundColor: palette.background,
+      // the palette holds the stored light side; the editor is handed the page it displays
+      viewBackgroundColor: displayPage(palette.background),
     },
   })
 }

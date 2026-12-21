@@ -56,6 +56,11 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   discards a tombstone the base revision already lacks; without that a restored element stays deleted on the canvas.
   `RevisionPanel` imports `draw-context.ts`, never `DrawProvider.tsx` (which pulls the tree's store), and takes a `workspace`
   prop for a shell aside outside the provider; `tests/react/history.test.tsx` fails if its imports reach either.
+- **The default page** (`theme/page.ts`): a drawing whose stored page is `#ffffff` (any case) or absent is handed to the editor as
+  `transparent`, and `.excalidraw` paints `--basalt-surface` behind it, so dark mode shows the pane's colour, not #121212.
+  Display only: whatever reads the scene back maps it with `storedAppState` (the autosaver's save and its preview, the
+  export dialog), so the file, its `rev` and the scene hash do not move. A new place that reads `getAppState()` for
+  a file or a picture does the same; `isDefaultPage` is the one predicate.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the

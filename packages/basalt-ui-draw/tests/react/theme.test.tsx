@@ -5,7 +5,19 @@ import { join } from 'node:path'
 import { BP, p } from 'basalt-ui/tokens'
 import type { Engine } from '../../src/react/canvas/engine.js'
 import { applyLook, look, storesLook } from '../../src/react/theme/look.js'
+import {
+  displayData,
+  displayPage,
+  isDefaultPage,
+  storedAppState,
+  storedPageOf,
+} from '../../src/react/theme/page.js'
 import { drawPalette } from '../../src/react/theme/palette.js'
+import { createMemoryWorkspace } from '../../src/core/index.js'
+import type { DrawingFile } from '../../src/core/index.js'
+import { createAutosaver } from '../../src/react/save/use-autosave.js'
+import type { SaveApi, SaveEngine } from '../../src/react/save/use-autosave.js'
+import { ID, ManualClock, el, fakeApi as fakeEditor } from './save-support.js'
 
 const FONT_FAMILY = { Nunito: 6, Excalifont: 5 } as unknown as Engine['FONT_FAMILY']
 const engine = { FONT_FAMILY }
@@ -21,7 +33,7 @@ function fakeApi(): { api: Parameters<typeof applyLook>[0]; calls: unknown[] } {
 afterEach(() => look.reset())
 
 describe('applyLook', () => {
-  test('clean: no roughness, the normal font, the palette stroke and background', () => {
+  test('clean: no roughness, the normal font, the palette stroke and the default page shown as the surface', () => {
     const { api, calls } = fakeApi()
     applyLook(api, engine, 'clean')
     expect(calls).toEqual([
@@ -30,7 +42,7 @@ describe('applyLook', () => {
           currentItemRoughness: 0,
           currentItemFontFamily: FONT_FAMILY.Nunito,
           currentItemStrokeColor: BP.black,
-          viewBackgroundColor: BP.white,
+          viewBackgroundColor: 'transparent',
         },
       },
     ])
@@ -45,7 +57,7 @@ describe('applyLook', () => {
           currentItemRoughness: 1,
           currentItemFontFamily: FONT_FAMILY.Excalifont,
           currentItemStrokeColor: BP.black,
-          viewBackgroundColor: BP.white,
+          viewBackgroundColor: 'transparent',
         },
       },
     ])
@@ -121,5 +133,108 @@ describe('editor-theme.css', () => {
     const values = [...declarations.matchAll(/--[\w-]+:\s*([^;]+);/g)].map((m) => m[1]!)
     expect(values.length).toBeGreaterThan(20)
     for (const value of values) expect(value).toMatch(/var\(--(?:basalt|color)-/)
+  })
+})
+
+describe('the default page', () => {
+  test('is white in any letter case, or none; any other colour is a page of its own', () => {
+    for (const colour of ['#ffffff', '#FFFFFF', '#FfFfFf', undefined, null]) {
+      expect(isDefaultPage(colour)).toBe(true)
+    }
+    for (const colour of ['#fff5e6', '#e7f5ff', 'transparent', '#000000', '']) {
+      expect(isDefaultPage(colour)).toBe(false)
+    }
+  })
+
+  test('is handed to the editor transparent; a page of its own as stored', () => {
+    expect(displayPage('#ffffff')).toBe('transparent')
+    expect(displayPage('#fff5e6')).toBe('#fff5e6')
+    const shown = (colour?: string) =>
+      (
+        displayData({
+          elements: [],
+          appState: colour === undefined ? {} : { viewBackgroundColor: colour },
+        }) as { appState: { viewBackgroundColor: string } }
+      ).appState.viewBackgroundColor
+    expect(shown()).toBe('transparent')
+    expect(shown('#FFFFFF')).toBe('transparent')
+    expect(shown('#fff5e6')).toBe('#fff5e6')
+    // a new drawing has no data at all; a deferred source is not read
+    expect(displayData(undefined)).toEqual({ appState: { viewBackgroundColor: 'transparent' } })
+    const deferred = () => ({ elements: [] })
+    expect(displayData(deferred)).toBe(deferred)
+  })
+
+  test('maps back to the page the file stores, and touches no other', () => {
+    expect(storedAppState({ viewBackgroundColor: 'transparent', zoom: 1 })).toEqual({
+      viewBackgroundColor: BP.white,
+      zoom: 1,
+    })
+    expect(storedAppState({ viewBackgroundColor: 'transparent' }, '#FFFFFF')).toEqual({
+      viewBackgroundColor: '#FFFFFF',
+    })
+    const own = { viewBackgroundColor: '#fff5e6' }
+    expect(storedAppState(own)).toBe(own)
+    expect(storedPageOf({ appState: { viewBackgroundColor: '#FFFFFF' } })).toBe('#FFFFFF')
+    expect(storedPageOf({ appState: { viewBackgroundColor: '#fff5e6' } })).toBe(BP.white)
+    expect(storedPageOf({})).toBe(BP.white)
+  })
+
+  test('the engine opens it and its save is the file it opened, byte for byte', async () => {
+    const { restoreAppState, serializeAsJSON } = await import('@excalidraw/excalidraw')
+    for (const stored of ['#ffffff', '#FFFFFF']) {
+      const file = serializeAsJSON(
+        [],
+        { ...restoreAppState({}, null), viewBackgroundColor: stored },
+        {},
+        'local',
+      )
+      const opened = displayData(JSON.parse(file) as { appState: object }).appState
+      const editor = restoreAppState(opened, null)
+      expect(editor.viewBackgroundColor).toBe('transparent')
+      const page = storedPageOf(JSON.parse(file) as DrawingFile)
+      expect(serializeAsJSON([], storedAppState(editor, page), {}, 'local')).toBe(file)
+    }
+  })
+
+  test('a save writes the stored page, the rev stays when nothing was edited', async () => {
+    const workspace = createMemoryWorkspace()
+    const empty: DrawingFile = {
+      type: 'excalidraw',
+      version: 2,
+      elements: [],
+      appState: {},
+      files: {},
+    }
+    const first = await workspace.save(ID, empty, null)
+    if (!first.ok) throw new Error('seed failed')
+    const written: unknown[] = []
+    const engine = {
+      serializeAsJSON: (elements: readonly object[], appState: object) => {
+        written.push(appState)
+        return JSON.stringify({ ...empty, elements, appState })
+      },
+      CaptureUpdateAction: { NEVER: 'NEVER' },
+    } as unknown as SaveEngine
+    const clock = new ManualClock()
+    const saver = createAutosaver({
+      workspace,
+      id: ID,
+      initial: { doc: empty, rev: first.rev },
+      clock,
+      engine: async () => engine,
+    })
+    const editor = fakeEditor()
+    const seen = { viewBackgroundColor: 'transparent' }
+    editor.edit([], seen)
+    saver.attach(editor.api as SaveApi)
+    await saver.flush()
+    expect(written).toEqual([])
+    expect((await workspace.read(ID)).rev).toBe(first.rev)
+
+    editor.edit([el('a', { version: 2 })], seen)
+    await saver.flush()
+    expect(written).toEqual([{ viewBackgroundColor: BP.white }])
+    expect(seen.viewBackgroundColor).toBe('transparent')
   })
 })

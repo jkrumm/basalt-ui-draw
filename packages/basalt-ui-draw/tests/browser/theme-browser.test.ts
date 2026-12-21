@@ -166,11 +166,12 @@ describe('a stored page colour', () => {
     return colours
   }
 
-  test("a saved file's page colour survives the open; a new drawing still opens white", async () => {
+  test("a saved file's page colour survives the open; a new drawing opens on the surface", async () => {
     const saved = await openDocument(`&background=${encodeURIComponent('#e7f5ff')}`)
     expect(saved.background).toBe('#e7f5ff')
+    // the editor is handed `transparent` for a default page: the file stores white, the container shows the surface
     const created = await openDocument('')
-    expect(created.background).toBe('#ffffff')
+    expect(created.background).toBe('transparent')
     expect(created.stroke).toBe('#18181b')
   }, 90_000)
 })
@@ -207,7 +208,7 @@ describe('the stored look', () => {
     })
   }
 
-  test('clean by default, hand-drawn when stored, each with the basalt stroke and a white page', async () => {
+  test('clean by default, hand-drawn when stored, each with the basalt stroke and the default page', async () => {
     const clean = await openCanvas('light')
     const a = await read(clean)
     await clean.close()
@@ -218,6 +219,80 @@ describe('the stored look', () => {
     expect(b.roughness).toBe(1)
     expect(a.font).not.toBe(b.font)
     expect(a.stroke).toBe('#18181b')
-    expect(b.background).toBe('#ffffff')
+    // the stored page is white; the editor shows it as the surface (transparent) in both looks
+    expect(b.background).toBe('transparent')
   }, 90_000)
+})
+
+describe('the default page on the surface of the pane', () => {
+  /** Opens a document in the dark scheme; a pixel of its empty canvas and the colour of the pane around it. */
+  async function read(query: string) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    await page.goto(`${origin}/?document${query}`)
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+    await page.waitForFunction(
+      () => Boolean((window as unknown as { canvasApi?: unknown }).canvasApi),
+      null,
+      { timeout: 30_000 },
+    )
+    await page.waitForFunction(
+      () =>
+        (
+          window as unknown as { canvasApi: { getAppState: () => { isLoading: boolean } } }
+        ).canvasApi.getAppState().isLoading === false,
+    )
+    await page.locator('.excalidraw.theme--dark').waitFor()
+    await page.waitForTimeout(500)
+    const shot = (await page.screenshot({
+      clip: { x: 1000, y: 600, width: 8, height: 8 },
+    })) as Uint8Array
+    const result = await page.evaluate(
+      async ({ png }) => {
+        // any CSS colour to its rgb, as the browser paints it
+        const rgb = (css: string): number[] => {
+          const canvas = document.createElement('canvas')
+          canvas.width = canvas.height = 1
+          const context = canvas.getContext('2d', { willReadFrequently: true })!
+          context.fillStyle = css
+          context.fillRect(0, 0, 1, 1)
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        }
+        const image = new Image()
+        image.src = `data:image/png;base64,${png}`
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 8
+        const context = canvas.getContext('2d', { willReadFrequently: true })!
+        context.drawImage(image, 0, 0)
+        const pixel = [...context.getImageData(4, 4, 1, 1).data].slice(0, 3)
+        // the pane around the editor: the first background up its ancestors that is not transparent
+        let pane = document.querySelector('.excalidraw')!.parentElement
+        while (pane !== null && getComputedStyle(pane).backgroundColor === 'rgba(0, 0, 0, 0)') {
+          pane = pane.parentElement
+        }
+        return {
+          pixel,
+          pane: rgb(pane === null ? 'rgba(0, 0, 0, 0)' : getComputedStyle(pane).backgroundColor),
+          container: rgb(getComputedStyle(document.querySelector('.excalidraw')!).backgroundColor),
+        }
+      },
+      { png: Buffer.from(shot).toString('base64') },
+    )
+    await page.close()
+    return result
+  }
+
+  const within = (a: number[], b: number[]): boolean => a.every((v, i) => Math.abs(v - b[i]!) <= 2)
+
+  test('a default page is the colour of the pane; a page of its own is not', async () => {
+    const plain = await read('')
+    expect(plain.pane).not.toEqual([0, 0, 0])
+    expect(within(plain.pixel, plain.pane)).toBe(true)
+    // the container paints the token itself, so the colour does not depend on what is behind it
+    expect(within(plain.container, plain.pane)).toBe(true)
+    const upper = await read(`&background=${encodeURIComponent('#FFFFFF')}`)
+    expect(within(upper.pixel, upper.pane)).toBe(true)
+    const own = await read(`&background=${encodeURIComponent('#fff5e6')}`)
+    expect(within(own.pixel, own.pane)).toBe(false)
+  }, 120_000)
 })

@@ -15,6 +15,7 @@ import { chromeCanvasProps } from './chrome/slots.js'
 import type { DrawChromeProps } from './chrome/slots.js'
 import { enterEditor } from './canvas/isolation.js'
 import { applyLook, look, storesLook } from './theme/look.js'
+import { displayData } from './theme/page.js'
 
 export interface DrawCanvasProps {
   initialData?: ExcalidrawProps['initialData'] | undefined
@@ -141,7 +142,8 @@ function Editor({
     excalidrawProps ?? {},
     chrome === undefined ? {} : chromeCanvasProps(chrome),
     {
-      ...(initialData === undefined ? {} : { initialData }),
+      // a default page is handed over transparent, so the container's surface shows through it
+      initialData: displayData(initialData),
       // the editor applies its own dark filter to the canvas; basalt's variables switch the chrome themselves
       ...(scheme === undefined ? {} : { theme: scheme }),
       onExcalidrawAPI: (api: ExcalidrawImperativeAPI | null) => {

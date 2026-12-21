@@ -55,7 +55,8 @@ const expose = (api: unknown): void => {
 export default function Document() {
   return (
     <DrawProvider workspace={workspace}>
-      <div className={params.has('tall') ? 'h-dvh' : 'fixed inset-0'}>
+      {/* the pane the drawing sits in: the surface of the page, as the app's own pane is */}
+      <div className={params.has('tall') ? 'h-dvh bg-surface' : 'fixed inset-0 bg-surface'}>
         <DrawDocument id={ID} canvas={{ onInitialize: expose }} chrome={chrome} />
       </div>
       {params.has('tall') && <div className="h-dvh" />}

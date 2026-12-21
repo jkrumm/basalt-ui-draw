@@ -17,6 +17,7 @@ import type { ReactElement } from 'react'
 import { loadEngine } from '../canvas/engine.js'
 import type { Engine } from '../canvas/engine.js'
 import { runExportTransforms } from '../canvas/extensions.js'
+import { storedAppState } from '../theme/page.js'
 import type { ExportScene } from '../canvas/extensions.js'
 
 export type ExportFormat = 'png' | 'svg' | 'excalidraw'
@@ -52,7 +53,8 @@ export function exportName(name: string, format: ExportFormat): string {
 function sceneOf(api: ExportApi): ExportScene {
   return {
     elements: api.getSceneElements(),
-    appState: api.getAppState(),
+    // a default page is shown transparent; an export has its own background setting over the stored colour
+    appState: storedAppState(api.getAppState()),
     files: api.getFiles(),
   }
 }
