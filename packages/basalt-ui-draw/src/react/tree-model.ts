@@ -83,6 +83,11 @@ export function startLabel(folder: string): string {
   return folder === '' ? 'Drawings' : folder.split('/').slice(-2).join(' / ')
 }
 
+/** The whole path where `startLabel` shortens it, else `undefined`. */
+export function startTooltip(folder: string): string | undefined {
+  return folder.split('/').length > 2 ? folder : undefined
+}
+
 /** How many folders a list of nodes holds, at any depth. */
 export function countFolders(nodes: readonly DrawNode[]): number {
   let count = 0

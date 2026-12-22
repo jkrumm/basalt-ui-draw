@@ -9,7 +9,7 @@ import type { ReactElement } from 'react'
 import { useDrawActions, useDrawList } from './actions.js'
 import { useDraw } from './DrawProvider.js'
 import { useTreeFolders } from './tree-folders.js'
-import { buildTree, countFolders, defaultFolderOf, startLabel } from './tree-model.js'
+import { buildTree, countFolders, defaultFolderOf, startLabel, startTooltip } from './tree-model.js'
 import type { DrawNode } from './tree-model.js'
 
 export interface DrawTreeProps {
@@ -54,6 +54,7 @@ export function DrawTree(props: DrawTreeProps): ReactElement {
   const tree = (
     <Tree
       label={startLabel(start)}
+      labelTooltip={startTooltip(start)}
       items={items}
       itemLabel={(node) => node.name}
       itemChildren={(node) => node.children}

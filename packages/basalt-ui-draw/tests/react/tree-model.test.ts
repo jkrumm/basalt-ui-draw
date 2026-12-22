@@ -10,6 +10,7 @@ import {
   joinId,
   rewritePrefs,
   startLabel,
+  startTooltip,
   uniqueName,
   withExtension,
 } from '../../src/react/tree-model.js'
@@ -138,6 +139,9 @@ describe('with-drawings', () => {
     expect(startLabel('')).toBe('Drawings')
     expect(startLabel('a')).toBe('a')
     expect(startLabel('a/b/c')).toBe('b / c')
+    expect(startTooltip('')).toBeUndefined()
+    expect(startTooltip('a/b')).toBeUndefined()
+    expect(startTooltip('a/b/c')).toBe('a/b/c')
   })
 })
 

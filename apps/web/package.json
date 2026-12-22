@@ -13,7 +13,7 @@
     "@excalidraw/excalidraw": "0.18.0-0d9da45",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
-    "basalt-ui": "3.41.0",
+    "basalt-ui": "3.42.0",
     "basalt-ui-draw": "workspace:*",
     "better-auth": "1.7.30",
     "lucide-react": "1.93.0",

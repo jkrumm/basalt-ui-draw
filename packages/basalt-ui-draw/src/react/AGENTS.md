@@ -71,6 +71,6 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   drawn on a white box with no filter. A change to what a preview contains bumps the format.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
-- **Folders** (`DrawProvider folders`): `with-drawings` is read by the tree and the home alike (`defaultFolderOf`), so they cannot disagree. The tree's header cannot show the start folder's whole path in a tooltip: basalt-ui's `Tree` takes a string `label`. The device switch to the whole tree is `useTreeFolders` (key `draw:tree-folders`, no drawing id in it, so `accountStorage` leaves it per device).
+- **Folders** (`DrawProvider folders`): `with-drawings` is read by the tree and the home alike (`defaultFolderOf`), so they cannot disagree. Where `startLabel` cuts the start folder's path, `startTooltip` gives the whole one to the `Tree`'s `labelTooltip`. The device switch to the whole tree is `useTreeFolders` (key `draw:tree-folders`, no drawing id in it, so `accountStorage` leaves it per device).
 - The drawing tree's state is one `treePrefs('draw')` store per page, which basalt-ui caches by key: the storage of the
   first `DrawProvider` is the page's for good, and the React tests share `tests/react/support.tsx`'s `storage` for it.

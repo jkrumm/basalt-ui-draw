@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: Where the drawing tree's header shortens the start folder's path, the whole path shows on hover and keyboard focus.
+time: 2026-12-22T12:40:00.000000+01:00
