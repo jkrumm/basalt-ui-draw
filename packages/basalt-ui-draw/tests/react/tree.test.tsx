@@ -146,6 +146,9 @@ describe('a notes vault', () => {
         .map((item) => item.textContent),
     ).toEqual(['one', 'three', 'two'])
     expect(ui().getByRole('tree', { name: 'b / c' })).toBeTruthy()
+    // the header cuts a/b/c to two segments and describes itself with the whole path
+    const described = ui().getByText('b / c').getAttribute('aria-describedby') ?? ''
+    expect(document.getElementById(described)?.textContent).toBe('a/b/c')
     // five top folders, a/b and a/b/c
     ui().getByRole('button', { name: 'Show all folders (7 hidden)' })
   })
