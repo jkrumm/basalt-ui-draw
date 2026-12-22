@@ -19,8 +19,7 @@
     "test:light": "bun test --parallel=2 --path-ignore-patterns '**/tests/browser/**' --path-ignore-patterns '**/tests/cli/render.test.ts'",
     "test:browsers": "bun test --parallel=2 packages/basalt-ui-draw/tests/browser packages/basalt-ui-draw/tests/cli/render.test.ts",
     "build": "bun --filter basalt-ui-draw build",
-    "pre": "bun run fmt:check && bun run lint:basalt && bun run typecheck && bun run test",
-    "check": "bun run pre"
+    "check": "make check"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",

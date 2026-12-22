@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # The step image of `browsers` (project.yaml steps): Playwright's pinned image, which holds the headless shell and Chromium of
 # the repo's playwright-core (tests/step-image.test.ts keeps the two versions the same), with make and the bun of
 # packageManager on top. The image is built with no build context.
