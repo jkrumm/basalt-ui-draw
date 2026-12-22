@@ -5,7 +5,7 @@
 // `history` lists the snapshots and, in a git work tree, the commits (history-git.ts).
 
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import {
@@ -135,7 +135,8 @@ function baselineOf(path: string): () => Promise<Rev | null> {
   let bytes: Buffer | null = null
   let failure: unknown = null
   try {
-    bytes = readFileSync(path)
+    const info = statSync(path, { throwIfNoEntry: false })
+    bytes = info?.isFile() ? readFileSync(path) : null
   } catch (error) {
     if (!isMissing(error)) failure = error
   }

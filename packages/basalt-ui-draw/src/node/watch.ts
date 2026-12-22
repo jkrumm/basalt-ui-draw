@@ -55,6 +55,7 @@ function exists(path: string): boolean {
 export function createWatchHub(options: WatchHubOptions): WatchHub {
   const subscribers = new Map<DrawingId, Set<(change: Change) => void>>()
   const known = new Map<DrawingId, Rev | null>()
+  const baselining = new Set<DrawingId>()
   const sequence = new Map<DrawingId, number>()
   const dirs = new Map<string, DirWatch>()
   const timers = new Set<Timer>()
@@ -211,11 +212,14 @@ export function createWatchHub(options: WatchHubOptions): WatchHub {
     }
     entry.ids.set(id, (entry.ids.get(id) ?? 0) + 1)
 
-    // Nothing known for this id yet: the first read is the baseline, not a change.
-    const first = !known.has(id)
-    if (first) void check(id, true, baseline)
+    // Nothing known for this id yet: the first subscription's read is the baseline, not a change. A later one
+    // finds it pending and leaves it alone, so no later read can replace the baseline.
+    if (!known.has(id) && !baselining.has(id)) {
+      baselining.add(id)
+      void check(id, true, baseline).finally(() => baselining.delete(id))
+    }
     for (const ms of ARMING_CHECKS_MS) {
-      if (first && ms === 0) continue
+      if (!known.has(id) && ms === 0) continue
       later(ms, () => {
         if (subscribers.get(id)?.has(onChange)) void check(id)
       })
