@@ -17,6 +17,20 @@ deploy:
 ship:
   - { via: push } # a published package, shipped by push like the notes reader; a release is `make release`, never a merge
 ciWorkflow: check.yml
+# No `ci: true`: a push deploys while check.yml still runs, so the lead runs the full gate before the push.
+checks: { fast: make check-fast, full: make check }
+# Both slot their own parts (Makefile `slot`). `carry` is the package's dist, built on this host before the step.
+steps:
+  light: { make: light, needs: [git], remote: true, carry: [packages/basalt-ui-draw/dist] }
+  browsers:
+    {
+      make: browsers,
+      needs: [browser, git],
+      remote: true,
+      dockerfile: scripts/step.Dockerfile,
+      platforms: [linux/amd64, linux/arm64],
+      carry: [packages/basalt-ui-draw/dist],
+    }
 signals:
   github:
     author: jkrumm

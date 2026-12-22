@@ -11,10 +11,13 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 
 ## Validate
 
-`make check` runs `make typegen` (`make install`, then `make browser`: the headless-shell install `playwright-core install --only-shell chromium` and a launch of it, which fails on a missing or partial browser; then `bun run build`), then `bun run pre`: `fmt:check`
-(`bun fmt`), `lint:basalt` (`bun lint` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
+Run `make check` (everything) and `make check-fast` (no browser step) bare, never under a `factory slot run` of your own:
+each takes its own slots, named `build`, `light` and `browsers`.
+
+`make check` runs `make typegen` (`make install`, then `make browser`: the headless-shell install `playwright-core install --only-shell chromium` and a launch of it, which fails on a missing or partial browser; then `make build`), the generated-file checks and `fmt:check`
+(`bun fmt`), then the step `make light`: `lint:basalt` (`bun lint` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a
 `basalt-ui` bump run `./node_modules/.bin/basalt-ui sync`), `typecheck` (`bun check` per workspace, and the core alone
-with no DOM and no Node types) and `test` (`test:light` at `--parallel=2` and `test:browsers` at `--parallel=2`, side by side through `bun run --parallel`: four workers for the four cores of a CI runner; the files that start a Chrome run two at a time, as four at once peaked at 3 GiB, over the 2 GiB step budget), then the server's `doctor`. CI's `check.yml` runs `make install`, restores the browser cache keyed on playwright-core's version, runs `make browser` and then `make check`, and nothing else.
+with no DOM and no Node types), `test:light` at `--parallel=2`, the web build and the server's `doctor`; then the step `make browsers`: `test:browsers` at `--parallel=2` (the files that start a Chrome run two at a time, as four at once peaked at 3 GiB, over the 2 GiB step budget). A step host runs `browsers` in `scripts/step.Dockerfile`, whose Playwright tag follows `playwright-core`. CI's `check.yml` runs `make install`, restores the browser cache keyed on playwright-core's version, runs `make browser` and then `make check`, and nothing else.
 After a dependency change run `bun scripts/licences.ts` and commit `docs/licences.md` and `NOTICE` (written from
 `licences/fonts/`): `make check` fails on a stale one, or on an editor font with no licence text there.
 `make typegen` emits the gitignored `dist/` the typecheck of later apps resolves. Spikes are outside `make check`.

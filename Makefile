@@ -1,4 +1,4 @@
-.PHONY: help install browser typegen check image release release-dry deploy verify version
+.PHONY: help install browser typegen check check-fast check-unwrapped check-cheap light browsers build image release release-dry deploy verify version
 .DEFAULT_GOAL := help
 
 help: ## Show targets
@@ -12,16 +12,45 @@ browser: ## Install Playwright's headless shell for the installed playwright-cor
 	cd packages/basalt-ui-draw && ./node_modules/.bin/playwright-core install --only-shell chromium
 	cd packages/basalt-ui-draw && bun -e "import { chromium } from 'playwright-core'; await (await chromium.launch()).close()"
 
-typegen: install browser ## Install from the lockfile, install the browser and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
-	bun run build
+# Each heavy part runs in its own host test slot when `factory` is installed (CI has none and runs the bare command), so run
+# these targets bare: a slot run around them would swallow their step names. `light` and `browsers` are declared in
+# project.yaml `steps`, so the factory may run them on a step host, which returns an exit code and no file. `build` writes the
+# package's dist that both steps read (their `carry`), so it is declared nowhere and stays on this host.
+slot = $(if $(shell command -v factory 2>/dev/null),factory slot run --name "basalt-ui-draw $(1)" --,)
 
-check: typegen ## Run all local validation: typegen, then fmt check, lint, typecheck and tests (bun run pre) and the server's doctor. Non-zero on failure
+typegen: install browser build ## Install from the lockfile, install the browser and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
+
+build: ## Build the package's dist and .d.ts. Needs make install first
+	$(call slot,build) bun run build
+
+check: check-unwrapped typegen check-cheap ## Run all local validation: typegen, then the generated-file and fmt checks, the light step and the browser step. Non-zero on failure
+	$(call slot,light) make --no-print-directory light
+	$(call slot,browsers) make --no-print-directory browsers
+
+check-fast: check-unwrapped install build check-cheap ## check without the browser step, for a rerun after a rebase
+	$(call slot,light) make --no-print-directory light
+
+check-unwrapped:
+	@if [ "$$FACTORY_SLOT_ACTIVE" = 1 ] && [ "$$FACTORY_ROLE" = lead ]; then \
+		echo "make check and check-fast take their own test slots: run them bare, not under \`factory slot run\`" >&2; exit 2; fi
+
+check-cheap:
 	bun packages/basalt-ui-draw/scripts/gen-library.ts --check
 	bun packages/basalt-ui-draw/scripts/gen-dark-filter.ts --check
 	bun scripts/licences.ts --check
-	bun run pre
+	bun run fmt:check
+
+# `make` by name, never $(MAKE): that is this host's path to it, which a step host does not have.
+# The two steps. Neither installs or builds: a step host has installed from the lockfile and carries dist.
+light: ## Lint, typecheck, the tests that start no browser, the web build and the server's doctor
+	bun run lint:basalt
+	bun run typecheck
+	bun run test:light
 	bun run --cwd apps/web build
 	bun run --cwd apps/server doctor
+
+browsers: ## The tests that start a browser
+	bun run test:browsers
 
 image: ## Build the server's container image as basalt-ui-draw:local
 	docker build -f apps/server/Dockerfile -t basalt-ui-draw:local --build-arg GIT_SHA=$$(git rev-parse HEAD) .
