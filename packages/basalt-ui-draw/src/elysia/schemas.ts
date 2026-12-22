@@ -85,8 +85,9 @@ export const IdQuery = t.Object({ id: t.String() })
 export const SaveQuery = t.Object({ id: t.String(), base: t.Optional(t.String()) })
 export const HistoryQuery = t.Object({ id: t.String(), limit: t.Optional(t.String()) })
 export const RevisionQuery = t.Object({ id: t.String(), rev: t.String() })
-/** `format` is read by the PUT alone: `1` (the default) or `2`. */
-export const PreviewQuery = t.Object({
+export const PreviewQuery = t.Object({ id: t.String(), scene: t.String() })
+/** `format` is `1` (the default) or `2`. */
+export const PutPreviewQuery = t.Object({
   id: t.String(),
   scene: t.String(),
   format: t.Optional(t.String()),

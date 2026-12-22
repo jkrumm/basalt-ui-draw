@@ -70,6 +70,6 @@ describe('withHttpPreviews', () => {
     const { previews } = client()
 
     expect(await previews.get(ID, 'gone')).toBeUndefined()
-    expect(previews.put(ID, 'gone', PNG, 2)).rejects.toThrow('no longer current')
+    await expect(previews.put(ID, 'gone', PNG, 2)).rejects.toThrow('no longer current')
   })
 })

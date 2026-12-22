@@ -16,6 +16,7 @@ import type {
   Workspace,
   WorkspaceErrorCode,
 } from '../core/workspace.js'
+import { connectionOf } from './connection.js'
 import { openEventStream } from './sse-client.js'
 import type { FetchLike, SseEvent } from './sse-client.js'
 
@@ -84,16 +85,8 @@ class ConflictError extends Error {
 }
 
 export function createHttpWorkspace(options: HttpWorkspaceOptions): HttpWorkspace {
-  const base = `${options.baseUrl.replace(/\/+$/, '')}${options.prefix ?? '/api'}`
-  const send: FetchLike =
-    options.fetch ?? ((input, init) => (globalThis.fetch as FetchLike)(input, init))
-  const credentials = options.cookies === true ? ('include' as const) : undefined
+  const { base, send, credentials, headersOf } = connectionOf(options)
   const stops = new Set<() => void>()
-
-  const headersOf = async (): Promise<HeaderMap> => {
-    const { headers } = options
-    return (typeof headers === 'function' ? await headers() : headers) ?? {}
-  }
 
   /** One request; a non-2xx answer is thrown as the error its problem document names. */
   const request = async (

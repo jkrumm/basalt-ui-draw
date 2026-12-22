@@ -5,8 +5,8 @@ import { sceneHash } from '../core/hash.js'
 import type { DrawingFile } from '../core/format.js'
 import type { PreviewFormat } from '../core/preview.js'
 import type { DrawingId, Rev, Workspace } from '../core/workspace.js'
+import { connectionOf } from './connection.js'
 import type { HttpWorkspaceOptions } from './http-workspace.js'
-import type { FetchLike } from './sse-client.js'
 
 export interface HttpPreview {
   /** A `data:` URL: an `<img>` could not send the request's headers itself. */
@@ -37,10 +37,7 @@ export function withHttpPreviews<W extends Workspace>(
   workspace: W,
   options: HttpWorkspaceOptions,
 ): { workspace: W; previews: HttpPreviews } {
-  const base = `${options.baseUrl.replace(/\/+$/, '')}${options.prefix ?? '/api'}`
-  const send: FetchLike =
-    options.fetch ?? ((input, init) => (globalThis.fetch as FetchLike)(input, init))
-  const credentials = options.cookies === true ? ('include' as const) : undefined
+  const { base, send, credentials, headersOf } = connectionOf(options)
   const scenes = new Map<string, Promise<string | undefined>>()
   const keyOf = (id: DrawingId, rev: Rev): string => JSON.stringify([id, rev])
 
@@ -68,8 +65,7 @@ export function withHttpPreviews<W extends Workspace>(
     query: Record<string, string>,
     init: RequestInit = {},
   ): Promise<Response> => {
-    const given = options.headers
-    const headers = new Headers((typeof given === 'function' ? await given() : given) ?? {})
+    const headers = new Headers(await headersOf())
     for (const [name, value] of new Headers(init.headers)) headers.set(name, value)
     return send(`${base}/preview?${new URLSearchParams({ id, ...query }).toString()}`, {
       ...init,
