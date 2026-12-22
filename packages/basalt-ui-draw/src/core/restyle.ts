@@ -137,7 +137,7 @@ export function restyleElements(
     )
     const containerId = element['containerId']
     const container = typeof containerId === 'string' ? byId.get(containerId) : undefined
-    // a text the user sized by hand (autoResize false) keeps its width; only its height follows the font
+    // a text the user sized by hand (autoResize false) keeps its width, and its height is never shrunk
     const fixedWidth = element['autoResize'] === false
     if (container === undefined || container.isDeleted) {
       // a free text keeps its top-left corner
