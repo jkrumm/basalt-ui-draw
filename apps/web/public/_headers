@@ -5,8 +5,10 @@
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
 
+# Not cached for a year: this rule also covers a missing file during a rollout, and a long-lived answer
+# for it would stick in browsers. Browsers reuse their copy at once and revalidate behind the page.
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=60, stale-while-revalidate=31536000
 
 /
   Cache-Control: no-cache
