@@ -11,5 +11,7 @@ RUN case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=aarch64 ;; *) exit 1
  && unzip -q /tmp/bun.zip -d /tmp && mv "/tmp/bun-linux-$arch/bun" /usr/local/bin/bun && ln -s bun /usr/local/bin/bunx \
  && rm -rf /tmp/bun.zip "/tmp/bun-linux-$arch"
 # `render`, `check` and `mermaid` drive a browser found on the system (the tests skip where there is none): the image's Chromium.
-RUN ln -s "$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | head -n 1)" /usr/bin/google-chrome \
- && /usr/bin/google-chrome --version
+# `render` searches /usr/bin/chromium first; the test gate (tests/cli/render.test.ts) searches /usr/bin/google-chrome.
+RUN ln -s "$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | head -n 1)" /usr/bin/chromium \
+ && ln -s /usr/bin/chromium /usr/bin/google-chrome \
+ && /usr/bin/chromium --version
