@@ -46,7 +46,7 @@ about:
   packages:
     - { registry: npm, name: basalt-ui-draw }
     - { registry: ghcr, name: ghcr.io/jkrumm/basalt-ui-draw }
-  topics: [excalidraw, drawing, diagrams, react, cli, ai-agents, basalt-ui, whiteboard]
+  topics: [ai-agents, basalt-ui, cli, diagrams, drawing, excalidraw, react, whiteboard]
   uses: [basalt-ui, rollhook]
   facts:
     - "One package holds a UI-free core, React parts and a CLI."

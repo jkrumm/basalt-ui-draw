@@ -1,6 +1,17 @@
-# basalt-ui-draw
+<!-- oxfmt-ignore-start -->
+<!-- about:start -->
+# Basalt Draw
 
-A file-first drawing workspace around [Excalidraw](https://github.com/excalidraw/excalidraw), in the look of [basalt-ui](https://github.com/jkrumm/basalt-ui).
+File-first drawing workspace around Excalidraw, in the Basalt look.
+
+[![CI](https://github.com/jkrumm/basalt-ui-draw/actions/workflows/check.yml/badge.svg)](https://github.com/jkrumm/basalt-ui-draw/actions/workflows/check.yml) [![Scan](https://github.com/jkrumm/basalt-ui-draw/actions/workflows/security.yml/badge.svg)](https://github.com/jkrumm/basalt-ui-draw/actions/workflows/security.yml) [![npm](https://img.shields.io/npm/v/basalt-ui-draw)](https://www.npmjs.com/package/basalt-ui-draw) [![Release](https://img.shields.io/github/v/release/jkrumm/basalt-ui-draw)](https://github.com/jkrumm/basalt-ui-draw/releases) [![Licence](https://img.shields.io/github/license/jkrumm/basalt-ui-draw)](https://github.com/jkrumm/basalt-ui-draw)
+
+[Website](https://draw.basalt-ui.com) · [GitHub](https://github.com/jkrumm/basalt-ui-draw)
+
+Built with [Basalt UI](https://basalt-ui.com) and [RollHook](https://rollhook.com).
+<!-- about:end -->
+<!-- oxfmt-ignore-end -->
+
 One package holds a UI-free core, React parts and a CLI that agents use to read, change, lint and render a drawing; a web app and a server sit beside it.
 
 ## Quick start
