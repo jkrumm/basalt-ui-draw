@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
+import { writeFileSync } from 'node:fs'
 import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -147,3 +148,20 @@ test('a file deleted outside is reported gone', async () => {
 
   expect(seen).toEqual([{ id, rev: null }])
 })
+
+test('a write right after watch is reported, every time', async () => {
+  const { root, workspace } = await setup()
+  // Each drawing is new to the store, so its watch takes the baseline: the write comes straight after the call.
+  for (let index = 0; index < 20; index++) {
+    const id = `race-${index}.excalidraw`
+    writeFileSync(join(root, id), serialiseDrawing(drawing('before watch')))
+    const seen: Change[] = []
+    const stop = workspace.watch(id, (change) => seen.push(change))
+    const doc = drawing(`after watch ${index}`)
+    const rev = await revOf(serialiseDrawing(doc))
+    writeFileSync(join(root, id), serialiseDrawing(doc))
+    await until(() => seen.some((change) => change.rev === rev), EVENT_MS)
+    stop()
+    expect(seen.some((change) => change.rev === rev)).toBe(true)
+  }
+}, 60_000)

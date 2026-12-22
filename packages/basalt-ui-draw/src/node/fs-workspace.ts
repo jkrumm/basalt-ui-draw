@@ -5,6 +5,7 @@
 // `history` lists the snapshots and, in a git work tree, the commits (history-git.ts).
 
 import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import {
@@ -118,6 +119,32 @@ function pause(ms: number): Promise<void> {
   })
 }
 
+/** What `load` reads of a file's bytes: the rev of the canonical drawing, or of the bytes when they are no drawing. */
+async function fromBytes(bytes: Buffer, at: number): Promise<Loaded> {
+  const parsed = parseDrawing(bytes.toString('utf8'))
+  if (!parsed.ok) {
+    const rev = createHash('sha256').update(bytes).digest('hex')
+    return { rev, size: bytes.length, at, doc: null }
+  }
+  const canonical = serialiseDrawing(parsed.doc)
+  return { rev: await revOf(canonical), size: Buffer.byteLength(canonical), at, doc: parsed.doc }
+}
+
+/** A watch's baseline: the file read now, synchronously, so a write made later can never be part of it. */
+function baselineOf(path: string): () => Promise<Rev | null> {
+  let bytes: Buffer | null = null
+  let failure: unknown = null
+  try {
+    bytes = readFileSync(path)
+  } catch (error) {
+    if (!isMissing(error)) failure = error
+  }
+  return async () => {
+    if (failure !== null) throw failure
+    return bytes === null ? null : (await fromBytes(bytes, 0)).rev
+  }
+}
+
 /** Reads a file in one go. `null` when it is gone or no regular file. */
 async function load(path: string): Promise<Loaded | null> {
   let handle
@@ -130,19 +157,7 @@ async function load(path: string): Promise<Loaded | null> {
   try {
     const info = await handle.stat()
     if (!info.isFile()) return null
-    const bytes = await handle.readFile()
-    const parsed = parseDrawing(bytes.toString('utf8'))
-    if (!parsed.ok) {
-      const rev = createHash('sha256').update(bytes).digest('hex')
-      return { rev, size: bytes.length, at: info.mtimeMs, doc: null }
-    }
-    const canonical = serialiseDrawing(parsed.doc)
-    return {
-      rev: await revOf(canonical),
-      size: Buffer.byteLength(canonical),
-      at: info.mtimeMs,
-      doc: parsed.doc,
-    }
+    return await fromBytes(await handle.readFile(), info.mtimeMs)
   } finally {
     await handle.close()
   }
@@ -230,8 +245,12 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     }
   }
   let ready: Promise<Context> | undefined
+  let opened: Context | undefined
   const context = (): Promise<Context> => {
-    ready ??= setup()
+    ready ??= setup().then((made) => {
+      opened = made
+      return made
+    })
     return ready
   }
 
@@ -500,12 +519,14 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     assertDrawingId(id)
     let stop: (() => void) | null = null
     let cancelled = false
-    // Registered before any later call's continuation, so a save right after `watch` is seen.
-    const attach = async (): Promise<void> => {
-      const { hub } = await context()
-      if (!cancelled) stop = hub.watch(id, onChange)
+    // The baseline is read now, before the store is set up, so a write right after `watch` is a change.
+    const baseline = baselineOf(join(options.root, ...id.split('/')))
+    const attach = (hub: Context['hub']): void => {
+      if (!cancelled) stop = hub.watch(id, onChange, baseline)
     }
-    void attach()
+    // Attached at once when the store is set up; otherwise when it is.
+    if (opened !== undefined) attach(opened.hub)
+    else void context().then(({ hub }) => attach(hub))
     return () => {
       cancelled = true
       stop?.()
