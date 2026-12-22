@@ -35,7 +35,7 @@ beforeAll(async () => {
   database = await startTestDatabase()
   store = createDatabase(database.url, 5)
   await store.migrate()
-}, 60_000)
+})
 
 afterAll(async () => {
   await store?.close()
@@ -203,7 +203,7 @@ test('the drawing after the last allowed one is refused, also when two race for 
   await expect(one.workspace.save('more.excalidraw', drawing('x'), null)).rejects.toMatchObject({
     code: 'quota',
   })
-}, 60_000)
+})
 
 test('a drawing over the size of one drawing is refused', async () => {
   const one = account()
@@ -233,7 +233,7 @@ test('a save that takes the account past its bytes is refused, and one that shri
     message: expect.stringContaining(`at most ${MAX_ACCOUNT_BYTES} bytes`),
   })
   await saved(one.workspace, `d${full - 1}.excalidraw`, drawing('smaller'), base)
-}, 60_000)
+})
 
 test('the save after the last kept revision prunes the first one, with its object and preview', async () => {
   const one = account()
@@ -322,7 +322,7 @@ test('the folder after the last allowed one is refused, by mkdir and by a move, 
   expect((await one.workspace.read('a.excalidraw')).rev).toBe(await revFor(drawing('a')))
   await one.workspace.move('a.excalidraw', 'f0/a.excalidraw')
   expect((await rowsOf(one.accountId))['folder']).toBe(MAX_FOLDERS)
-}, 60_000)
+})
 
 test('the sweep removes old orphans and due trash, and nothing a revision names', async () => {
   const one = account()

@@ -71,7 +71,7 @@ beforeAll(async () => {
       throw new Response(null, { status: 501 })
     },
   })
-}, 60_000)
+})
 
 afterAll(async () => {
   await store?.close()

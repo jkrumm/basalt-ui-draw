@@ -71,7 +71,7 @@ beforeAll(async () => {
       return workspace
     },
   })
-}, 60_000)
+})
 
 afterAll(async () => {
   await store?.close()

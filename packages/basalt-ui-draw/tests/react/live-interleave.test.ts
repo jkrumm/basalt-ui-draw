@@ -140,5 +140,5 @@ describe('200 interleaved writes', () => {
       expect(find(id)?.x).toBe(x)
       expect(stored.find((e) => e.id === id)?.x).toBe(x)
     }
-  }, 60_000)
+  })
 })

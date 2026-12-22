@@ -131,7 +131,7 @@ describe('DrawHome', () => {
       expect(img.getAttribute('width')).toBe('640')
       expect(img.getAttribute('height')).toBe('480')
     }
-  }, 60_000)
+  })
 
   describe('a preview on the page surface', () => {
     const only = async (format: 1 | 2): Promise<HTMLImageElement> => {

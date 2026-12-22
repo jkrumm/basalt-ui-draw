@@ -80,7 +80,7 @@ test('boots on a folder, keeps a quiet watch stream open and exits 0 on SIGTERM 
   expect(await child.exited).toBe(0)
   expect(performance.now() - began).toBeLessThan(20_000)
   await drained
-}, 60_000)
+})
 
 test('boots hosted mode on an empty database, answers its probe and exits 0 on SIGTERM', async () => {
   const database = await startTestDatabase()
@@ -119,7 +119,7 @@ test('boots hosted mode on an empty database, answers its probe and exits 0 on S
   child.kill('SIGTERM')
   expect(await child.exited).toBe(0)
   expect(await new Response(child.stderr).text()).toContain('SIGNUP_ALLOWLIST is empty')
-}, 60_000)
+})
 
 test('local mode refuses to bind beyond loopback without DRAW_TRUST_NETWORK', async () => {
   const child = spawn({ PORT: '0', HOST: '0.0.0.0', DRAW_DIR: join(tmpdir(), 'draw-unused') })
@@ -127,4 +127,4 @@ test('local mode refuses to bind beyond loopback without DRAW_TRUST_NETWORK', as
   expect((await new Response(child.stderr).text()).trim()).toBe(
     'boot failed at "env": local mode serves without sign-in: bind 127.0.0.1, or set DRAW_TRUST_NETWORK=1 when a container publishes the port on loopback only',
   )
-}, 30_000)
+})

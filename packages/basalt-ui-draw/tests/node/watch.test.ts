@@ -50,7 +50,7 @@ test('a write right after watch is reported when the baseline read is slow', asy
 
   expect(seen.some((change) => change.rev === 'two')).toBe(true)
   expect(seen.some((change) => change.rev === 'one')).toBe(false)
-}, 30_000)
+})
 
 test('a second subscriber to the same id does not replace the first baseline', async () => {
   const root = await mkdtemp(join(tmpdir(), 'draw-hub-'))
@@ -87,4 +87,4 @@ test('a second subscriber to the same id does not replace the first baseline', a
   stopSecond()
 
   expect(firstSeen.some((change) => change.rev === 'two')).toBe(true)
-}, 30_000)
+})

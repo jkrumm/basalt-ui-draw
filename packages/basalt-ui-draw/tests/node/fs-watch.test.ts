@@ -93,7 +93,7 @@ test('50 outside rename writes 100 ms apart report only written revs, the last o
   // Every reported rev is a write, and the last write is always reported.
   expect(revs.filter((rev) => rev === null || !expected.includes(rev))).toEqual([])
   expect(revs).toContain(expected[expected.length - 1])
-}, 60_000)
+})
 
 test('the store reports its own save at once and a file event of it adds nothing', async () => {
   const { workspace } = await setup()
@@ -164,7 +164,7 @@ test('a write right after watch is reported, every time', async () => {
     stop()
     expect(seen.some((change) => change.rev === rev)).toBe(true)
   }
-}, 60_000)
+})
 
 test('a folder under a drawing id is no baseline and no change, and a file written in its place is reported', async () => {
   const { root, workspace } = await setup()

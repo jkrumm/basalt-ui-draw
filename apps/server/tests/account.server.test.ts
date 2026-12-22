@@ -70,7 +70,7 @@ beforeAll(async () => {
     },
     log: { warn: () => {}, error: () => {} },
   })
-}, 60_000)
+})
 
 afterAll(async () => {
   await store?.close()

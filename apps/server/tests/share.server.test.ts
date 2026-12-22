@@ -71,7 +71,7 @@ beforeAll(async () => {
     shares: createShareService({ db: store.db, objects, clock }),
     log: { warn: (...record: unknown[]) => void warnings.push(record) },
   })
-}, 60_000)
+})
 
 afterAll(async () => {
   await store?.close()
