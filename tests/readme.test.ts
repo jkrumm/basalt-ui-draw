@@ -55,7 +55,7 @@ describe('README', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
-  }, 60_000)
+  })
 
   test('shows the CLI usage the package prints', async () => {
     const cli = Bun.spawn(['bun', join(pkg, 'src/cli/index.ts'), '--help'], { stdout: 'pipe' })
