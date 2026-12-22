@@ -141,7 +141,12 @@ export function restyleElements(
     const fixedWidth = element['autoResize'] === false
     if (container === undefined || container.isDeleted) {
       // a free text keeps its top-left corner
-      set(element, fixedWidth ? { height: size.height } : size)
+      set(
+        element,
+        fixedWidth
+          ? { height: Math.max(numberOr(current(element, 'height'), element.height), size.height) }
+          : size,
+      )
       continue
     }
     const roomWide = container.width - 2 * LABEL_PADDING

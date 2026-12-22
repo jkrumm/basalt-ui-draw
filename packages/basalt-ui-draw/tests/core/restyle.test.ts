@@ -222,7 +222,7 @@ describe('restyleElements', () => {
     expect(out?.['strokeColor']).toBe(CLEAN_STROKE)
   })
 
-  test('a free text with a fixed width keeps its width; its height follows the font', () => {
+  test('a free text with a fixed width keeps its width, and its height is never shrunk', () => {
     const fixed = text('t', {
       width: 573,
       height: 999,
@@ -233,6 +233,6 @@ describe('restyleElements', () => {
     const [out] = restyleElements([fixed], 'hand-drawn').elements
     expect(out?.['width']).toBe(573)
     expect(out?.['fontFamily']).toBe(LOOKS['hand-drawn'].fontFamily)
-    expect(out?.['height']).toBe(25)
+    expect(out?.['height']).toBe(999)
   })
 })
