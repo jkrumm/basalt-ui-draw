@@ -5,12 +5,12 @@
  * token even to list the links.
  *
  * basalt-server's `bearer` is the deny-by-default door: its async `authenticate` looks the session or the token up in
- * the database and hands a refreshed or cleared `Set-Cookie` back, and `guardedPrefixes` leaves the web build open.
- * What it cannot say stays here, each with its reason: a 403 (it only answers 401, so the same-origin write check,
- * the allowlist re-check and the read token's refusal run in a hook after it), a token's per-path scope (a token is
- * refused on the sign-in prefix and `SESSION_PATHS`, checked inside `authenticate`), and a public prefix (`publicPaths` compares whole
- * paths, so `/api/auth/*` and `/api/s/*` are admitted inside `authenticate` until basalt-server has
- * `publicPrefixes`, issue_9034).
+ * the database and hands a refreshed or cleared `Set-Cookie` back. `guardedPrefixes` leaves the web build open, and
+ * `publicPaths` and `publicPrefixes` open the public routes (the sign-in routes and a published snapshot with its report)
+ * before `authenticate` runs. What it cannot say stays here, each with its reason: a 403 (it only answers 401, so the
+ * same-origin write check, the allowlist re-check and the read token's refusal run in a hook after it), and a token's
+ * per-path scope (a token is refused on the sign-in routes and the account's own, checked after `bearer` and inside
+ * `authenticate`).
  */
 import { bearer, problemResponse } from 'basalt-server/elysia'
 import { Elysia } from 'elysia'
@@ -34,14 +34,12 @@ export type SessionGuardOptions = {
 
 const PUBLIC_PATHS = ['/api/config', '/api/health', '/api/openapi.json']
 const AUTH_PREFIX = '/api/auth/'
-/** A published snapshot and its report route, for anyone with the link */
-const SHARED_PREFIX = '/api/s/'
+/** The sign-in routes, and a published snapshot with its report route for anyone with the link: no name, no `authenticate`. */
+const PUBLIC_PREFIXES = ['/api/auth', '/api/s']
 const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']
 const READS = ['GET', 'HEAD']
 /** Only this app's tokens; any other `Authorization` is ignored and the cookie decides. */
 const TOKEN_HEADER = /^bearer +(bud_.*)$/i
-/** The name `bearer` is told for a path that is public by prefix; no user stands behind it. */
-const PUBLIC_CALLER = 'public'
 
 /** Who `authenticate` let in, for the hook after it and for `userOf`. */
 type Admitted = { readonly user: User; readonly readOnlyToken: boolean }
@@ -62,16 +60,11 @@ const under = (path: string, owned: readonly string[]): boolean =>
 const sessionOnly = (path: string): boolean =>
   path.startsWith(AUTH_PREFIX) || under(path, SESSION_PATHS)
 
-const publicByPrefix = (path: string): boolean =>
-  path.startsWith(AUTH_PREFIX) || path.startsWith(SHARED_PREFIX)
-
 export function sessionGuard(options: SessionGuardOptions) {
   const authenticate = async (request: Request) => {
     const path = new URL(request.url).pathname
     const token = TOKEN_HEADER.exec(request.headers.get('authorization') ?? '')?.[1]
-    // Refused before the prefix is: a token opens no sign-in route, public as they are.
     if (token !== undefined && sessionOnly(path)) return undefined
-    if (publicByPrefix(path)) return PUBLIC_CALLER
 
     if (token !== undefined) {
       const found = await options.tokens.resolve(token)
@@ -99,13 +92,30 @@ export function sessionGuard(options: SessionGuardOptions) {
       bearer({
         tokens: [],
         publicPaths: PUBLIC_PATHS,
+        publicPrefixes: PUBLIC_PREFIXES,
         guardedPrefixes: ['/api'],
         authenticate,
       }),
     )
     .onRequest(({ request, set }) => {
       const who = admitted.get(request)
-      if (who === undefined) return undefined
+      if (who === undefined) {
+        // A public path admits no user, and `bearer` does not look at its token: one that names a sign-in route is
+        // refused here, as before the prefix was public.
+        const path = new URL(request.url).pathname
+        if (!TOKEN_HEADER.test(request.headers.get('authorization') ?? '') || !sessionOnly(path))
+          return undefined
+        set.status = 401
+        return problemResponse(
+          {
+            status: 401,
+            type: 'unauthorized',
+            title: 'Unauthorized',
+            detail: 'A session is required here.',
+          },
+          { 'www-authenticate': 'Bearer' },
+        )
+      }
       const refuse = (type: string, detail: string) => {
         // A returned Response leaves set.status at 200 for the access log and the span.
         set.status = 403

@@ -11,9 +11,9 @@ the trash go to `<folder>/.draw`. `src/core/env.ts` lists every variable; `src/m
 `process.env`. No Effect code (the Workspace seam is promise-based), so it declares no `effect`.
 
 **Hosted mode** (`DRAW_MODE=hosted`) is Better Auth over Postgres, schema `basalt_ui_draw`: GitHub sign-in only, no
-password and no mail. `src/auth/guard.ts` (basalt-server's `bearer`, its async `authenticate` and `guardedPrefixes: ['/api']`) requires a
+password and no mail. `src/auth/guard.ts` (basalt-server's `bearer`, its async `authenticate`, `guardedPrefixes: ['/api']` and `publicPrefixes: ['/api/auth', '/api/s']`) requires a
 session or an access token on every `/api` path except `/api/auth/*`, `/api/config`, `/api/health`,
-`/api/openapi.json` and `/api/s/*`; the 403 rules run in a hook after it. `src/store` keeps an account's drawings: a row per drawing and per revision
+`/api/openapi.json` and `/api/s/*`, which are public before `authenticate` runs; the 403 rules run in a hook after it. `src/store` keeps an account's drawings: a row per drawing and per revision
 in Postgres, and each revision's scene as an immutable object in an S3-compatible bucket, under `S3_PREFIX`.
 
 - A save is decided by one compare-and-set on the row's rev. The object goes in first, under a fresh key, and is
@@ -26,8 +26,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
   a revision of that drawing has the rev or scene hash, so the kept history bounds previews.
 - `watch` is per process: a second instance during a rollout does not see the first's writes.
 
-- The guard refuses an access token (`src/tokens`) on `/api/auth/*` and `/api/account/*`: a route only a signed-in
-  person may call goes under them (`SESSION_PATHS`). `/api/share` and `/api/shares*` take a session or a write token
+- The guard refuses an access token (`src/tokens`) on `/api/account/*`: a route only a signed-in person may call goes
+  under it (`SESSION_PATHS`). On `/api/auth/*` a token is refused in the hook after `bearer` (the path is public, so no user stands behind it); on `/api/s/*` it is ignored. `/api/share` and `/api/shares*` take a session or a write token
   (`PUBLISH_PATHS`); a read token is refused there, even to list.
 - Publishing (`src/share`, [docs/share.md](docs/share.md)): a snapshot is its own object under
   `shares/`, never `drawings/`. Its sweep (03:20 UTC) keeps only what a live link names. A malformed, unknown and

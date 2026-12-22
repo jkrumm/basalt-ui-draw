@@ -207,6 +207,18 @@ test('every other API path needs a session', async () => {
   expect(bearer.status).toBe(401)
 })
 
+test('the sign-in routes and a published report are public, and the rest of /api is not', async () => {
+  const session = spyOn(auth.api, 'getSession')
+  try {
+    expect((await call('/api/auth/x')).status).not.toBe(401)
+    expect((await call('/api/s/y/report')).status).not.toBe(401)
+    expect(session).not.toHaveBeenCalled()
+    expect((await call('/api/shares')).status).toBe(401)
+  } finally {
+    session.mockRestore()
+  }
+})
+
 test('a signed-in user is answered by /api/me, and has no drawing store yet', async () => {
   const { id, cookie } = await signedIn('listed')
   const me = await call('/api/me', { headers: { cookie } })
