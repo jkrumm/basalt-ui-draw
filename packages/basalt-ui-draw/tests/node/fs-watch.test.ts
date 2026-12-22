@@ -165,3 +165,22 @@ test('a write right after watch is reported, every time', async () => {
     expect(seen.some((change) => change.rev === rev)).toBe(true)
   }
 }, 60_000)
+
+test('a folder under a drawing id is no baseline and no change, and a file written in its place is reported', async () => {
+  const { root, workspace } = await setup()
+  const id = 'folder.excalidraw'
+  await mkdir(join(root, id))
+  const seen: Change[] = []
+  const stop = workspace.watch(id, (change) => seen.push(change))
+  await sleep(300)
+  expect(seen).toEqual([])
+
+  await rm(join(root, id), { recursive: true })
+  const doc = drawing('a file in the folder\'s place')
+  const rev = await revOf(serialiseDrawing(doc))
+  await renameWrite(join(root, id), doc)
+  await until(() => seen.some((change) => change.rev === rev), EVENT_MS)
+  stop()
+
+  expect(seen.some((change) => change.rev === rev)).toBe(true)
+})
