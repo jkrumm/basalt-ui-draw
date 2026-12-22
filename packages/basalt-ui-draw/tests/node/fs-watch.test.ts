@@ -176,7 +176,7 @@ test('a folder under a drawing id is no baseline and no change, and a file writt
   expect(seen).toEqual([])
 
   await rm(join(root, id), { recursive: true })
-  const doc = drawing('a file in the folder\'s place')
+  const doc = drawing("a file in the folder's place")
   const rev = await revOf(serialiseDrawing(doc))
   await renameWrite(join(root, id), doc)
   await until(() => seen.some((change) => change.rev === rev), EVENT_MS)
