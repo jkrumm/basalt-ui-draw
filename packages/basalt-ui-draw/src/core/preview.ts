@@ -8,15 +8,26 @@ export type PreviewType = 'image/png' | 'image/svg+xml'
 
 export const PREVIEW_TYPES: readonly PreviewType[] = ['image/png', 'image/svg+xml']
 
+/** 1 has the drawing's page painted into the image; 2 has none on the default page, so it can be inverted. */
+export type PreviewFormat = 1 | 2
+
 export interface Preview {
   type: PreviewType
   bytes: Uint8Array
+  /** Absent means 1. */
+  format?: PreviewFormat
 }
 
 export interface PreviewStore {
   /** The preview of `id` rendered from scene `scene`, or `null` when there is none for that scene. */
   get(id: DrawingId, scene: string): Promise<Preview | null>
-  put(id: DrawingId, scene: string, type: PreviewType, bytes: Uint8Array): Promise<void>
+  put(
+    id: DrawingId,
+    scene: string,
+    type: PreviewType,
+    bytes: Uint8Array,
+    format?: PreviewFormat,
+  ): Promise<void>
 }
 
 /** Keeps the latest preview of each drawing; a put for a new scene replaces the old one. */
@@ -27,7 +38,8 @@ export function createMemoryPreviewStore(): PreviewStore {
     assertDrawingId(id)
     const found = previews.get(id)
     if (found === undefined || found.scene !== scene) return null
-    return { type: found.type, bytes: found.bytes.slice() }
+    const { type, bytes, format } = found
+    return { type, bytes: bytes.slice(), ...(format === 2 && { format }) }
   }
 
   const put = async (
@@ -35,9 +47,10 @@ export function createMemoryPreviewStore(): PreviewStore {
     scene: string,
     type: PreviewType,
     bytes: Uint8Array,
+    format: PreviewFormat = 1,
   ): Promise<void> => {
     assertDrawingId(id)
-    previews.set(id, { scene, type, bytes: bytes.slice() })
+    previews.set(id, { scene, type, bytes: bytes.slice(), format })
   }
 
   return { get, put }

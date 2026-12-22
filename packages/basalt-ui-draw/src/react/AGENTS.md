@@ -68,7 +68,7 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   and `PreviewImage` is the one part that shows one (card, table cell, revision panel): the `bg-surface` box, and in the dark scheme
   `DARK_FILTER`, which `scripts/gen-dark-filter.ts` reads from the pinned editor's stylesheet (`make check` fails on a stale `theme/dark-filter.ts`).
   The format (`PREVIEW_FORMAT`) travels with the image through `PreviewStore`: an image of format 1 has its white page painted in, so it is
-  drawn on a white box with no filter. A change to what a preview contains bumps the format.
+  drawn on a white box with no filter. `PreviewImage` renders spans only, so a host may put it in a paragraph. A change to what a preview contains bumps the format.
 - A React test imports `tests/setup/dom.ts` as its first line. No bunfig preload registers it, so core, node and cli
   tests never see a DOM.
 - **Folders** (`DrawProvider folders`): `with-drawings` is read by the tree and the home alike (`defaultFolderOf`), so they cannot disagree. Where `startLabel` cuts the start folder's path, `startTooltip` gives the whole one to the `Tree`'s `labelTooltip`. The device switch to the whole tree is `useTreeFolders` (key `draw:tree-folders`, no drawing id in it, so `accountStorage` leaves it per device).

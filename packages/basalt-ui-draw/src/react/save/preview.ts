@@ -3,12 +3,14 @@
 
 import type { ExportSceneData } from '@excalidraw/excalidraw/scene/export'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
-import type { DrawingId, Rev } from '../../core/index.js'
+import type { DrawingId, PreviewFormat, Rev } from '../../core/index.js'
 import { isDefaultPage, storedAppState } from '../theme/page.js'
 import { runExportTransforms } from '../canvas/extensions.js'
 import type { ExportScene } from '../canvas/extensions.js'
 import type { Engine } from '../canvas/engine.js'
 import type { PreviewStore } from '../DrawProvider.js'
+
+export type { PreviewFormat }
 
 /** The long side of a preview in pixels. */
 export const PREVIEW_SIZE = 640
@@ -19,8 +21,6 @@ export const PREVIEW_SIZE = 640
  * shown on. A host stores the format with the image; one that has none stored is format 1.
  */
 export const PREVIEW_FORMAT = 2
-
-export type PreviewFormat = 1 | 2
 
 /** What the preview needs of the editor module. */
 export type PreviewEngine = Pick<Engine, 'exportScene'>

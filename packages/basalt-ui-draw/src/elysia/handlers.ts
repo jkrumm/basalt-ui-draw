@@ -10,6 +10,7 @@ import {
 } from '../core/index.js'
 import type {
   DrawingProblem,
+  PreviewFormat,
   PreviewStore,
   PreviewType,
   Workspace,
@@ -247,20 +248,29 @@ function store(previews: PreviewStore | undefined): PreviewStore {
   return previews
 }
 
-/** `PUT /preview?id&scene` with an `image/png` or `image/svg+xml` body up to 2 MiB: 204. */
+/** The `format` of the query; absent means 1. */
+function previewFormat(url: URL): PreviewFormat {
+  const value = url.searchParams.get('format')
+  if (value === null || value === '1') return 1
+  if (value === '2') return 2
+  throw refuse(400, 'bad_request', 'format is 1 or 2')
+}
+
+/** `PUT /preview?id&scene&format` with an `image/png` or `image/svg+xml` body up to 2 MiB: 204. */
 export const putPreview: Handler = guarded(async ({ previews, request, url }) => {
   const { id, scene } = previewKey(url)
+  const format = previewFormat(url)
   const target = store(previews)
   const type = (request.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase()
   const known = PREVIEW_TYPES.find((candidate) => candidate === type)
   if (known === undefined) {
     throw refuse(415, 'unsupported_media_type', `a preview is one of ${PREVIEW_TYPES.join(', ')}`)
   }
-  await target.put(id, scene, known, await readBody(request, MAX_PREVIEW_BYTES))
+  await target.put(id, scene, known, await readBody(request, MAX_PREVIEW_BYTES), format)
   return noContent()
 })
 
-/** `GET /preview?id&scene`: the image, 404 when there is none for that scene. */
+/** `GET /preview?id&scene`: the image with its `x-preview-format`, 404 when there is none for that scene. */
 export const getPreview: Handler = guarded(async ({ previews, url }) => {
   const { id, scene } = previewKey(url)
   const found = await store(previews).get(id, scene)
@@ -270,6 +280,7 @@ export const getPreview: Handler = guarded(async ({ previews, url }) => {
   return new Response(new Uint8Array(found.bytes), {
     headers: {
       'content-type': type,
+      'x-preview-format': String(found.format ?? 1),
       'x-content-type-options': 'nosniff',
       'content-security-policy': PREVIEW_CSP,
     },

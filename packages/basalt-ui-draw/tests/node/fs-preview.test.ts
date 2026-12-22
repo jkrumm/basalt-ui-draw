@@ -135,3 +135,30 @@ describe('the file preview store', () => {
     }
   })
 })
+
+describe('the format of a preview', () => {
+  test('a scene keeps one file, named by its format', async () => {
+    const stateDir = await folder()
+    const store = createFsPreviewStore({ stateDir })
+    const files = () => readdir(join(stateDir, 'previews'))
+
+    await store.put(ID, scene(1), 'image/png', PNG, 2)
+    expect(await files()).toEqual([`${scene(1)}.f2.png`])
+    expect((await store.get(ID, scene(1)))?.format).toBe(2)
+
+    await store.put(ID, scene(1), 'image/png', PNG)
+    expect(await files()).toEqual([`${scene(1)}.png`])
+    expect((await store.get(ID, scene(1)))?.format).toBeUndefined()
+  })
+
+  test('prune counts both names', async () => {
+    const stateDir = await folder()
+    const store = createFsPreviewStore({ stateDir, keep: 1 })
+
+    await store.put(ID, scene(1), 'image/png', PNG, 2)
+    await store.put(ID, scene(2), 'image/png', PNG)
+    expect(await readdir(join(stateDir, 'previews'))).toEqual([`${scene(2)}.png`])
+    await store.put(ID, scene(3), 'image/png', PNG, 2)
+    expect(await readdir(join(stateDir, 'previews'))).toEqual([`${scene(3)}.f2.png`])
+  })
+})

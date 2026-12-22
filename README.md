@@ -61,7 +61,7 @@ export function Drawing() {
 
 Run the app and open the page that renders `<Drawing />`. `DrawCanvas` is the editor alone and stores nothing; `DrawDocument` loads and saves a drawing the workspace holds.
 
-`DrawHome` is the page of all drawings. Two optional seams of `DrawProvider` fill its cards and table: `previews` (a thumbnail per drawing and rev) and `details` (`get(id, rev)` answering `{ elements, summary? }`, where a host's server may write the summary); without one, that part is left out. `<DrawHome toolbar="none" />` leaves the filter, sort, view switch and New drawing to the host, which draws them from `useDrawHomeControls()`.
+`DrawHome` is the page of all drawings. Two optional seams of `DrawProvider` fill its cards and table: `previews` (a thumbnail per drawing and rev) and `details` (`get(id, rev)` answering `{ elements, summary? }`, where a host's server may write the summary); without one, that part is left out. `<DrawHome toolbar="none" />` leaves the filter, sort, view switch and New drawing to the host, which draws them from `useDrawHomeControls()`. For a server with the preview routes, `withHttpPreviews(workspace, options)` from `basalt-ui-draw/http` returns the workspace to use and its `previews`.
 
 ### Hosted
 

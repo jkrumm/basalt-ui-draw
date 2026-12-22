@@ -1,4 +1,4 @@
-// The previews of a workspace, kept in the state folder as `previews/<scene>.png` or `previews/<scene>.svg`. The key
+// The previews of a workspace, kept in the state folder as `previews/<scene>.png` or `previews/<scene>.svg` (format 2: `<scene>.f2.png|svg`). The key
 // is the scene hash alone: a move or a rename keeps the picture, and two drawings of the same scene share one. The
 // newest `keep` files stay; an old preview is cheap to make again, so nothing tracks which drawing owns which.
 
@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PREVIEW_TYPES, assertDrawingId } from '../core/index.js'
-import type { Preview, PreviewStore, PreviewType } from '../core/index.js'
+import type { Preview, PreviewFormat, PreviewStore, PreviewType } from '../core/index.js'
 
 export interface FsPreviewStoreOptions {
   /** The state folder of the workspace; see `resolveStateDir`. */
@@ -17,10 +17,19 @@ export interface FsPreviewStoreOptions {
 
 const DEFAULT_KEEP = 1000
 const SCENE_RE = /^[0-9a-f]{14}$/
-const FILE_RE = /^([0-9a-f]{14})\.(png|svg)$/
+const FILE_RE = /^([0-9a-f]{14})(\.f2)?\.(png|svg)$/
 
 const EXTENSION: Record<PreviewType, 'png' | 'svg'> = { 'image/png': 'png', 'image/svg+xml': 'svg' }
 const TYPE: Record<'png' | 'svg', PreviewType> = { png: 'image/png', svg: 'image/svg+xml' }
+
+/** Every name a scene's preview can have. A scene keeps one of them. */
+const VARIANTS = ([2, 1] as const).flatMap((format) =>
+  (['png', 'svg'] as const).map((extension) => ({ format, extension })),
+)
+
+function fileName(scene: string, format: PreviewFormat, extension: 'png' | 'svg'): string {
+  return `${scene}${format === 2 ? '.f2' : ''}.${extension}`
+}
 
 function code(error: unknown): unknown {
   return (error as { code?: unknown }).code
@@ -39,10 +48,14 @@ export function createFsPreviewStore(options: FsPreviewStoreOptions): PreviewSto
   const get = async (id: string, scene: string): Promise<Preview | null> => {
     assertDrawingId(id)
     if (!SCENE_RE.test(scene)) return null
-    for (const extension of ['png', 'svg'] as const) {
+    for (const { format, extension } of VARIANTS) {
       try {
-        const bytes = await readFile(join(dir, `${scene}.${extension}`))
-        return { type: TYPE[extension], bytes: Uint8Array.from(bytes) }
+        const bytes = await readFile(join(dir, fileName(scene, format, extension)))
+        return {
+          type: TYPE[extension],
+          bytes: Uint8Array.from(bytes),
+          ...(format === 2 && { format }),
+        }
       } catch (error) {
         if (!isMissing(error)) throw error
       }
@@ -81,6 +94,7 @@ export function createFsPreviewStore(options: FsPreviewStoreOptions): PreviewSto
     scene: string,
     type: PreviewType,
     bytes: Uint8Array,
+    format: PreviewFormat = 1,
   ): Promise<void> => {
     assertDrawingId(id)
     if (!SCENE_RE.test(scene)) throw new TypeError(`${JSON.stringify(scene)} is not a scene hash`)
@@ -88,7 +102,7 @@ export function createFsPreviewStore(options: FsPreviewStoreOptions): PreviewSto
       throw new TypeError(`${JSON.stringify(type)} is not a preview type`)
     await mkdir(dir, { recursive: true })
     const extension = EXTENSION[type]
-    const name = `${scene}.${extension}`
+    const name = fileName(scene, format, extension)
     const temp = join(dir, `.${name}.${randomBytes(6).toString('hex')}.tmp`)
     try {
       const handle = await open(temp, 'wx')
@@ -103,8 +117,12 @@ export function createFsPreviewStore(options: FsPreviewStoreOptions): PreviewSto
       await rm(temp, { force: true })
       throw error
     }
-    // One scene has one picture: the other type's file would otherwise win or lose by lookup order.
-    await rm(join(dir, `${scene}.${extension === 'png' ? 'svg' : 'png'}`), { force: true })
+    // One scene has one picture: another name's file would otherwise win or lose by lookup order.
+    await Promise.all(
+      VARIANTS.map((variant) => fileName(scene, variant.format, variant.extension))
+        .filter((other) => other !== name)
+        .map((other) => rm(join(dir, other), { force: true })),
+    )
     await prune(name)
   }
 

@@ -236,6 +236,20 @@ describe('previews', () => {
     expect((await problemOf(missing))['type']).toBe('not_found')
   })
 
+  test('the GET answers the format of the PUT, 1 without one, and another value is 400', async () => {
+    const { call } = setup()
+    const path = '/preview?id=a.excalidraw&scene=00ab12cd34ef56'
+    const put = (query: string) =>
+      call('PUT', `${path}${query}`, svg, { 'content-type': 'image/svg+xml' })
+    const format = async () => (await call('GET', path)).headers.get('x-preview-format')
+
+    await put('&format=2')
+    expect(await format()).toBe('2')
+    await put('')
+    expect(await format()).toBe('1')
+    expect((await put('&format=3')).status).toBe(400)
+  })
+
   test('a scene that is not the 14-character hash is 400, before the store', async () => {
     const { call } = setup()
 

@@ -1,7 +1,7 @@
 // A preview as the canvas shows its drawing: on the page surface, and in the dark scheme through the editor's own dark
 // filter, so the strokes are light on dark exactly as they are on the canvas. A preview of the first format has the
 // page painted into the image (white): it is drawn as it is, on a white box, in both schemes. The home page's card and
-// table and the revision panel all draw a preview through this part.
+// table and the revision panel all draw a preview through this part. Spans only, so it may sit inside a paragraph.
 
 import { useResolvedTokens } from 'basalt-ui'
 import { cn, vars } from 'basalt-ui/core/cn'
@@ -28,7 +28,7 @@ export function PreviewImage(props: PreviewImageProps): ReactElement {
   const dark = useResolvedTokens()?.scheme === 'dark'
   const transparent = format >= 2
   return (
-    <div
+    <span
       className={cn(
         'flex items-center justify-center overflow-hidden rounded-ctrl border border-border',
         transparent ? 'bg-surface' : 'bg-(--preview-page)',
@@ -47,6 +47,6 @@ export function PreviewImage(props: PreviewImageProps): ReactElement {
         )}
         style={vars({ '--preview-filter': DARK_FILTER })}
       />
-    </div>
+    </span>
   )
 }
