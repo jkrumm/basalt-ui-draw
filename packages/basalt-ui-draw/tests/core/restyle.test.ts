@@ -221,4 +221,18 @@ describe('restyleElements', () => {
     const [out] = restyleElements([shape('s', { strokeColor: '#1E1E1E' })], 'clean').elements
     expect(out?.['strokeColor']).toBe(CLEAN_STROKE)
   })
+
+  test('a free text with a fixed width keeps its width; its height follows the font', () => {
+    const fixed = text('t', {
+      width: 573,
+      height: 999,
+      text: 'a'.repeat(56),
+      autoResize: false,
+      fontFamily: 6,
+    })
+    const [out] = restyleElements([fixed], 'hand-drawn').elements
+    expect(out?.['width']).toBe(573)
+    expect(out?.['fontFamily']).toBe(LOOKS['hand-drawn'].fontFamily)
+    expect(out?.['height']).toBe(25)
+  })
 })

@@ -137,13 +137,19 @@ export function restyleElements(
     )
     const containerId = element['containerId']
     const container = typeof containerId === 'string' ? byId.get(containerId) : undefined
+    // a text the user sized by hand (autoResize false) keeps its width; only its height follows the font
+    const fixedWidth = element['autoResize'] === false
     if (container === undefined || container.isDeleted) {
       // a free text keeps its top-left corner
-      set(element, size)
+      set(element, fixedWidth ? { height: size.height } : size)
       continue
     }
     const roomWide = container.width - 2 * LABEL_PADDING
-    const width = roomWide > 0 ? Math.min(size.width, roomWide) : size.width
+    const width = fixedWidth
+      ? numberOr(element['width'], size.width)
+      : roomWide > 0
+        ? Math.min(size.width, roomWide)
+        : size.width
     let box = container
     if (!LINEAR.has(container.type)) {
       const needed = round2(size.height + 2 * LABEL_PADDING)
