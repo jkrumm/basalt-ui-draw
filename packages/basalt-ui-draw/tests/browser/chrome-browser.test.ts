@@ -1,53 +1,25 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { Browser, Page } from 'playwright-core'
 import { drawPalette } from '../../src/react/theme/palette.js'
 import { WAIT_MS } from '../setup/budget'
+import { buildCanvasHost } from './canvas-host.js'
 import { launchChrome } from './chrome.js'
 
 // Builds fixtures/canvas-host with its fonts copied, serves it, and checks in headless Chrome that the chrome is
 // basalt's: the main menu holds exactly the kept items, the welcome screen shows while the drawing is empty, the
 // three slots show what a host passes, the toolbar sets the editor's tool and the panel restyles what is selected.
 
-const PACKAGE_DIR = resolve(import.meta.dir, '../..')
-const FIXTURE = join(PACKAGE_DIR, 'fixtures/canvas-host')
-
 let outDir: string
 let origin: string
 let server: ReturnType<typeof Bun.serve>
 let browser: Browser
 
-async function run(cmd: string[], cwd: string): Promise<void> {
-  const proc = Bun.spawn(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' })
-  const [code, out, err] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ])
-  if (code !== 0) throw new Error(`${cmd.join(' ')} failed (${code})\n${out}\n${err}`)
-}
-
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), 'chrome-host-'))
-  await run(
-    [
-      'bun',
-      join(PACKAGE_DIR, 'node_modules/vite/bin/vite.js'),
-      'build',
-      '--outDir',
-      outDir,
-      '--emptyOutDir',
-      // The files of this folder build the same fixtures at once, each into its own folder.
-      '--bypass-lock',
-    ],
-    FIXTURE,
-  )
-  await run(
-    ['bun', join(PACKAGE_DIR, 'scripts/copy-fonts.mjs'), join(outDir, 'draw-assets')],
-    PACKAGE_DIR,
-  )
+  await buildCanvasHost(outDir)
   server = Bun.serve({
     port: 0,
     async fetch(req) {

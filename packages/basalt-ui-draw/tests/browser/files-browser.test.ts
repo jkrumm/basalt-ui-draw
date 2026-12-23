@@ -3,13 +3,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Browser, BrowserContext, Page } from 'playwright-core'
+import { buildCanvasHost } from './canvas-host.js'
 import { launchChrome } from './chrome.js'
 
 // Builds fixtures/canvas-host and drives its files page in headless Chrome: a dropped drawing leaves the open scene
 // alone, a pasted image is stored at 1600 px, and the export dialog writes its three formats.
 
 const PACKAGE_DIR = resolve(import.meta.dir, '../..')
-const FIXTURE = join(PACKAGE_DIR, 'fixtures/canvas-host')
 const DRAWING = readFileSync(join(PACKAGE_DIR, 'tests/fixtures/flow.excalidraw'), 'utf8')
 
 let outDir: string
@@ -18,28 +18,9 @@ let server: ReturnType<typeof Bun.serve>
 let browser: Browser
 let context: BrowserContext
 
-async function run(cmd: string[], cwd: string): Promise<void> {
-  const proc = Bun.spawn(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' })
-  const [code, out, err] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ])
-  if (code !== 0) throw new Error(`${cmd.join(' ')} failed (${code})\n${out}\n${err}`)
-}
-
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), 'files-host-'))
-  const vite = join(PACKAGE_DIR, 'node_modules/vite/bin/vite.js')
-  await run(
-    // The files of this folder build the same fixtures at once, each into its own folder.
-    ['bun', vite, 'build', '--outDir', outDir, '--emptyOutDir', '--bypass-lock'],
-    FIXTURE,
-  )
-  await run(
-    ['bun', join(PACKAGE_DIR, 'scripts/copy-fonts.mjs'), join(outDir, 'draw-assets')],
-    PACKAGE_DIR,
-  )
+  await buildCanvasHost(outDir)
   server = Bun.serve({
     port: 0,
     async fetch(req) {
