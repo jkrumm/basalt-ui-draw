@@ -184,11 +184,6 @@ const doc = (text?: string): DrawingFile => ({
 let workspace: Workspace
 const ui = () => within(document.body)
 
-const settle = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
-}
-
 /** The px of a width query's bound, in `px` or `em` (16 px each, as basalt-ui writes them). */
 function bound(query: string, edge: 'max' | 'min'): number | undefined {
   const found = new RegExp(`${edge}-width: ([\\d.]+)(px|em)`).exec(query)
@@ -310,8 +305,9 @@ describe('the web app', () => {
   describe('/', () => {
     test('has one New drawing button, one search field and the controls in the page bar', async () => {
       mountRoute({ path: '/', page: () => <HomePage view="all" /> })
-      await settle()
-      const main = within(ui().getByRole('main'))
+      // the cards are the last to arrive: wait for one before reading the page
+      const main = within(await ui().findByRole('main'))
+      await main.findAllByText('plan')
       expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
       // the rail's search sits outside the main region. The bar draws its one field twice, one per width (the
       // second in the line under the bar below the wide tier); either way the page holds one text field
@@ -330,8 +326,8 @@ describe('the web app', () => {
 
     test("filters the drawings by the bar's field and keeps one New drawing button", async () => {
       mountRoute({ path: '/', page: () => <HomePage view="all" /> })
-      await settle()
-      const main = within(ui().getByRole('main'))
+      const main = within(await ui().findByRole('main'))
+      await main.findAllByText('plan')
       const box = main.getAllByRole('searchbox')[0]!
       await act(async () => box.focus())
       await act(async () => {
@@ -347,9 +343,8 @@ describe('the web app', () => {
       await workspace.trash('plan.excalidraw')
       await workspace.trash('sketch.excalidraw')
       mountRoute({ path: '/', page: () => <HomePage view="all" /> })
-      await settle()
-      const main = within(ui().getByRole('main'))
-      expect(main.getByText('No drawings yet')).toBeTruthy()
+      const main = within(await ui().findByRole('main'))
+      expect(await main.findByText('No drawings yet')).toBeTruthy()
       expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
     })
 
@@ -368,9 +363,8 @@ describe('the web app', () => {
       await workspace.trash('plan.excalidraw')
       await workspace.trash('sketch.excalidraw')
       mountRoute({ path: '/', page: () => <HomePage view={view} /> })
-      await settle()
-      const main = within(ui().getByRole('main'))
-      expect(main.getByText('No drawings yet')).toBeTruthy()
+      const main = within(await ui().findByRole('main'))
+      expect(await main.findByText('No drawings yet')).toBeTruthy()
       expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
     },
   )
@@ -393,8 +387,8 @@ describe('the web app', () => {
   describe('/d/<id>', () => {
     test("the open drawing's name is in the tab strip and nowhere else in the main region", async () => {
       mountPage()
-      await settle()
-      const main = within(ui().getByRole('main'))
+      const main = within(await ui().findByRole('main'))
+      await main.findByRole('tab', { name: /plan/ })
       expect(main.getAllByText('plan')).toHaveLength(1)
       expect(main.getByRole('tab', { name: /plan/ })).toBeTruthy()
       // one page bar: History and Move to trash, then the tab strip
@@ -405,8 +399,9 @@ describe('the web app', () => {
 
     test('shows the tab strip, History, and the Settings, Templates and Export entries', async () => {
       mountPage()
-      await settle()
-      expect(ui().getByRole('tab', { name: /plan/ })).toBeTruthy()
+      // the editor and the tab strip load apart from each other: wait for both
+      await ui().findByLabelText('Drawing tools')
+      expect(await ui().findByRole('tab', { name: /plan/ })).toBeTruthy()
       expect(ui().getByRole('button', { name: 'History' })).toBeTruthy()
       expect(ui().getByRole('menuitem', { name: 'Canvas settings' })).toBeTruthy()
       expect(ui().getByRole('button', { name: /Templates/ })).toBeTruthy()
@@ -419,12 +414,10 @@ describe('the web app', () => {
     test('on a phone it opens in view mode: an Edit button and no tools', async () => {
       screenOf(390)
       mountPage()
-      await settle()
-      expect(ui().getByRole('button', { name: 'Edit' })).toBeTruthy()
+      const edit = await ui().findByRole('button', { name: 'Edit' })
       expect(ui().queryByLabelText('Drawing tools')).toBeNull()
-      fireEvent.click(ui().getByRole('button', { name: 'Edit' }))
-      await settle()
-      expect(ui().getByLabelText('Drawing tools')).toBeTruthy()
+      fireEvent.click(edit)
+      expect(await ui().findByLabelText('Drawing tools')).toBeTruthy()
     })
   })
 
