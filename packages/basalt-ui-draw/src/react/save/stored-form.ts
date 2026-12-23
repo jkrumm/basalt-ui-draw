@@ -26,14 +26,18 @@ const isEmpty = (value: unknown): boolean =>
   value === undefined || value === null || (Array.isArray(value) && value.length === 0)
 
 /**
- * Whether `merged` says nothing new: the editor raises the version of every element of a file without `index` as it
- * loads it, so a moved version alone is no edit.
+ * Whether the editor only added the `index` the stored element lacks: it does that as it loads such a file and raises
+ * the version with it, which is no edit. Anywhere else a raised version is stored, or a later patch from
+ * the stored one would lose the merge against the editor that holds the higher.
  */
-function sameContent(before: DrawingElement, merged: DrawingElement): boolean {
-  return Object.keys(merged).every((key) => {
-    if (BOOKKEEPING.has(key) || (key === 'index' && !('index' in before))) return true
-    return JSON.stringify(merged[key]) === JSON.stringify(before[key])
-  })
+function loadedOnly(before: DrawingElement, merged: DrawingElement): boolean {
+  if ('index' in before || !('index' in merged)) return false
+  return Object.keys(merged).every(
+    (key) =>
+      BOOKKEEPING.has(key) ||
+      key === 'index' ||
+      JSON.stringify(merged[key]) === JSON.stringify(before[key]),
+  )
 }
 
 /** A changed element: the stored keys in their order with the editor's values; its new keys follow. */
@@ -64,7 +68,7 @@ function elementsOf(
     if (before.version === element.version && before.versionNonce === element.versionNonce)
       return before
     const merged = changedElement(before, element)
-    return sameContent(before, merged) ? before : merged
+    return loadedOnly(before, merged) ? before : merged
   })
   const held = new Set(next.map((element) => element.id))
   let previous: string | undefined
@@ -106,7 +110,7 @@ function filesOf(stored: DrawingFile, next: DrawingFile): DrawingFile['files'] {
 /**
  * `next`, the document the editor serialised, written in the form of `stored`, the one it replaces: its top-level
  * keys and their order, its `source`, its `appState` but for what a person can change, every element whose
- * content did not change exactly as it was, and a changed one without new empty fields.
+ * `version` and `versionNonce` did not move exactly as it was, and a changed one without new empty fields.
  */
 export function keepStoredForm(stored: DrawingFile, next: DrawingFile): DrawingFile {
   const out: DrawingFile = { ...stored, elements: elementsOf(stored.elements, next.elements) }

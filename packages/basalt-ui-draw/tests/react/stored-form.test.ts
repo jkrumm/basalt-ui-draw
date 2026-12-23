@@ -41,8 +41,17 @@ describe('a save keeps the stored form', () => {
   })
 
   test('a version raised on load alone is no edit', () => {
-    const next = written(restored('a', { version: 2, index: 'a0' }), text({ version: 2 }))
+    const next = written(
+      restored('a', { version: 2, index: 'a0' }),
+      text({ version: 2, index: 'a1' }),
+    )
     expect(serialiseDrawing(keepStoredForm(stored, next))).toBe(serialiseDrawing(stored))
+  })
+
+  test('a raised version is stored where the file has an index', () => {
+    const before = { ...stored, elements: [el('a', { index: 'a0' })] }
+    const next = written(restored('a', { index: 'a0', version: 3 }))
+    expect(keepStoredForm(before, next).elements[0]?.version).toBe(3)
   })
 
   test('a changed element keeps unknown fields and gains no empty one', () => {
