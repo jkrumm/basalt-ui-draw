@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "`check` and `mermaid` now wait up to 90 seconds for the browser to start and render, instead of 30. On a busy machine the first run no longer fails."
+time: 2026-12-23T20:00:00.000000+01:00

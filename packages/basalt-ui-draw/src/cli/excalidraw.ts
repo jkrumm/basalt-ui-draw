@@ -12,6 +12,8 @@ export const NO_BROWSER =
   'a Chrome, Edge or Firefox is needed: install one or set EXCALIDRAW_BROWSER_PATH'
 
 const TIMEOUT = 120_000
+/** The CLI's own deadline for browser start and render: its 30 s default is too short for a cold start on a busy host. */
+const BROWSER_TIMEOUT = 90_000
 
 /**
  * The CLI started with the optional peers of `render`, `check` and `mermaid`, which `bunx` does not install
@@ -45,7 +47,7 @@ export async function runExcalidraw(args: string[], retry: string): Promise<Ran>
   return new Promise((done, fail) => {
     execFile(
       node,
-      [bin, ...args],
+      [bin, ...args, '--timeout', String(BROWSER_TIMEOUT)],
       { env, timeout: TIMEOUT, maxBuffer: 32 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error === null) return done({ exit: 0, stdout, stderr })

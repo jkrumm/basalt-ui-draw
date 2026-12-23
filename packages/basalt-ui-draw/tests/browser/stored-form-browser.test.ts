@@ -133,8 +133,8 @@ describe('a drawing another writer made', () => {
     await xAt(page, 'box', 202)
     await page.keyboard.press('ControlOrMeta+z')
     await xAt(page, 'box', 200)
-    // a plain expect, so a failure prints the label's x the page actually holds
-    expect(await settledLabelX(page)).toBe(before)
+    // Undo centres a bound label again with this host's text metrics, so not exactly the stored x
+    expect(Math.abs((await settledLabelX(page)) - before)).toBeLessThan(1)
     expect(errors).toEqual([])
     await page.close()
   }, 90_000)

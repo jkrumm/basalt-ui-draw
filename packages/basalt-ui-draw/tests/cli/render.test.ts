@@ -160,6 +160,8 @@ describe('an arrow with no length', () => {
       )
       const result = folder.run(['check', 'short.excalidraw'])
 
+      // first, so a browser that failed says why
+      expect(result.stderr).toBe('')
       expect(result.exit).toBe(1)
       expect(result.stdout).toStartWith('short.excalidraw:ar1: zero_length_arrow: ')
     },
