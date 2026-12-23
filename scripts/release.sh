@@ -85,9 +85,9 @@ confirm() {
   [ "$typed" = "$1" ] || die "not confirmed: nothing was released"
 }
 
-# publish_readme <version>: master's README names the release. Runs in the repository, after the registry serves the
-# version, from a throwaway worktree of origin/master (never the local tree); a push the remote refused because master
-# moved is fetched and tried again. Nothing to commit when the README already names the version.
+# publish_readme <version>: master's README names the release. Runs in the repository, after the publish run
+# succeeded, from a throwaway worktree of origin/master (never the local tree); a push the remote refused because
+# master moved is fetched and tried again. Nothing to commit when the README already names the version.
 publish_readme() {
   local version="$1" dir attempt rc=1
   dir=$(mktemp -d)

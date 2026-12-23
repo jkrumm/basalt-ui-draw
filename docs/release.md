@@ -41,9 +41,9 @@ A lead without one, and a release without a lead, keep the bare heading and the 
 
 ## README
 
-The README's docker line runs the released version. Once npm serves the version, `make release` commits
-`docs: the README runs <version>` to master (`scripts/readme-release.ts`, a push from your machine, so `check` runs on
-it), and `release-pack.sh` stamps the README copy that goes into the tarball. If the push fails, `make release` says so:
+The README's docker line runs the released version. Once the publish run has succeeded (npm serves the version, or is still propagating it: exit 3), `make release`
+commits `docs: the README runs <version>` to master (`scripts/readme-release.ts`, a push from your machine, so `check`
+runs on it), and `release-pack.sh` stamps the README copy that goes into the tarball. If the push fails, `make release` says so:
 run `bun scripts/readme-release.ts <version>` and commit it.
 
 ## Container image
