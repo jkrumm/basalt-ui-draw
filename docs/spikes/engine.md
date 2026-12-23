@@ -1,6 +1,6 @@
 # Spike: engine
 
-Which Excalidraw build does the package pin, and what do its parts have to own? One app in `spikes/engine/` (Vite 8, React 19, Tailwind 4 through `@tailwindcss/vite`, `basalt-ui` 3.48.0; the results were measured on 3.35.0) runs the same source against three builds and writes `spikes/engine/results/<version>.json` for each. Outside the workspaces and outside `make check`; the dependency is not added to `packages/basalt-ui-draw` here.
+Which Excalidraw build does the package pin, and what do its parts have to own? One app in `spikes/engine/` (Vite 8, React 19, Tailwind 4 through `@tailwindcss/vite`, `basalt-ui` 3.49.0; the results were measured on 3.35.0) runs the same source against three builds and writes `spikes/engine/results/<version>.json` for each. Outside the workspaces and outside `make check`; the dependency is not added to `packages/basalt-ui-draw` here.
 
 Versions, chosen by the rule of the plan row on 2026-12-19: Bun's release-age cooldown refuses anything younger than 3 days, so the newest `next` build, 0.18.0-6917251 (published 2026-12-17), is not installable before 2026-12-20 and is not measured.
 
