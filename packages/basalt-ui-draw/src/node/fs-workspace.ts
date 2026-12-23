@@ -5,7 +5,7 @@
 // `history` lists the snapshots and, in a git work tree, the commits (history-git.ts).
 
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import {
@@ -92,6 +92,19 @@ function isMissing(error: unknown): boolean {
   return code(error) === 'ENOENT' || code(error) === 'ENOTDIR'
 }
 
+/** Whether the real location of `path` is the root or inside it. A path that does not exist is inside: there is nothing to refuse. */
+function isInside(root: string, path: string): boolean {
+  let real: string
+  try {
+    real = realpathSync(path)
+  } catch (error) {
+    if (isMissing(error)) return true
+    throw error
+  }
+  const realRoot = realpathSync(root)
+  return real === realRoot || real.startsWith(realRoot + sep)
+}
+
 function iso(ms: number): string {
   return new Date(ms).toISOString()
 }
@@ -131,12 +144,15 @@ async function fromBytes(bytes: Buffer, at: number): Promise<Loaded> {
 }
 
 /** A watch's baseline: the file read now, synchronously, so a write made later can never be part of it. */
-function baselineOf(path: string): () => Promise<Rev | null> {
+function baselineOf(root: string, path: string): () => Promise<Rev | null> {
   let bytes: Buffer | null = null
   let failure: unknown = null
   try {
-    const info = statSync(path, { throwIfNoEntry: false })
-    bytes = info?.isFile() ? readFileSync(path) : null
+    // A file whose real location leaves the root is no drawing of the store, as read refuses it.
+    if (isInside(root, path)) {
+      const info = statSync(path, { throwIfNoEntry: false })
+      bytes = info?.isFile() ? readFileSync(path) : null
+    }
   } catch (error) {
     if (!isMissing(error)) failure = error
   }
@@ -234,7 +250,8 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     const hub = createWatchHub({
       root,
       pathOf: (id) => join(root, ...id.split('/')),
-      revOf: async (path) => (await load(path))?.rev ?? null,
+      // A path whose real location leaves the root has no rev here, as read refuses it.
+      revOf: async (path) => (isInside(root, path) ? ((await load(path))?.rev ?? null) : null),
     })
     return {
       root,
@@ -521,7 +538,7 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     let stop: (() => void) | null = null
     let cancelled = false
     // The baseline is read now, before the store is set up, so a write right after `watch` is a change.
-    const baseline = baselineOf(join(options.root, ...id.split('/')))
+    const baseline = baselineOf(options.root, join(options.root, ...id.split('/')))
     const attach = (hub: Context['hub']): void => {
       if (!cancelled) stop = hub.watch(id, onChange, baseline)
     }

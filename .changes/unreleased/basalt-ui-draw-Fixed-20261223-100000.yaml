@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: '`watch` no longer reports a drawing whose file is a symlink to a file outside the root. `read` already refuses that path, so `watch` delivers no change for it either.'
+time: 2026-12-23T10:00:00+01:00

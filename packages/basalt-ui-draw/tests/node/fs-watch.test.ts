@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
-import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { revOf, serialiseDrawing } from '../../src/core/index.ts'
@@ -164,6 +164,32 @@ test('a write right after watch is reported, every time', async () => {
     stop()
     expect(seen.some((change) => change.rev === rev)).toBe(true)
   }
+})
+
+test('a symlink under the root to a file outside it reports no change, and read refuses it too', async () => {
+  const { root, workspace } = await setup()
+  const outside = await mkdtemp(join(tmpdir(), 'draw-watch-outside-'))
+  cleanups.push(async () => {
+    await rm(outside, { recursive: true, force: true })
+  })
+  const outsideFile = join(outside, 'secret.excalidraw')
+  await writeFile(outsideFile, serialiseDrawing(drawing('outside before')))
+  const id = 'linked.excalidraw'
+  await symlink(outsideFile, join(root, id))
+  await expect(workspace.read(id)).rejects.toMatchObject({ code: 'invalid-id' })
+
+  const seen: Change[] = []
+  const stop = workspace.watch(id, (change) => seen.push(change))
+  await sleep(300)
+  await writeFile(outsideFile, serialiseDrawing(drawing('outside after')))
+  // Recreating the link is an event under its own name in the root, which the hub reads and compares.
+  await rm(join(root, id))
+  await symlink(outsideFile, join(root, id))
+  // Past the 30 ms debounce and the 500 ms arming check, so a change would have been delivered by now.
+  await sleep(1000)
+  stop()
+
+  expect(seen).toEqual([])
 })
 
 test('a folder under a drawing id is no baseline and no change, and a file written in its place is reported', async () => {
