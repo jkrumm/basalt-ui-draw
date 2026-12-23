@@ -11,6 +11,7 @@ const Files = lazy(() => import('./files.tsx'))
 const History = lazy(() => import('./history.tsx'))
 
 const Library = lazy(() => import('./library.tsx'))
+const Plugin = lazy(() => import('./plugin.tsx'))
 
 const exposeApi = (api: unknown): void => {
   Object.assign(window, { canvasApi: api })
@@ -94,6 +95,13 @@ function Root() {
     return (
       <Suspense>
         <History />
+      </Suspense>
+    )
+  }
+  if (params.has('plugin')) {
+    return (
+      <Suspense>
+        <Plugin />
       </Suspense>
     )
   }

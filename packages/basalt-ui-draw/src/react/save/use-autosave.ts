@@ -27,6 +27,7 @@ import type { PreviewStore } from '../DrawProvider.js'
 import { useDraw } from '../DrawProvider.js'
 import { storedAppState, storedPageOf } from '../theme/page.js'
 import { storePreview } from './preview.js'
+import { keepStoredForm } from './stored-form.js'
 
 /** The debounce between the last change and its save. */
 export const DEBOUNCE_MS = 1500
@@ -195,6 +196,8 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   let api: SaveApi | null = null
   let latest: Snapshot | null = null
   let baseRev: Rev = initial.rev
+  /** The document `baseRev` names: a save writes over it in its own form (`keepStoredForm`). */
+  let stored = initial.doc
   let savedHash = hashOf(initial.doc.elements, initial.doc.files)
   /** The elements of the revision `baseRev` names, deleted ones left out. */
   let baseIds = visibleIds(initial.doc.elements)
@@ -289,12 +292,14 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     const scene = { ...shown, appState: storedAppState(shown.appState, page) }
     try {
       const engine = await getEngine()
-      const doc = JSON.parse(
+      const written = JSON.parse(
         engine.serializeAsJSON(scene.elements, scene.appState, scene.files, 'local'),
       ) as DrawingFile
+      const doc = keepStoredForm(stored, written)
       const result = await workspace.save(id, doc, baseRev)
       if (result.ok) {
         baseRev = result.rev
+        stored = doc
         savedHash = hash
         baseIds = visibleIds(doc.elements)
         set({ kind: 'saved', at: clock.now() })
@@ -355,6 +360,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     }
     pending = null
     baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
+    stored = other.doc
     baseIds = visibleIds(other.doc.elements)
 
     if (choice === 'theirs') {
@@ -390,6 +396,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     mergeInto(editor, engine, remote, baseIds) // first: a throwing merge must leave the base on what the scene holds
     pending = null
     baseRev = other.rev
+    stored = other.doc
     baseIds = visibleIds(other.doc.elements)
     savedHash = hashOf(remote, other.doc.files)
     if (hashOf(editor.getSceneElementsIncludingDeleted(), editor.getFiles()) === savedHash) {

@@ -14,6 +14,13 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   module as a function (`engine`) and a `Clock`, so `tests/react/save-support.tsx` runs them on a fake API, a fake
   engine and a clock the test moves. A scene is told by `hashOf` (visible elements, files an image uses; `appState` never).
   The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`.
+- **A save keeps the stored form** (`save/stored-form.ts`): the autosaver writes the editor's serialisation over the
+  document its base rev names, so `source`, key order, `appState` and unchanged elements stay as their writer stored
+  them. A version alone is no edit: the editor raises it on load for elements without `index`. A new page setting a
+  person can change is added to `SETTINGS` there, or a save drops the change.
+- **Arrow-key moves** (`canvas/nudge.ts`): the pinned editor records no undo step for them, and `updateScene` captures
+  only elements of a higher version than the live scene. An editor bump that fixes it removes the file;
+  `tests/browser/stored-form-browser.test.ts` holds both.
 - **Opening** (`DrawDocument`): every drawing is fitted on `onInitialize`, before a host's own handler, so a host's
   `setViewport` wins. Until it is open, `onStatus` reports `closed` and `SaveStatus` draws nothing.
 - **The note card**: before changing `src/react/notecard/`, `src/react/NoteCard.tsx` or an export path, Read

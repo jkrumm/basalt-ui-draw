@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Undo now takes back a move made with the arrow keys, which previously recorded no undo step."
+time: 2026-12-23T18:01:00.000000+01:00

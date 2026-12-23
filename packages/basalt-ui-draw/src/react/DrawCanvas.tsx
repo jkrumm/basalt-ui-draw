@@ -14,6 +14,7 @@ import { DrawChrome } from './chrome/DrawChrome.js'
 import { chromeCanvasProps } from './chrome/slots.js'
 import type { DrawChromeProps } from './chrome/slots.js'
 import { enterEditor } from './canvas/isolation.js'
+import { createNudge } from './canvas/nudge.js'
 import { applyLook, look, storesLook } from './theme/look.js'
 import { displayData } from './theme/page.js'
 
@@ -126,6 +127,7 @@ function Editor({
   const { Excalidraw } = engine
   const scheme = useResolvedTokens()?.scheme
   const [value] = useControl(look)
+  const [nudge] = useState(createNudge)
   // Set once the editor loaded its file: a file stores its own current values, and the user's look wins.
   const [loaded, setLoaded] = useState<ExcalidrawImperativeAPI | null>(null)
   // The first application per editor sets the whole look, unless the file stores its own: then its colours stay.
@@ -154,9 +156,16 @@ function Editor({
     },
   )
   return (
-    <Excalidraw {...props}>
-      {chrome !== undefined && <DrawChrome engine={engine} api={loaded} {...chrome} />}
-      {children}
-    </Excalidraw>
+    // no box of its own: it only hears the editor's keys
+    <div
+      className="contents"
+      onKeyDownCapture={(event) => nudge.down(event, loaded)}
+      onKeyUp={(event) => nudge.up(event, engine, loaded)}
+    >
+      <Excalidraw {...props}>
+        {chrome !== undefined && <DrawChrome engine={engine} api={loaded} {...chrome} />}
+        {children}
+      </Excalidraw>
+    </div>
   )
 }

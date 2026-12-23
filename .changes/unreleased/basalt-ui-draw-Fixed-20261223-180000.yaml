@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Saving a drawing you opened now changes only what you edited in the file. Source, key order, unchanged elements and appState stay as stored, except page settings you can change in the editor. A changed element keeps fields the editor does not know, and its rawText follows the text. Previously, a drawing made by the Obsidian plugin was rewritten as a whole."
+time: 2026-12-23T18:00:00.000000+01:00
