@@ -6,6 +6,7 @@ import { DrawHome } from 'basalt-ui-draw/react'
 import type { DrawHomeView } from 'basalt-ui-draw/react'
 import { LayoutGrid, Plus, Rows3, Trash2 } from 'lucide-react'
 import { useHomeBar } from '../lib/home-bar'
+import { AboutLine } from './AboutLine'
 
 const TRASH = navTarget(linkOptions({ to: '/trash' }))
 
@@ -21,6 +22,7 @@ export function HomePage({ view }: { view: DrawHomeView }) {
     <Page>
       {view === 'all' && <HomeBar onOpen={open} />}
       {/* Recent and Favorites have no bar, so an empty vault keeps the button of DrawHome's empty state there */}
+      {view === 'all' && <AboutLine />}
       <DrawHome view={view} toolbar={view === 'all' ? 'none' : 'inline'} onOpen={open} />
     </Page>
   )

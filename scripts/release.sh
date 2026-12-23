@@ -7,6 +7,7 @@
 # exit: 0 done or nothing due, 1 refused or failed, 2 usage,
 #       3 published and the registry still serves the previous version (do not release again)
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REGISTRY_TIMEOUT="${REGISTRY_TIMEOUT:-3600}"
 REGISTRY_INTERVAL="${REGISTRY_INTERVAL:-10}"
 RUN_APPEAR_TIMEOUT=180
@@ -82,6 +83,32 @@ confirm() {
   read -r typed || true
   echo
   [ "$typed" = "$1" ] || die "not confirmed: nothing was released"
+}
+
+# publish_readme <version>: master's README names the release. Runs in the repository, after the registry serves the
+# version, from a throwaway worktree of origin/master (never the local tree); a push the remote refused because master
+# moved is fetched and tried again. Nothing to commit when the README already names the version.
+publish_readme() {
+  local version="$1" dir attempt rc=1
+  dir=$(mktemp -d)
+  for attempt in 1 2 3; do
+    git fetch --quiet origin master || break
+    git worktree add --quiet --detach "$dir/tree" origin/master || break
+    if (
+      cd "$dir/tree"
+      bun "$SCRIPT_DIR/readme-release.ts" "$version" README.md
+      git diff --quiet -- README.md && exit 0
+      git commit --quiet -m "docs: the README runs $version" -- README.md
+      git push --quiet origin HEAD:master
+    ); then
+      rc=0
+      git worktree remove --force "$dir/tree"
+      break
+    fi
+    git worktree remove --force "$dir/tree"
+  done
+  rm -rf "$dir"
+  return "$rc"
 }
 
 # Sourced by its test: the functions above only.
@@ -160,3 +187,4 @@ else
 fi
 follow publish.yml "publish $tag" "$publish_before"
 await_registry "$name" "$version" "$before"
+publish_readme "$version" || echo "release: published, but the README could not be updated: bun scripts/readme-release.ts $version, commit it" >&2

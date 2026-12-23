@@ -36,6 +36,8 @@ cp package.json "$keep"
 # The repo's README, LICENSE and NOTICE are the package's; the copies leave with the script.
 trap 'cat "$keep" >package.json; rm -f "$keep" README.md LICENSE NOTICE' EXIT
 cp "$root/README.md" "$root/LICENSE" "$root/NOTICE" .
+# The tarball's README runs the version it is published as.
+bun "$root/scripts/readme-release.ts" "$version" README.md
 VERSION="$version" NAME="$name" node -e '
   const fs = require("node:fs")
   const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"))

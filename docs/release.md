@@ -39,6 +39,13 @@ A lead may open with `# <title>`, a few words a user would repeat. That line is 
 to the version heading (`## 1.2.0 - 2026-12-02 — <title>`), and the GitHub release is named `v<version> — <title>`.
 A lead without one, and a release without a lead, keep the bare heading and the name `v<version>`.
 
+## README
+
+The README's docker line runs the released version. Once npm serves the version, `make release` commits
+`docs: the README runs <version>` to master (`scripts/readme-release.ts`, a push from your machine, so `check` runs on
+it), and `release-pack.sh` stamps the README copy that goes into the tarball. If the push fails, `make release` says so:
+run `bun scripts/readme-release.ts <version>` and commit it.
+
 ## Container image
 
 `release.yml` also dispatches `image.yml` on the tag, which pushes `ghcr.io/jkrumm/basalt-ui-draw:<version>` and
