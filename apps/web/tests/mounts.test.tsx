@@ -24,6 +24,10 @@ import { useEffect, useRef } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 registerDom()
+// HomePage reads the session, and Better Auth's client reads the page's origin when it is loaded.
+;(window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
+  'https://draw.example.com/',
+)
 
 // happy-dom has no popover API, which the tab's context menu calls
 Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
