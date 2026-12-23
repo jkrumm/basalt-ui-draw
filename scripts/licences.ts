@@ -69,7 +69,9 @@ export function permitted({ licence, name }: { licence: string; name: string }):
 }
 
 export const refused = (closure: readonly Dependency[]): Dependency[] =>
-  closure.filter(({ licence, name }) => licence === undefined || !permitted({ licence, name }))
+  closure.filter(
+    ({ licence, name }) => licence === undefined || !permitted({ licence, name }),
+  )
 
 const readManifest = (dir: string): Manifest =>
   JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as Manifest
