@@ -60,6 +60,22 @@ async function storedXAt(page: Page, id: string, x: number): Promise<void> {
   }
 }
 
+/** The label's x once it stops moving: bound text can settle a frame after its box. */
+async function settledLabelX(page: Page): Promise<number> {
+  let last = (await page.evaluate(
+    `${api}.getSceneElements().find((e) => e.id === 'label').x`,
+  )) as number
+  for (let reads = 0; reads < 20; reads++) {
+    await page.waitForTimeout(100)
+    const now = (await page.evaluate(
+      `${api}.getSceneElements().find((e) => e.id === 'label').x`,
+    )) as number
+    if (now === last) return now
+    last = now
+  }
+  return last
+}
+
 /** The lines of `after` that differ from `before`, element by element, as `id.key`. */
 function changed(before: string, after: string): string[] {
   type Doc = { elements: Record<string, unknown>[] } & Record<string, unknown>
@@ -109,15 +125,15 @@ describe('a drawing another writer made', () => {
 
     // a box and its bound label, the key held for a repeat: still one step
     await page.evaluate(`${api}.updateScene({ appState: { selectedElementIds: { box: true } } })`)
-    const labelX = `${api}.getSceneElements().find((e) => e.id === 'label').x`
-    const before = (await page.evaluate(labelX)) as number
+    const before = await settledLabelX(page)
     await page.keyboard.down('ArrowRight')
     await page.keyboard.down('ArrowRight')
     await page.keyboard.up('ArrowRight')
     await xAt(page, 'box', 202)
     await page.keyboard.press('ControlOrMeta+z')
     await xAt(page, 'box', 200)
-    await xAt(page, 'label', before)
+    // a plain expect, so a failure prints the label's x the page actually holds
+    expect(await settledLabelX(page)).toBe(before)
     expect(errors).toEqual([])
     await page.close()
   }, 90_000)
