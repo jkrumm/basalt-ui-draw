@@ -60,17 +60,18 @@ async function storedXAt(page: Page, id: string, x: number): Promise<void> {
   }
 }
 
-/** The label's x once it stops moving: bound text can settle a frame after its box. */
+/** The label's x once it has settled. A web font that loads late is measured again and the label moves with its
+ * new width, so the fonts are awaited first and the x must hold for three reads in a row. */
 async function settledLabelX(page: Page): Promise<number> {
-  let last = (await page.evaluate(
-    `${api}.getSceneElements().find((e) => e.id === 'label').x`,
-  )) as number
-  for (let reads = 0; reads < 20; reads++) {
+  await page.evaluate('document.fonts.ready.then(() => true)')
+  const read = async (): Promise<number> =>
+    (await page.evaluate(`${api}.getSceneElements().find((e) => e.id === 'label').x`)) as number
+  let last = await read()
+  let stable = 0
+  for (let reads = 0; reads < 40 && stable < 3; reads++) {
     await page.waitForTimeout(100)
-    const now = (await page.evaluate(
-      `${api}.getSceneElements().find((e) => e.id === 'label').x`,
-    )) as number
-    if (now === last) return now
+    const now = await read()
+    stable = now === last ? stable + 1 : 0
     last = now
   }
   return last
