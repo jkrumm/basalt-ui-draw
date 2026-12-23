@@ -235,6 +235,18 @@ test('a save that takes the account past its bytes is refused, and one that shri
   await saved(one.workspace, `d${full - 1}.excalidraw`, drawing('smaller'), base)
 })
 
+test('a preview reads back with the format it was put with, one per scene', async () => {
+  const one = account()
+  const png = new Uint8Array([1, 2, 3])
+  const rev = await saved(one.workspace, 'a.excalidraw', drawing('0'))
+  await one.previews.put('a.excalidraw', rev, 'image/png', png, 2)
+  expect(await one.previews.get('a.excalidraw', rev)).toMatchObject({ format: 2 })
+
+  await one.previews.put('a.excalidraw', rev, 'image/png', png)
+  expect((await one.previews.get('a.excalidraw', rev))?.format).toBeUndefined()
+  expect(await one.keys('previews/')).toHaveLength(1)
+})
+
 test('the save after the last kept revision prunes the first one, with its object and preview', async () => {
   const one = account()
   const png = new Uint8Array([1, 2, 3])

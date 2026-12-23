@@ -3,7 +3,7 @@
  * two account prefixes, so deleting an account is a listing of both.
  */
 import { revOf } from 'basalt-ui-draw/core'
-import type { PreviewType } from 'basalt-ui-draw/core'
+import type { PreviewFormat, PreviewType } from 'basalt-ui-draw/core'
 import { randomBytes } from 'node:crypto'
 import type { ObjectStore } from './object-store.ts'
 
@@ -21,10 +21,14 @@ export const drawingKey = (accountId: string, uid: string) =>
 export const previewFolder = async (accountId: string, id: string) =>
   `${previewsOf(accountId)}${await revOf(id)}/`
 
-export const PREVIEW_EXTENSION: Record<PreviewType, 'png' | 'svg'> = {
+const PREVIEW_EXTENSION: Record<PreviewType, 'png' | 'svg'> = {
   'image/png': 'png',
   'image/svg+xml': 'svg',
 }
+
+/** The end of a preview's key. Format 2 is named in it, so the object store needs no place for the format. */
+export const previewSuffix = (type: PreviewType, format: PreviewFormat) =>
+  `${format === 2 ? '.f2' : ''}.${PREVIEW_EXTENSION[type]}`
 
 /** The rev or scene hash a preview's key was made from. */
 export const previewName = (key: string) => key.slice(key.lastIndexOf('/') + 1).split('.')[0] ?? ''

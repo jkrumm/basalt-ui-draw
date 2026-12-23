@@ -9,7 +9,7 @@ import { Card, CardLink } from 'basalt-ui/ui/card'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from 'basalt-ui/ui/menu'
 import { Tooltip } from 'basalt-ui/ui/tooltip'
 import { Ellipsis, ExternalLink, Pencil, Shapes, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactElement, RefObject } from 'react'
 import { useDraw } from '../draw-context.js'
 import { PreviewImage } from '../preview/PreviewImage.js'
@@ -146,15 +146,23 @@ export function DrawCard(props: DrawCardProps): ReactElement {
         <CardLink href={hrefFor(drawing.id)} label={name} />
         <div className="flex min-w-0 flex-col gap-2">
           <Thumbnail drawing={drawing} now={now} />
-          <span ref={ref} className="line-clamp-2 font-medium break-words">
+          <span ref={ref} className="line-clamp-2 text-md font-medium break-words">
             {name}
           </span>
           {summary !== undefined && (
-            <p className="line-clamp-2 text-sm break-words text-muted-foreground">{summary}</p>
+            <p className="line-clamp-4 text-sm break-words text-muted-foreground">{summary}</p>
           )}
           <div className="flex min-w-0 items-center gap-1">
-            <span className="min-w-0 flex-1 text-xs break-words text-muted-foreground">
-              {facts.join(' · ')}
+            {/* a fact moves to the next line whole; only one wider than the line breaks inside */}
+            <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {facts.map((fact, index) => (
+                <Fragment key={fact}>
+                  {index > 0 && ' '}
+                  <span className="inline-block max-w-full break-words">
+                    {index < facts.length - 1 ? `${fact} ·` : fact}
+                  </span>
+                </Fragment>
+              ))}
             </span>
             {/* above the card's link, which covers everything else */}
             <div className="relative z-1 flex shrink-0 items-center">

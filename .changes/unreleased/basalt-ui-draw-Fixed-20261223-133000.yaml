@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: 'The home page''s cards are easier to read: cards and section titles use two text sizes, summaries show up to four lines, and facts like "7 hr ago" no longer break across lines.'
+time: 2026-12-23T13:30:00+01:00
