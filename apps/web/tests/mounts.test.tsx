@@ -5,7 +5,7 @@ import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import { storage } from '../../../packages/basalt-ui-draw/tests/react/support'
 import { registerDom, unregisterDom } from './setup/dom'
 import { WAIT_MS } from '../../../packages/basalt-ui-draw/tests/setup/budget'
-import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { DrawingFile, Workspace } from 'basalt-ui-draw/core'
 import { fileURLToPath } from 'node:url'
@@ -28,6 +28,18 @@ registerDom()
 ;(window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(
   'https://draw.example.com/',
 )
+
+// The page reads its session from its own origin, which does not resolve here: that origin answers signed out
+const realFetch = globalThis.fetch
+beforeAll(() => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const href = input instanceof Request ? input.url : String(input)
+    if (new URL(href, 'https://draw.example.com/').origin !== 'https://draw.example.com') {
+      return realFetch(input, init)
+    }
+    return Response.json(null, { status: 401 })
+  }) as typeof fetch
+})
 
 // happy-dom has no popover API, which the tab's context menu calls
 Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
@@ -132,6 +144,7 @@ const original = { ...(await import(enginePath)) }
 mock.module(enginePath, () => ({ ...original, loadEngine: async () => engine }))
 afterAll(async () => {
   mock.module(enginePath, () => original)
+  globalThis.fetch = realFetch
   await unregisterDom()
 })
 
