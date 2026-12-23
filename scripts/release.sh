@@ -96,10 +96,11 @@ publish_readme() {
     git worktree add --quiet --detach "$dir/tree" origin/master || break
     if (
       cd "$dir/tree"
-      bun "$SCRIPT_DIR/readme-release.ts" "$version" README.md
+      # In an if-condition errexit is off: every step names its own exit.
+      bun "$SCRIPT_DIR/readme-release.ts" "$version" README.md || exit 1
       git diff --quiet -- README.md && exit 0
-      git commit --quiet -m "docs: the README runs $version" -- README.md
-      git push --quiet origin HEAD:master
+      git commit --quiet -m "docs: the README runs $version" -- README.md || exit 1
+      git push --quiet origin HEAD:master || exit 1
     ); then
       rc=0
       git worktree remove --force "$dir/tree"
@@ -186,5 +187,10 @@ else
   follow release.yml "release $tag" "$release_before"
 fi
 follow publish.yml "publish $tag" "$publish_before"
-await_registry "$name" "$version" "$before"
-publish_readme "$version" || echo "release: published, but the README could not be updated: bun scripts/readme-release.ts $version, commit it" >&2
+registry=0
+await_registry "$name" "$version" "$before" || registry=$?
+# Published, served or still propagating: master's README names the version either way.
+if [ "$registry" = 0 ] || [ "$registry" = 3 ]; then
+  publish_readme "$version" || echo "release: published, but the README could not be updated: bun scripts/readme-release.ts $version, commit it" >&2
+fi
+exit "$registry"

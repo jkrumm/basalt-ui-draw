@@ -58,6 +58,14 @@ describe('publish_readme', () => {
       `source ${resolve(import.meta.dir, 'release.sh')}; SCRIPT_DIR=${clone}; publish_readme ${version}`,
     )
 
+  test('fails when the README names no image, and pushes nothing', () => {
+    const { origin, clone } = setup()
+    writeFileSync(join(clone, 'README.md'), 'nothing\n')
+    sh(clone, 'git commit -qam bare && git push -q origin HEAD:master')
+    expect(() => publish(clone, '0.4.1')).toThrow()
+    expect(sh(origin, 'git rev-list --count master')).toBe('2')
+  })
+
   test('commits the version to master, and does nothing twice', () => {
     const { origin, clone } = setup()
     publish(clone, '0.4.1')
