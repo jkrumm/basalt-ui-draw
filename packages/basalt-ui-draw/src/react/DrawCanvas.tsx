@@ -161,6 +161,7 @@ function Editor({
       className="contents"
       onKeyDownCapture={(event) => nudge.down(event, loaded)}
       onKeyUp={(event) => nudge.up(event, engine, loaded)}
+      onBlur={() => nudge.end(engine, loaded)}
     >
       <Excalidraw {...props}>
         {chrome !== undefined && <DrawChrome engine={engine} api={loaded} {...chrome} />}

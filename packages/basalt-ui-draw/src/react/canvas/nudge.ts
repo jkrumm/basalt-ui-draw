@@ -13,6 +13,8 @@ export interface Nudge {
   down(event: KeyboardEvent, api: ExcalidrawImperativeAPI | null): void
   /** Call on key up. A held key moves many times and is one step. */
   up(event: KeyboardEvent, engine: Engine, api: ExcalidrawImperativeAPI | null): void
+  /** Ends the nudge in progress; call on blur, where its key up never arrives. */
+  end(engine: Engine, api: ExcalidrawImperativeAPI | null): void
 }
 
 /** In a text field the arrows move the caret. */
@@ -22,26 +24,29 @@ const moves = (event: KeyboardEvent): boolean =>
 
 export function createNudge(): Nudge {
   let before: Before | null = null
+  const end: Nudge['end'] = (engine, api) => {
+    if (api === null || before === null) return
+    const since = before
+    before = null
+    let moved = false
+    // The store compares what it is handed with the live scene, which already holds the move: only a higher
+    // version is a change to it.
+    const elements = api.getSceneElementsIncludingDeleted().map((element) => {
+      const version = since.get(element.id)
+      if (version === undefined || version === element.version) return element
+      moved = true
+      return engine.newElementWith(element, {}, true)
+    })
+    if (moved) api.updateScene({ elements, captureUpdate: engine.CaptureUpdateAction.IMMEDIATELY })
+  }
   return {
+    end,
     down(event, api) {
       if (api === null || before !== null || !moves(event)) return
       before = new Map(api.getSceneElements().map((element) => [element.id, element.version]))
     },
     up(event, engine, api) {
-      if (api === null || before === null || !moves(event)) return
-      const since = before
-      before = null
-      let moved = false
-      // The store compares what it is handed with the live scene, which already holds the move: only a higher
-      // version is a change to it.
-      const elements = api.getSceneElementsIncludingDeleted().map((element) => {
-        const version = since.get(element.id)
-        if (version === undefined || version === element.version) return element
-        moved = true
-        return engine.newElementWith(element, {}, true)
-      })
-      if (moved)
-        api.updateScene({ elements, captureUpdate: engine.CaptureUpdateAction.IMMEDIATELY })
+      if (event.key.startsWith('Arrow')) end(engine, api)
     },
   }
 }
