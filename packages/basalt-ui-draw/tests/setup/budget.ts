@@ -5,8 +5,9 @@
  * condition holds), not a wait: raising it costs a red run time, nothing else. The test timeout is a hang guard, far
  * past what load does to a test, and no test outside `tests/browser/` sets its own.
  *
- * Loaded by the root bunfig as a preload, so every file of `bun test` gets the test timeout whether it runs in a
- * parallel worker or alone (bun 1.5 ignores a `timeout` key in bunfig). A test that needs more says so on itself.
+ * Loaded as a preload by the root, the package and the server bunfig (bun reads only the cwd's), so every file of `bun test`
+ * gets the test timeout whether it runs from the root, a package directory, in a parallel worker or alone (bun 1.5 ignores a
+ * `timeout` key in bunfig). A test that needs more says so on itself.
  */
 import { setDefaultTimeout } from 'bun:test'
 
