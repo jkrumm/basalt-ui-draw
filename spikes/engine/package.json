@@ -11,7 +11,7 @@
     "@excalidraw/excalidraw": "0.18.0-0d9da45",
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.3.1",
-    "basalt-ui": "3.46.1",
+    "basalt-ui": "3.47.0",
     "pixelmatch": "8.0.0",
     "playwright-core": "1.66.0",
     "pngjs": "7.0.0",
