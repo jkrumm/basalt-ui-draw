@@ -26,6 +26,7 @@ import type { Engine } from '../canvas/engine.js'
 import type { PreviewStore } from '../DrawProvider.js'
 import { useDraw } from '../DrawProvider.js'
 import { storedAppState, storedPageOf } from '../theme/page.js'
+import { createLabelLayouts } from './label-layout.js'
 import { storePreview } from './preview.js'
 import { keepStoredForm } from './stored-form.js'
 
@@ -193,6 +194,12 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   /** What a transparent page stores again: the colour the file opened with. */
   const page = storedPageOf(initial.doc)
 
+  /** Where the labels of the stored revisions sit; an undo in the editor lays them out anew. */
+  const labels = createLabelLayouts()
+  labels.remember(initial.doc.elements)
+  /** The editor module once it is loaded, for what `onChange` must do at once. */
+  let loaded: SaveEngine | null = null
+
   let api: SaveApi | null = null
   let latest: Snapshot | null = null
   let baseRev: Rev = initial.rev
@@ -248,11 +255,20 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     }
   }
 
+  /** Puts re-laid labels back, outside the undo history; the editor then reports the change again. */
+  const restoreLabels = (appState: AppState): void => {
+    if (api === null || loaded === null || appState.editingTextElement) return
+    const elements = labels.restore(api.getSceneElementsIncludingDeleted())
+    if (elements === null) return
+    api.updateScene({ elements, captureUpdate: loaded.CaptureUpdateAction.NEVER })
+  }
+
   const onChange = (
     elements: readonly ExcalidrawElement[],
     appState: AppState,
     files: BinaryFiles,
   ): void => {
+    restoreLabels(appState)
     latest = { elements, appState, files }
     if (pending !== null) return // the dialog or a pull decides; the changes stay in the editor
     const hash = hashOf(elements, files)
@@ -300,6 +316,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
       if (result.ok) {
         baseRev = result.rev
         stored = doc
+        labels.remember(doc.elements)
         savedHash = hash
         baseIds = visibleIds(doc.elements)
         set({ kind: 'saved', at: clock.now() })
@@ -353,6 +370,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     const engine = await getEngine()
     if (pending !== other) return // a pull answered it meanwhile
     const remote = adopt(editor, engine, other.doc)
+    if (choice !== 'mine') labels.remember(other.doc.elements)
     // the base moves only once the scene holds the answer: a throwing merge leaves the conflict waiting
     if (choice === 'merge') mergeInto(editor, engine, remote, baseIds)
     if (choice === 'theirs') {
@@ -393,6 +411,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (other === null || api !== editor) return false
     // nothing awaits from here on, so no save can start between the merge and the new base
     const remote = adopt(editor, engine, other.doc)
+    labels.remember(other.doc.elements) // before the merge: the editor reports it with these labels
     mergeInto(editor, engine, remote, baseIds) // first: a throwing merge must leave the base on what the scene holds
     pending = null
     baseRev = other.rev
@@ -417,6 +436,10 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
 
   const attach = (editor: SaveApi): (() => void) => {
     api = editor
+    void getEngine().then(
+      (engine) => (loaded = engine),
+      () => undefined, // a save reports an editor that does not load
+    )
     const stop = editor.onChange(onChange)
     return () => {
       stop()

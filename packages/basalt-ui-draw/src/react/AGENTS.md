@@ -16,7 +16,9 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`.
 - **A save keeps the stored form** (`save/stored-form.ts`): a page setting the editor starts to export is added to
   `SETTINGS` there, or a save drops the change. `canvas/nudge.ts` (undo for arrow-key moves) goes once an editor bump
-  captures them; `tests/browser/stored-form-browser.test.ts` holds both.
+  captures them; `tests/browser/stored-form-browser.test.ts` holds both. Undo and redo re-lay every bound label with the
+  browser's metrics; `save/label-layout.ts` puts a stored layout back while the container's size, the text and the
+  font still match, so another writer's labels do not move.
 - **Opening** (`DrawDocument`): every drawing is fitted on `onInitialize`, before a host's own handler, so a host's
   `setViewport` wins. Until it is open, `onStatus` reports `closed` and `SaveStatus` draws nothing.
 - **The note card**: before changing `src/react/notecard/`, `src/react/NoteCard.tsx` or an export path, Read

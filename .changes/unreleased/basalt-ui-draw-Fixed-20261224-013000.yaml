@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Undo and redo of a move now leave the labels inside shapes where the file had them. A label written by another tool, such as the Obsidian plugin, shifted and changed width before."
+time: 2026-12-24T01:30:00.000000+01:00

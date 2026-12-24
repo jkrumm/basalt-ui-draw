@@ -60,22 +60,10 @@ async function storedXAt(page: Page, id: string, x: number): Promise<void> {
   }
 }
 
-/** The label's x once it has settled. A web font that loads late is measured again and the label moves with its
- * new width, so the fonts are awaited first and the x must hold for three reads in a row. */
-async function settledLabelX(page: Page): Promise<number> {
-  await page.evaluate('document.fonts.ready.then(() => true)')
-  const read = async (): Promise<number> =>
-    (await page.evaluate(`${api}.getSceneElements().find((e) => e.id === 'label').x`)) as number
-  let last = await read()
-  let stable = 0
-  for (let reads = 0; reads < 40 && stable < 3; reads++) {
-    await page.waitForTimeout(100)
-    const now = await read()
-    stable = now === last ? stable + 1 : 0
-    last = now
-  }
-  return last
-}
+const labelBox = (page: Page): Promise<unknown> =>
+  page.evaluate(
+    `(({ x, y, width }) => ({ x, y, width }))(${api}.getSceneElements().find((e) => e.id === 'label'))`,
+  )
 
 /** The lines of `after` that differ from `before`, element by element, as `id.key`. */
 function changed(before: string, after: string): string[] {
@@ -124,17 +112,32 @@ describe('a drawing another writer made', () => {
     await xAt(page, 'note', 600)
     await storedXAt(page, 'note', 600)
 
-    // a box and its bound label, the key held for a repeat: still one step
-    await page.evaluate(`${api}.updateScene({ appState: { selectedElementIds: { box: true } } })`)
-    const before = await settledLabelX(page)
+    // every element, the key held for a repeat: still one step, and the bound label keeps the place and size
+    // another writer gave it, which this editor would not compute
+    await page.evaluate(
+      `${api}.updateScene({ appState: { selectedElementIds: { box: true, note: true } } })`,
+    )
+    await page.keyboard.down('Shift')
     await page.keyboard.down('ArrowRight')
     await page.keyboard.down('ArrowRight')
     await page.keyboard.up('ArrowRight')
-    await xAt(page, 'box', 202)
+    await page.keyboard.up('Shift')
+    await xAt(page, 'box', 210)
+    await storedXAt(page, 'box', 210)
     await page.keyboard.press('ControlOrMeta+z')
     await xAt(page, 'box', 200)
-    // Undo centres a bound label again with this host's text metrics, so not exactly the stored x
-    expect(Math.abs((await settledLabelX(page)) - before)).toBeLessThan(1)
+    await storedXAt(page, 'box', 200)
+    expect(await labelBox(page)).toEqual({ x: 252.25, y: 237.5, width: 95.5 })
+    expect(
+      changed(fixture, await stored(page)).filter(
+        (path) => !/\.(version|versionNonce|updated|index)$/.test(path),
+      ),
+    ).toEqual([])
+
+    // redo lays it out again too: it moves with its box
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await storedXAt(page, 'box', 210)
+    expect(await labelBox(page)).toEqual({ x: 262.25, y: 237.5, width: 95.5 })
     expect(errors).toEqual([])
     await page.close()
   }, 90_000)
