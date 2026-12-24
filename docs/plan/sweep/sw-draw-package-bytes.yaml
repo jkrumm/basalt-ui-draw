@@ -1,0 +1,18 @@
+title: "The npm package drops 50 editor languages and doubled sources from its files"
+kind: chore
+prio: 10
+facts:
+  why: |-
+    dist/export/export.js is 6.47 MB of about 8.8 MB in each install, because the bundle inlines every translation of the editor, though the export page never sets a language (packages/basalt-ui-draw/scripts/build-export-page.mjs:14). The JS sourcemaps embed sources the package ships as src/ anyway (tsup.config.ts:12). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/scripts/build-export-page.mjs, packages/basalt-ui-draw/tsup.config.ts, a changie fragment.
+  change: |-
+    - A build plugin returns an empty module for the editor's dist/(prod|dev)/locales files except percentages.
+    - sourcesContent: false; the maps and declaration maps stay.
+  acceptance: |-
+    - npm pack --dry-run: unpacked size before and after, at least 2 MB less.
+    - tests/cli/render.test.ts passes on a machine with Chrome; publint and attw pass; `make check` passes.
+  decided: |-
+    - The two wasm literals stay: the sweep's.
+  not: |-
+    The web app's first load.

@@ -1,0 +1,26 @@
+title: "The web app starts without browser storage, recovers its database and offers Retry on a failed save"
+kind: bug
+prio: 20
+facts:
+  why: |-
+    - main.tsx:59 awaits the sample drawings before the first render: a blocked or broken storage leaves a blank page, shared links included.
+    - A failed IndexedDB open is kept until reload, and a closed connection is never reopened (packages/basalt-ui-draw/src/browser/idb-workspace.ts:188).
+    - SaveStatus gets no onRetry (apps/web/src/components/draw-page.tsx:88).
+    - make verify accepts "404 x-draw-api: off" although the server is live (scripts/verify-web.sh:49), so a lost variable would pass.
+    - Colour and opacity of a labelled box do not reach its label (packages/basalt-ui-draw/src/react/chrome/apply.ts:51), unlike the editor's own panel. Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    apps/web/src/main.tsx, apps/web/src/components/draw-page.tsx, packages/basalt-ui-draw/src/browser/idb-workspace.ts, packages/basalt-ui-draw/src/react/chrome/apply.ts, scripts/verify-web.sh, Makefile, AGENTS.md, tests.
+  change: |-
+    - try/catch with a log around the whole call: reading localStorage itself can throw.
+    - Reset the kept promise when the open fails and on the close event; close() catches.
+    - Pass flush as onRetry, as argo does.
+    - Delete the accepted "off" answer in verify; the Worker keeps its switch.
+    - For stroke colour and opacity also change text whose containerId is selected.
+    - One changie fragment per visible fix (docs/release.md).
+  acceptance: |-
+    - Tests, red before: a rejecting workspace still renders; a second open after a failed one works; label colour follows.
+    - make verify passes against the live site; `make check` passes.
+  decided: |-
+    - navigator.storage.persist() is not asked for: the sweep's.
+  not: |-
+    A signed-in user behind a slow /api/config (owner).

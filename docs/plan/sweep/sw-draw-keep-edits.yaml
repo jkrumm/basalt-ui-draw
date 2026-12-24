@@ -1,0 +1,26 @@
+title: "Unsaved edits survive reopening, renaming and trashing a drawing"
+kind: bug
+prio: 20
+seat: {tier: opus, effort: medium, why: "Seat: opus because the save contract, conflicts and session entries interact, and the two obvious fixes lose data again."}
+facts:
+  why: |-
+    - After a failed save or an unanswered conflict, switching away and back builds a new saver from the stored copy and replaces the session entry (packages/basalt-ui-draw/src/react/DrawDocument.tsx:152): the edits are gone, and closing the page no longer warns.
+    - Rename, move and trash do not save first (src/react/actions.ts:128, 261): edits inside the 1.5 s delay go to the old id and are lost.
+    - "Keep mine" can report saved without writing (src/react/save/use-autosave.ts:366): the base moves but not savedHash.
+    - The test's fake editor drops deleted elements, the real one keeps them (tests/react/save-support.tsx:157). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/src/react/DrawDocument.tsx, actions.ts, save/use-autosave.ts, src/react/AGENTS.md, tests/react/live-document.test.tsx, conflict.test.tsx, save.test.tsx, tabs.test.tsx, save-support.tsx.
+  change: |-
+    - Keep the unsaved saver (scene, base, stored copy, pending conflict) in the session and reuse it on reopen. Not flush-then-read, which fails when the flush fails; not the unsaved scene as initial.doc, which then counts as saved.
+    - A pending conflict shows again; beforeunload stays while any entry is unsaved.
+    - Before workspace.move and workspace.trash flush the open document; when it is still not saved, name it as a failure and skip it.
+    - resolve() sets savedHash from the remote for mine and merge, as theirs does.
+    - The fake, the comment (use-autosave.ts:167) and AGENTS.md:55 say that deletions are kept.
+    - One changie fragment per visible fix (docs/release.md).
+  acceptance: |-
+    - Tests, red before: fail a save, switch, return: scene and warning are there; rename within the delay keeps the edit; keep mine after an undone edit writes; the real DrawDocument shows the conflict dialog.
+    - OpenDrawing keeps {flush, getState}: argo uses it. `make check` passes.
+  decided: |-
+    - No change to the revision check on save: the sweep's.
+  not: |-
+    Offline storage of unsaved edits.

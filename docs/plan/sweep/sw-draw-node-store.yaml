@@ -1,0 +1,26 @@
+title: "The folder store recovers from a failed start, renames by case and asks git once for a history"
+kind: bug
+prio: 0
+facts:
+  why: |-
+    - A history read starts one git process per revision, up to 51, again on each change while the panel is open (packages/basalt-ui-draw/src/node/history-git.ts:58).
+    - A failed setup is kept for the life of the process and rejects unhandled (src/node/fs-workspace.ts:267).
+    - plan to Plan is refused as "exists" on a case-insensitive disk (fs-workspace.ts:463).
+    - A browser stays behind when the connection to it fails (src/node/render.ts:98).
+    - A failed background read replaces the shown history (src/react/RevisionPanel.tsx:73); load errors are dropped (src/react/DrawCanvas.tsx:70, src/node/watch.ts:73). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/src/node/fs-workspace.ts, history-git.ts, render.ts, watch.ts, src/react/RevisionPanel.tsx, DrawCanvas.tsx, tests/node/fs-git.test.ts, fs-workspace.test.ts.
+  change: |-
+    - One git cat-file --batch-check fed by stdin.
+    - Reset the kept setup on failure and rethrow; watch and close catch.
+    - Allow a move when source and target are the same file and differ only in case.
+    - Kill the browser when connect fails.
+    - Keep the shown list on a failed re-read; log both dropped errors with console.error, never rethrow in watch.ts: it runs inside a server.
+    - One changie fragment per visible fix (docs/release.md).
+  acceptance: |-
+    - A test counts git processes for 20 revisions: 2. One test per other bullet where the platform allows.
+    - `make check` passes.
+  decided: |-
+    - No shared parse cache: the sweep's.
+  not: |-
+    A watched folder that is deleted and made again (not reproduced).

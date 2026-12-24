@@ -1,0 +1,20 @@
+title: "Delete the finished spike code"
+kind: chore
+prio: 0
+after: [sw-draw-web-start]
+facts:
+  why: |-
+    The five spikes are answered, documented in docs/spikes and imported by nothing. Their lockfiles still turn the weekly scan red (commit b265543 patched three of them), and about 15 commits are bumps under spikes/. Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    spikes/, docs/spikes/*.md, packages/basalt-ui-draw/AGENTS.md, AGENTS.md, packages/basalt-ui-draw/tests/react/live-interleave.test.ts (a comment).
+  change: |-
+    - git rm -r spikes.
+    - docs/spikes/*.md name e860c14 as the last commit with the code; their rerun commands are marked as history.
+    - Keep the ignore entries: the next spike goes into the same place.
+  acceptance: |-
+    - rg "spikes/" finds only docs, ignore files and the rule for new spikes.
+    - `make check` passes; the next security run scans no spike lockfile.
+  decided: |-
+    - The reports stay: the sweep's.
+  not: |-
+    Rewriting the reports.

@@ -1,0 +1,26 @@
+title: "The CLI refuses edits that draw nothing and keeps local settings on pull"
+kind: bug
+prio: 10
+facts:
+  why: |-
+    - update with set.text on a box, arrow or frame prints "updated" and draws nothing (packages/basalt-ui-draw/src/core/ops.ts:1009).
+    - apply --dry-run prints nothing for a change of style only (src/cli/commands/apply.ts:59).
+    - pull replaces a local change of background or grid without --force (src/cli/commands/remote.ts:134 compares sceneHash, which ignores appState).
+    - set.text on a text with a chosen width replaces the width (ops.ts:1027).
+    - An error of the hosted side names a wrong next command (src/cli/index.ts:123). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/src/core/ops.ts, src/cli/commands/apply.ts, src/cli/commands/remote.ts, src/cli/index.ts, skill/SKILL.md, tests/core/ops.test.ts, tests/cli/apply.test.ts, remote.test.ts.
+  change: |-
+    - applyUpdate refuses text and originalText on anything but a text and names the label op or set.name.
+    - Add "updated <id>" for changed ids without an outline line, bound labels left out.
+    - pull compares revisions instead of hashes; the stored hash then goes.
+    - With autoResize false keep the width and never shrink the height.
+    - Hosted errors point at the hosted drawing.
+    - One changie fragment per visible fix (docs/release.md).
+  acceptance: |-
+    - One test per bullet, red before. The eval in tests/cli/eval.test.ts passes.
+    - `make check` passes.
+  decided: |-
+    - Exit codes and --format json stay: the sweep's.
+  not: |-
+    New ops.
