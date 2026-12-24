@@ -9,16 +9,18 @@ facts:
     - "Keep mine" can report saved without writing (src/react/save/use-autosave.ts:366): the base moves but not savedHash.
     - The test's fake editor drops deleted elements, the real one keeps them (tests/react/save-support.tsx:157). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    packages/basalt-ui-draw/src/react/DrawDocument.tsx, actions.ts, save/use-autosave.ts, src/react/AGENTS.md, tests/react/live-document.test.tsx, conflict.test.tsx, save.test.tsx, tabs.test.tsx, save-support.tsx.
+    packages/basalt-ui-draw/src/react/DrawDocument.tsx, actions.ts, save/use-autosave.ts, src/react/AGENTS.md, tests/react/live-document.test.tsx, conflict.test.tsx, save.test.tsx, tabs.test.tsx, save-support.tsx, src/react/live/use-live.ts, src/react/DrawTabs.tsx, src/node/fs-workspace.ts.
   change: |-
-    - Keep the unsaved saver (scene, base, stored copy, pending conflict) in the session and reuse it on reopen. Not flush-then-read, which fails when the flush fails; not the unsaved scene as initial.doc, which then counts as saved.
-    - A pending conflict shows again; beforeunload stays while any entry is unsaved.
+    - Keep the unsaved saver (scene, base, stored copy, pending conflict) in the session and reuse it on reopen. Not flush-then-read, which fails when the flush fails; not the unsaved scene as initial.doc, which then counts as saved. A reused saver takes the editor from onInitialize on, never from onApi, and until then flush uses the scene it holds: the early editor is empty, and hiding the page would store an empty drawing.
+    - A pending conflict shows again: on reopen useLive skips its first pull while one is pending (src/react/live/use-live.ts:43); a later change still merges. beforeunload stays while any entry is unsaved; closing the tab of a drawing that is gone for good deletes its entry.
     - Before workspace.move and workspace.trash flush the open document; when it is still not saved, name it as a failure and skip it.
     - resolve() sets savedHash from the remote for mine and merge, as theirs does.
     - The fake, the comment (use-autosave.ts:167) and AGENTS.md:55 say that deletions are kept.
     - One changie fragment per visible fix (docs/release.md).
+    - A move by another program (CLI mv) sends the new id with its change event, and the open tab follows it; when a drawing is gone for good, offer "save as a new drawing", not a retry (src/node/fs-workspace.ts:470).
   acceptance: |-
     - Tests, red before: fail a save, switch, return: scene and warning are there; rename within the delay keeps the edit; keep mine after an undone edit writes; the real DrawDocument shows the conflict dialog.
+    - The fake editor starts empty on each mount and takes its elements from initialData when it initialises. The page is hidden between onApi and onInitialize of a reopened unsaved drawing: nothing is written.
     - OpenDrawing keeps {flush, getState}: argo uses it. `make check` passes.
   decided: |-
     - No change to the revision check on save: the sweep's.

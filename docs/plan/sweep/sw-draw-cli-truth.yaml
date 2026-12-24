@@ -17,6 +17,7 @@ facts:
     - With autoResize false keep the width and never shrink the height.
     - Hosted errors point at the hosted drawing.
     - One changie fragment per visible fix (docs/release.md).
+    - `new` on an existing name says that it exists, as `mermaid` does (src/cli/commands/files.ts:70); today it says "changed since read, try again", for ever.
   acceptance: |-
     - One test per bullet, red before. The eval in tests/cli/eval.test.ts passes.
     - `make check` passes.
