@@ -1,0 +1,26 @@
+title: "The browser step builds its test page once, and CI runs both steps side by side again"
+kind: chore
+prio: 30
+seat: {tier: opus, effort: medium, why: "Seat: opus because it touches every browser test and a CI split that an earlier commit lost by accident."}
+facts:
+  why: |-
+    - Eight browser test files each build the same fixture with Vite (packages/basalt-ui-draw/tests/browser/canvas-host.ts:11) and copy its harness.
+    - CI runs the light and the browser step one after the other: commit 8612818 decided side by side, cea4cc1 lost it (Makefile:36). Check p50 is 162 s, p95 278 s.
+    - render.test.ts starts Google Chrome five times where the mini has it; each costs about 11 s, mostly its shutdown, against 2.5 s in CI (docs/spikes/render.md).
+    - fs-watch.test.ts:80 sleeps 5 s in a loop whose assertions need ten rounds. Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    Makefile, packages/basalt-ui-draw/tests/browser/canvas-host.ts and the eight files that call it, notecard-browser.test.ts, packages/basalt-ui-draw/tests/cli/render.test.ts, packages/basalt-ui-draw/tests/node/fs-watch.test.ts, .github/workflows/deploy-web.yml.
+  change: |-
+    - One canvas-host build per run, outside the worktree, behind a lock or a prebuild in the browsers target, because the files run in two processes; one serveHost helper for serve, launch and teardown.
+    - Without factory (CI) the check target runs light and browsers in parallel in the same job; with factory the slots stay serial. No second job: release.yml needs this one.
+    - render.test: EXCALIDRAW_BROWSER_PATH points check and mermaid runs at the headless shell; one run keeps the CLI's own browser search.
+    - 10 writes instead of 50 in fs-watch, same spacing.
+    - deploy-web builds only the fonts before Alchemy builds the app.
+  acceptance: |-
+    - A run's log shows one canvas-host build. Seconds of make light and make browsers on the mini, before and after.
+    - Check p50 over the next 10 pushes against 162 s, no new red run.
+    - No browser test is deleted here. `make check` passes; the deployed site serves /draw-assets fonts and /commit.txt.
+  decided: |-
+    - Local browser tests stay at two at a time (3 GiB peak at four): the sweep's.
+  not: |-
+    Fewer runs of check on push (sweep-ci's plan).

@@ -1,0 +1,22 @@
+title: "Test files are typechecked, and tests that repeat or cannot fail go"
+kind: chore
+prio: 0
+after: [sw-draw-gate, sw-draw-keep-edits, sw-draw-node-store]
+facts:
+  why: |-
+    No tsconfig covers the package's tests, scripts or tests/ (packages/basalt-ui-draw/tsconfig.json:15), so two browser tests declare the same window field with different types. Four server test files copy the sign-in setup (apps/server/tests/auth.server.test.ts:108). Cannot fail: files.test.tsx:106 (checked before the import ends), provider.test.tsx:224. Repeats: chrome-browser.test.ts:112-129 (covered by library-browser.test.ts:162 and the background test), the /trash block of apps/web/tests/mounts.test.tsx:424 (covered by trash.test.tsx:49). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/package.json, packages/basalt-ui-draw/tsconfig.tests.json (new), package.json, packages/basalt-ui-draw/tests/setup/dom.ts, tests/react/files.test.tsx, tests/react/provider.test.tsx, tests/react/canvas.test.tsx, tests/browser/chrome-browser.test.ts, apps/web/tests/setup/dom.ts, apps/web/tests/mounts.test.tsx, apps/server/tests, tests/changes.test.ts.
+  change: |-
+    - A noEmit config with rootDir "." in the typecheck scripts; fix what it reports. The build configs stay.
+    - One support file for sign-in and drawing() in apps/server/tests; every assertion stays.
+    - Delete the two repeats named above and the dead ResizeObserver and matchMedia shims.
+    - Await the import in files.test and assert the error toast; canvas.test undoes its global transform.
+    - changes.test refuses an unknown project or kind.
+  acceptance: |-
+    - A wrong field in a package test turns `make check` red (try it, do not commit it); CPU seconds of typecheck before and after.
+    - `make check` passes.
+  decided: |-
+    - The IndexedDB store test moves to the light step only if its global does not leak: the sweep's.
+  not: |-
+    Other browser tests: they run in CI only and have no failure record.

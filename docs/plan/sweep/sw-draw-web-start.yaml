@@ -9,7 +9,7 @@ facts:
     - make verify accepts "404 x-draw-api: off" although the server is live (scripts/verify-web.sh:49), so a lost variable would pass.
     - Colour and opacity of a labelled box do not reach its label (packages/basalt-ui-draw/src/react/chrome/apply.ts:51), unlike the editor's own panel. Read at e860c14, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    apps/web/src/main.tsx, apps/web/src/components/draw-page.tsx, packages/basalt-ui-draw/src/browser/idb-workspace.ts, packages/basalt-ui-draw/src/react/chrome/apply.ts, scripts/verify-web.sh, Makefile, AGENTS.md, tests.
+    apps/web/src/main.tsx, apps/web/src/components/draw-page.tsx, packages/basalt-ui-draw/src/browser/idb-workspace.ts, packages/basalt-ui-draw/src/react/chrome/apply.ts, scripts/verify-web.sh, AGENTS.md, tests.
   change: |-
     - try/catch with a log around the whole call: reading localStorage itself can throw.
     - Reset the kept promise when the open fails and on the close event; close() catches.
