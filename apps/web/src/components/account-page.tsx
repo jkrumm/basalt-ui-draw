@@ -7,19 +7,14 @@ import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tansta
 import { notify, useControl, useFormat } from 'basalt-ui'
 import { FormConfirmRow, FormField, useLocalControl } from 'basalt-ui/controls'
 import { shotState } from 'basalt-ui/data'
-import { EmptyState, Page, PageBar, Section } from 'basalt-ui/page'
+import { EmptyState, Page, PageBar, QueryState, Section } from 'basalt-ui/page'
 import type { PageAction } from 'basalt-ui/page'
 import { DataTable, col, useDataTable } from 'basalt-ui/table'
 import { Alert } from 'basalt-ui/ui/alert'
 import { Button } from 'basalt-ui/ui/button'
 import { CopyButton } from 'basalt-ui/ui/copy-button'
-import {
-  AlertDialog,
-  AlertDialogContent,
-  Dialog,
-  DialogClose,
-  DialogContent,
-} from 'basalt-ui/ui/dialog'
+import { ConfirmDialog } from 'basalt-ui/ui/confirm-dialog'
+import { Dialog, DialogContent } from 'basalt-ui/ui/dialog'
 import { Field } from 'basalt-ui/ui/field'
 import { Input } from 'basalt-ui/ui/input'
 import { Meter } from 'basalt-ui/ui/meter'
@@ -30,7 +25,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { authClient } from '../lib/auth-client'
 import { createToken, revokeToken, tokensQuery, usageQuery } from '../queries/account'
-import type { Scope, Token } from '../queries/account'
+import type { Scope, Token, Usage } from '../queries/account'
 import { sessionQuery } from '../queries/session'
 import { sharesQuery, stopSharing } from '../queries/share'
 import type { Share } from '../queries/share'
@@ -75,20 +70,22 @@ export function AccountPage() {
 }
 
 function UsageFigures() {
-  const f = useFormat()
   const usage = shotState(useQuery(usageQuery))
-  if (usage.isPending) return <Skeleton height={64} aria-busy="true" />
-  if (usage.isError) {
-    return (
-      <EmptyState
-        tier="section"
-        bare
-        cause={usage.error?.message ?? 'The usage did not load.'}
-        action={{ label: 'Retry', onClick: () => void usage.refetch() }}
-      />
-    )
-  }
-  const { drawings, bytes, limits } = usage.data
+  return (
+    <QueryState
+      phase={usage}
+      tier="section"
+      label="the usage"
+      skeleton={<Skeleton height={64} aria-busy="true" />}
+    >
+      {usage.data !== undefined && <Meters usage={usage.data} />}
+    </QueryState>
+  )
+}
+
+function Meters({ usage }: { usage: Usage }) {
+  const f = useFormat()
+  const { drawings, bytes, limits } = usage
   const figures = [
     {
       id: 'drawings',
@@ -149,7 +146,7 @@ function Tokens({ onNewToken }: { onNewToken: () => void }) {
   return (
     <>
       <DataTable table={table} />
-      <ConfirmRevoke
+      <ConfirmDialog
         open={revoking !== null}
         title={`Revoke "${revoking?.name ?? ''}"?`}
         description={
@@ -157,43 +154,18 @@ function Tokens({ onNewToken }: { onNewToken: () => void }) {
             ? 'Whatever uses this token stops working at once. Published links stay live, also those it made: revoke them under Published links.'
             : 'Whatever uses this token stops working at once.'
         }
-        onConfirm={() => revoking !== null && revoke.mutate(revoking.id)}
-        onClose={() => setRevoking(null)}
-      />
-    </>
-  )
-}
-
-function ConfirmRevoke({
-  open,
-  title,
-  description,
-  onConfirm,
-  onClose,
-}: {
-  open: boolean
-  title: string
-  description: string
-  onConfirm: () => void
-  onClose: () => void
-}) {
-  return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
-    >
-      <AlertDialogContent title={title} description={description}>
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-          <DialogClose render={<Button variant="danger" onClick={onConfirm} />}>
+        onConfirm={() => {
+          if (revoking !== null) revoke.mutate(revoking.id)
+        }}
+        label={
+          <>
             <Trash2 />
             Revoke
-          </DialogClose>
-        </div>
-      </AlertDialogContent>
-    </AlertDialog>
+          </>
+        }
+        onOpenChange={(open) => (open ? undefined : setRevoking(null))}
+      />
+    </>
   )
 }
 
@@ -235,12 +207,20 @@ function PublishedLinks() {
   return (
     <>
       <DataTable table={table} />
-      <ConfirmRevoke
+      <ConfirmDialog
         open={revoking !== null}
         title={`Revoke the link to "${revoking?.name ?? ''}"?`}
         description="The link stops working at once. Publishing the drawing again makes a new one."
-        onConfirm={() => revoking !== null && revoke.mutate(revoking.id)}
-        onClose={() => setRevoking(null)}
+        onConfirm={() => {
+          if (revoking !== null) revoke.mutate(revoking.id)
+        }}
+        label={
+          <>
+            <Trash2 />
+            Revoke
+          </>
+        }
+        onOpenChange={(open) => (open ? undefined : setRevoking(null))}
       />
     </>
   )

@@ -4,7 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from 'basalt-ui'
-import { EmptyState } from 'basalt-ui/page'
+import { QueryState } from 'basalt-ui/page'
 import { Button } from 'basalt-ui/ui/button'
 import { CopyButton } from 'basalt-ui/ui/copy-button'
 import { Dialog, DialogContent } from 'basalt-ui/ui/dialog'
@@ -14,6 +14,7 @@ import { useDraw } from 'basalt-ui-draw/react'
 import type { DrawingId } from 'basalt-ui-draw/core'
 import { Link2, Link2Off, RefreshCw } from 'lucide-react'
 import { publish, sharesQuery, stopSharing } from '../queries/share'
+import type { Share } from '../queries/share'
 
 export interface ShareDialogProps {
   id: DrawingId
@@ -58,42 +59,44 @@ function ShareLink({ id }: { id: DrawingId }) {
   const stopping = useMutation({ mutationFn: stopSharing, ...settled })
   const busy = publishing.isPending || stopping.isPending
 
-  if (shares.isPending) return <Skeleton height={32} aria-busy="true" />
-  if (shares.isError) {
-    return (
-      <EmptyState
-        tier="section"
-        bare
-        cause={shares.error.message}
-        action={{ label: 'Retry', onClick: () => void shares.refetch() }}
-      />
-    )
-  }
-  const share = shares.data.find((one) => one.drawingId === id)
-  if (share === undefined) {
-    return (
-      <Button variant="primary" disabled={busy} onClick={() => publishing.mutate()}>
-        <Link2 />
-        Create link
-      </Button>
-    )
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <Input readOnly value={share.url} aria-label="Link" />
-        <CopyButton value={share.url} label="Copy link" />
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="danger" disabled={busy} onClick={() => stopping.mutate(share.id)}>
-          <Link2Off />
-          Stop sharing
-        </Button>
+  const controls = (list: Share[]) => {
+    const share = list.find((one) => one.drawingId === id)
+    if (share === undefined) {
+      return (
         <Button variant="primary" disabled={busy} onClick={() => publishing.mutate()}>
-          <RefreshCw />
-          Update link
+          <Link2 />
+          Create link
         </Button>
+      )
+    }
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <Input readOnly value={share.url} aria-label="Link" />
+          <CopyButton value={share.url} label="Copy link" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="danger" disabled={busy} onClick={() => stopping.mutate(share.id)}>
+            <Link2Off />
+            Stop sharing
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={() => publishing.mutate()}>
+            <RefreshCw />
+            Update link
+          </Button>
+        </div>
       </div>
-    </div>
+    )
+  }
+
+  return (
+    <QueryState
+      phase={shares}
+      tier="section"
+      label="the link"
+      skeleton={<Skeleton height={32} aria-busy="true" />}
+    >
+      {shares.data !== undefined && controls(shares.data)}
+    </QueryState>
   )
 }

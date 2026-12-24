@@ -5,7 +5,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { createFileRoute, linkOptions, useParams } from '@tanstack/react-router'
 import { notify } from 'basalt-ui'
-import { EmptyState, Page, PageBar } from 'basalt-ui/page'
+import { EmptyState, Page, PageBar, QueryState } from 'basalt-ui/page'
 import type { PageAction } from 'basalt-ui/page'
 import { navTarget } from 'basalt-ui/router'
 import { Button } from 'basalt-ui/ui/button'
@@ -61,28 +61,6 @@ function SharedDrawing({ id }: { id: string }) {
     onClick: () => setReporting(true),
   }
 
-  function body() {
-    if (snapshot.isPending) return <Skeleton height="100%" aria-busy="true" />
-    if (snapshot.isError) {
-      return (
-        <EmptyState
-          cause="The drawing did not load."
-          action={{ label: 'Retry', onClick: () => void snapshot.refetch() }}
-        />
-      )
-    }
-    if (snapshot.data === null) return <EmptyState cause="This link is not available." />
-    return (
-      <DrawCanvas
-        className="h-full"
-        // the file's own elements, appState and files: the editor restores what an older file lacks
-        initialData={snapshot.data.scene as unknown as DrawCanvasData}
-        excalidrawProps={{ viewModeEnabled: true, validateEmbeddable: false }}
-        chrome={{}}
-      />
-    )
-  }
-
   return (
     <Page fill>
       <meta name="robots" content="noindex" />
@@ -91,7 +69,29 @@ function SharedDrawing({ id }: { id: string }) {
         title={snapshot.data?.title || 'Shared drawing'}
         actions={snapshot.data ? [reportIt, openDraw] : [openDraw]}
       />
-      <div className="h-full min-h-0">{body()}</div>
+      {/* a grid stretches the query's wrapper, so the canvas keeps its full height */}
+      <div className="grid h-full min-h-0">
+        <QueryState
+          // no detail under the title: a visitor has no use for the server's words
+          phase={{ ...snapshot, error: null }}
+          label="the drawing"
+          skeleton={<Skeleton height="100%" aria-busy="true" />}
+        >
+          {snapshot.data === null ? (
+            <EmptyState cause="This link is not available." />
+          ) : (
+            snapshot.data !== undefined && (
+              <DrawCanvas
+                className="h-full"
+                // the file's own elements, appState and files: the editor restores what an older file lacks
+                initialData={snapshot.data.scene as unknown as DrawCanvasData}
+                excalidrawProps={{ viewModeEnabled: true, validateEmbeddable: false }}
+                chrome={{}}
+              />
+            )
+          )}
+        </QueryState>
+      </div>
       <Dialog open={reporting} onOpenChange={setReporting}>
         <DialogContent title="Report this drawing" size="sm">
           <ReportForm shareId={id} onSent={() => setReporting(false)} />

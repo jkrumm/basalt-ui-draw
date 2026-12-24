@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Changed
+body: "The revision panel asks before a restore with basalt-ui's own confirm dialog."
+time: 2026-12-24T16:16:00.000000+01:00

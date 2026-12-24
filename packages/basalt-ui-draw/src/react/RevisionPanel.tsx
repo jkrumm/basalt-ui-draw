@@ -5,11 +5,10 @@
 
 import { notify, useFormat } from 'basalt-ui'
 import { EmptyState, PageAside } from 'basalt-ui/page'
-import { Button } from 'basalt-ui/ui/button'
-import { AlertDialog, AlertDialogContent, DialogClose } from 'basalt-ui/ui/dialog'
+import { ConfirmDialog } from 'basalt-ui/ui/confirm-dialog'
 import { RevisionList } from 'basalt-ui/ui/document-list'
 import { Skeleton } from 'basalt-ui/ui/skeleton'
-import { Undo2, X } from 'lucide-react'
+import { Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import type { DrawingFile, DrawingId, Rev, RevisionEntry, Workspace } from '../core/index.js'
@@ -252,35 +251,28 @@ function ConfirmRestore({ workspace, id, entry, onClose }: ConfirmRestoreProps):
   }
 
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={entry !== null}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-    >
-      <AlertDialogContent
-        title="Restore this revision?"
-        description={
-          entry === null
-            ? undefined
-            : `The drawing goes back to ${f.dateTime(Date.parse(entry.at), 'short')}. What it holds now stays in the history.`
-        }
-      >
-        <div className="flex flex-wrap justify-end gap-2">
-          <DialogClose render={<Button variant="secondary" />}>
-            <X />
-            Cancel
-          </DialogClose>
-          <DialogClose
-            render={
-              <Button variant="primary" onClick={() => entry !== null && void restore(entry.rev)} />
-            }
-          >
-            <Undo2 />
-            Restore
-          </DialogClose>
-        </div>
-      </AlertDialogContent>
-    </AlertDialog>
+      title="Restore this revision?"
+      description={
+        entry === null
+          ? undefined
+          : `The drawing goes back to ${f.dateTime(Date.parse(entry.at), 'short')}. What it holds now stays in the history.`
+      }
+      destructive={false}
+      label={
+        <>
+          <Undo2 />
+          Restore
+        </>
+      }
+      // the toast says how it went, so the dialog closes at once
+      onConfirm={() => {
+        if (entry !== null) void restore(entry.rev)
+      }}
+    />
   )
 }
