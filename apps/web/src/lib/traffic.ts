@@ -10,11 +10,12 @@ export const BEFORE_SEND = 'drawBeforeSend'
 /** Only resolves a relative URL; it never appears in a result. */
 const BASE = 'https://draw.invalid'
 
-const decoded = (path: string): string => {
+/** `null` for a malformed escape: a path that cannot be read is not sent. */
+const decoded = (path: string): string | null => {
   try {
     return decodeURIComponent(path)
   } catch {
-    return path
+    return null
   }
 }
 
@@ -28,7 +29,9 @@ export function cutUrl(value: string): string {
     return ''
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return ''
-  const first = decoded(url.pathname)
+  const readable = decoded(url.pathname)
+  if (readable === null) return ''
+  const first = readable
     .split('/')
     .find((segment) => segment !== '')
     ?.toLowerCase()

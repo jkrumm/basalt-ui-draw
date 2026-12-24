@@ -14,6 +14,7 @@ describe('cutUrl', () => {
     [`/D/${ID}?name=My+plan#${ID}`, '/d'],
     [`/%64/${ID}`, '/d'],
     [`/d%2F${ID}`, '/d'],
+    [`/%64/${ID}%E0`, ''],
     [`${site}/d/${ID}`, `${site}/d`],
     [`${site}/s/${ID}?x=${ID}`, `${site}/s`],
     [`/?folder=My+plan&q=${ID}#${ID}`, '/'],
