@@ -8,12 +8,12 @@ facts:
     apps/server/src/share/scene.ts, apps/server/src/store/sweep.ts, object-store.ts, server-workspace.ts, apps/server/src/modes/hosted.ts, apps/server/tests/share.server.test.ts, store.server.test.ts, docs/hosting.md.
   change: |-
     - Keep only file entries whose dataURL is a string starting with data:.
-    - The sweep throws when settled objects exist and the revision table has no row at all; same for share snapshots.
+    - The sweep throws, before it deletes any object, when settled objects exist and the revision table has no row at all. Read that before the purge of due trash: the purge can empty the table, and its objects must still go. The share sweep does the same on a share table with no row at all, revoked rows counted.
     - requestHandler with connection, request and socket limits and throwOnRequestTimeout.
     - A failed prune is logged without parameters; the save still answers ok.
-    - One line in the restore steps of docs/hosting.md: stop the sweep before restoring an older dump.
+    - A short Restore section in docs/hosting.md (there is none): the sweeps run inside the server and have no switch of their own, so copy the bucket prefix before restoring an older Postgres dump. The next runs delete every object older than a day that the restored rows do not name.
   acceptance: |-
-    - Tests, red before: a foreign dataURL is dropped; an empty revision table deletes nothing and fails the job.
+    - Tests, red before: a foreign dataURL is dropped; an empty revision table deletes nothing and fails the job. Kept green: a sweep that purges the last drawing still deletes its object.
     - `make check` passes; after the deploy /api/health answers with the new commit.
   decided: |-
     - Links published before keep their stored scene; publicScene also filters on read if it is called there: the sweep's.
