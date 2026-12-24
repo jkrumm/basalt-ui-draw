@@ -16,6 +16,7 @@ import { createQueryClient } from 'basalt-ui/data'
 import { BasaltProvider, routerDefaults } from 'basalt-ui/router'
 import { LucideProvider } from 'lucide-react'
 import { RoutePending } from './components/route-pending'
+import { BEFORE_SEND, beforeSend } from './lib/traffic'
 import { localWorkspace } from './lib/workspace'
 import { seedIfFirstVisit } from './lib/seed'
 import './parts'
@@ -50,6 +51,9 @@ declare module '@tanstack/react-router' {
     router: typeof router
   }
 }
+
+// Before the first await: the tracker of a public build runs once this module yields.
+Object.assign(window, { [BEFORE_SEND]: beforeSend })
 
 // The first visit starts with three sample drawings; it runs before the first render so the home page lists them.
 await seedIfFirstVisit(localWorkspace, localStorage)
