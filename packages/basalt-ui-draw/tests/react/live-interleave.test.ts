@@ -1,6 +1,6 @@
-// The 200 writes of spikes/live/human.ts, against the editor's own merge: 100 strokes in the editor strictly
-// alternating with 100 writes to the stored file, each file write landing while a stroke is in progress. The
-// editor is a fake that holds elements; reconcileElements and restoreElements are the real ones.
+// The 200 writes of the live spike (docs/spikes/live.md), against the editor's own merge: 100 strokes
+// in the editor strictly alternating with 100 writes to the stored file, each file write landing while a stroke
+// is in progress. The editor is a fake that holds elements; reconcileElements and restoreElements are the real ones.
 import '../setup/dom'
 import { describe, expect, test } from 'bun:test'
 import { act, render } from '@testing-library/react'

@@ -1,5 +1,7 @@
 # Spike: edge
 
+The spike code is deleted; e860c14 is the last commit with it. The paths and rerun commands below are history: they run only in a checkout of that commit.
+
 Does a Cloudflare Worker with static assets and an `/api/*` proxy keep the session cookie same-site, pass the client IP and stream server-sent events? Plan row `draw-spike-edge`; the code is in `spikes/edge/`, outside the workspaces and outside `make check`.
 
 Alchemy version measured: `2.0.0-beta.88` (the `latest` dist-tag, published 2026-12-03, past the 3-day cooldown), with `@alchemy.run/cloudflare` and `@alchemy.run/frontend-frameworks` at the same version.

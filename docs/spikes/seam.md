@@ -1,5 +1,7 @@
 # Spike: seam
 
+The spike code is deleted; e860c14 is the last commit with it. The paths and rerun commands below are history: they run only in a checkout of that commit.
+
 Does an Elysia plugin exported by the package keep its route types and OpenAPI in an app on basalt-server's pinned Elysia?
 
 Proven on a packed tarball (`bun pm pack`), not a workspace link: a link hides the declaration problems a consumer meets. The plugin is built the way the real package is built (`tsup` with `bundle: false`, then `tsc --emitDeclarationOnly --declarationMap`). Code: `spikes/seam/plugin` (three routes standing for the real set) and `spikes/seam/app` (installs the tarball). Outside `make check`: the app's test file is named `openapi.check.ts`, not `*.test.ts`, so the root `bun test` does not find it (its dependencies exist only after a manual install); run it with `bun run test` in `spikes/seam/app`.

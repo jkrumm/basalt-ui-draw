@@ -1,5 +1,7 @@
 # Spike: live
 
+The spike code is deleted; e860c14 is the last commit with it. The paths and rerun commands below are history: they run only in a checkout of that commit.
+
 Does merging an agent's write into an open canvas lose an element, and does `fs.watch` see every atomic write? Plan row `draw-spike-live`; the code is in `spikes/live/`, outside the workspaces and outside `make check`.
 
 Engine version measured: `@excalidraw/excalidraw@0.18.1` with `react` and `react-dom` 19.3.1, `vite` 8.4.4 and `playwright-core` 1.66.0 (all exact pins, past the cooldown). Bun 1.4.5 on the host (macOS arm64), Bun 1.4.3 in the container (the root `packageManager`).

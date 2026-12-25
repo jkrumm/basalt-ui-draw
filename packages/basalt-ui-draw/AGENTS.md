@@ -1,6 +1,6 @@
 # packages/basalt-ui-draw — Agent Instructions
 
-Read this before changing anything under `packages/basalt-ui-draw/`. Paths are from the package root, except `docs/` and `spikes/`, which are the repo's. The React parts are in `src/react/AGENTS.md`.
+Read this before changing anything under `packages/basalt-ui-draw/`. Paths are from the package root, except `docs/`, which is the repo's. The React parts are in `src/react/AGENTS.md`.
 
 ## Gotchas
 

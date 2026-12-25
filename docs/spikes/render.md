@@ -1,5 +1,7 @@
 # Spike: render
 
+The spike code is deleted; e860c14 is the last commit with it. The paths and rerun commands below are history: they run only in a checkout of that commit.
+
 Does the official `@excalidraw/cli` render, convert Mermaid and lint ten fixture drawings on the dev host without an account? Plan row `draw-spike-render`; the code is in `spikes/render/`, outside the workspaces and outside `make check`.
 
 Versions measured: `@excalidraw/cli` 1.4.0 (published 2026-12-14, MIT, Node 22 or later; the host has Node 26.15.0), `@excalidraw/excalidraw` 0.18.1 for the page, `playwright-core` 1.66.0, `pixelmatch` 8.0.0, `pngjs` 7.0.0, `vite` 8.4.4, all exact. Browser: the installed Google Chrome 159.0.8154.110, which the CLI picks without `--browser-path`. For one timing comparison, Chrome for Testing 158.0.8127.88 from the puppeteer cache.
