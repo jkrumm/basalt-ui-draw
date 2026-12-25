@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "When the CLI refuses text on a line or image, it now says to add a text element."
+time: 2026-12-25T13:00:04.000000+01:00

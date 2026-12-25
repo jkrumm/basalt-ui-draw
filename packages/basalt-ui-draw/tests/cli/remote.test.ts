@@ -303,7 +303,7 @@ describe('pull and push', () => {
 
     const result = await run(['push', ID])
     expect(result.exit).toBe(1)
-    expect(result.stderr).toBe(`an account keeps 1 drawing: open ${origin()}/d/${ID}\n`)
+    expect(result.stderr).toBe(`an account keeps 1 drawing: open ${origin()}\n`)
   })
 })
 

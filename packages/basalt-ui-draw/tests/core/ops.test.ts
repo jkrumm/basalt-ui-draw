@@ -894,3 +894,136 @@ describe('update of a text', () => {
     expect(find(grown, 'T').width).toBe(120)
   })
 })
+
+describe('a patch is judged by its end', () => {
+  const framed: DrawingOp[] = [
+    { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, width: 400, height: 300 },
+    { op: 'add', type: 'rectangle', id: 'A', x: 20, y: 20, text: 'a' },
+    { op: 'update', id: 'A', set: { frameId: 'F' } },
+  ]
+  const framesOf = (doc: DrawingFile) =>
+    doc.elements.filter((e) => e.id !== 'F').map((e) => e['frameId'])
+
+  test.each<[string, DrawingOp[]]>([
+    [
+      'the child moved down, then the frame grown',
+      [
+        { op: 'move', ids: ['A'], dx: 0, dy: 500 },
+        { op: 'update', id: 'F', set: { height: 800 } },
+      ],
+    ],
+    [
+      'the frame moved by update, then the child',
+      [
+        { op: 'update', id: 'F', set: { y: 1000 } },
+        { op: 'move', ids: ['A'], dx: 0, dy: 1000 },
+      ],
+    ],
+    [
+      'the child moved by update, then the frame',
+      [
+        { op: 'update', id: 'A', set: { y: 1020 } },
+        { op: 'update', id: 'F', set: { y: 1000 } },
+      ],
+    ],
+  ])('an element inside its frame at the end keeps it: %s', (_, ops) => {
+    expect(framesOf(run(run(empty(), framed), ops))).toEqual(['F', 'F'])
+  })
+
+  test('a frame set first, then the move into it', () => {
+    const before = run(empty(), [
+      { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, width: 400, height: 300 },
+      { op: 'add', type: 'rectangle', id: 'A', x: 900, y: 900, text: 'a' },
+    ])
+
+    const doc = run(before, [
+      { op: 'update', id: 'A', set: { frameId: 'F' } },
+      { op: 'move', ids: ['A'], dx: -880, dy: -880 },
+    ])
+
+    expect(framesOf(doc)).toEqual(['F', 'F'])
+  })
+
+  test('a bound label of a chosen width that gets fewer lines is as high as they are, centred', () => {
+    const doc = run(empty(), [{ op: 'add', type: 'rectangle', id: 'C', x: 0, y: 0, text: 'x' }])
+    const id = (doc.elements.at(-1) as DrawingElement).id
+    const long = run(doc, [
+      { op: 'update', id, set: { autoResize: false, width: 60 } },
+      { op: 'label', id: 'C', text: 'one two three' },
+    ])
+
+    const label = find(run(long, [{ op: 'label', id: 'C', text: 'one' }]), id)
+
+    expect(label.height).toBe(25)
+    expect(label.y + label.height / 2).toBe(40)
+  })
+
+  test('an update of a shape shifts an arrow bound to it at both ends, route and label', () => {
+    const loop = run(routed(), [
+      { op: 'update', id: 'AR', set: { endBinding: { elementId: 'A', focus: 0, gap: 8 } } },
+    ])
+    const label = loop.elements.find((e) => e['containerId'] === 'AR') as DrawingElement
+    const arrow = find(loop, 'AR')
+
+    const doc = run(loop, [
+      { op: 'update', id: 'A', set: { x: find(loop, 'A').x + 30, y: find(loop, 'A').y + 20 } },
+      { op: 'update', id: 'A', set: { width: 300 } },
+    ])
+
+    expect(boxOf(find(doc, 'AR'))).toEqual({ ...boxOf(arrow), x: arrow.x + 30, y: arrow.y + 20 })
+    expect(find(doc, 'AR')['points']).toEqual(arrow['points'])
+    expect(boxOf(find(doc, label.id))).toEqual({
+      ...boxOf(label),
+      x: label.x + 30,
+      y: label.y + 20,
+    })
+  })
+
+  test('text on an element that carries no label names a text element', () => {
+    const doc = run(empty(), [{ op: 'add', type: 'line', id: 'L', x: 0, y: 0 }])
+    const image = { ...find(doc, 'L'), id: 'I', type: 'image' }
+
+    for (const id of ['L', 'I']) {
+      const result = applyOps({ ...doc, elements: [...doc.elements, image] }, [
+        { op: 'update', id, set: { text: 'Hi' } },
+      ])
+
+      expect(result.ok ? [] : result.errors.map((e) => e.message)).toEqual([
+        expect.stringContaining('add a text element'),
+      ])
+    }
+  })
+
+  test.each<[string, Record<string, unknown>, string]>([
+    ['a width', { autoResize: false, width: 120 }, 'alpha beta\ngamma'],
+    [
+      'a width beside the same text',
+      { autoResize: false, width: 120, text: 'alpha beta gamma' },
+      'alpha beta\ngamma',
+    ],
+  ])('%s breaks the lines of the text there', (_, set, lines) => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'text', id: 'T', x: 0, y: 0, text: 'alpha beta gamma' },
+    ])
+
+    const text = find(run(doc, [{ op: 'update', id: 'T', set }]), 'T')
+
+    expect(text['text']).toBe(lines)
+    expect(text['originalText']).toBe('alpha beta gamma')
+  })
+
+  test('a new width or font size breaks the original text again, never the broken one', () => {
+    const fixed = run(empty(), [
+      { op: 'add', type: 'text', id: 'T', x: 0, y: 0, text: 'alpha beta gamma' },
+      { op: 'update', id: 'T', set: { autoResize: false, width: 120 } },
+    ])
+
+    const wide = find(run(fixed, [{ op: 'update', id: 'T', set: { width: 400 } }]), 'T')
+    const small = find(run(fixed, [{ op: 'update', id: 'T', set: { fontSize: 10 } }]), 'T')
+    const resent = run(fixed, [{ op: 'update', id: 'T', set: { text: 'alpha beta\ngamma' } }])
+
+    expect(wide['text']).toBe('alpha beta gamma')
+    expect(small['text']).toBe('alpha beta gamma')
+    expect(find(resent, 'T')).toEqual(find(fixed, 'T'))
+  })
+})

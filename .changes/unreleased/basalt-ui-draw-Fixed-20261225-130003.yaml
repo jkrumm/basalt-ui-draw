@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Updating a shape no longer collapses an arrow bound to it at both ends."
+time: 2026-12-25T13:00:03.000000+01:00

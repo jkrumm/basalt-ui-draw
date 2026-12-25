@@ -73,7 +73,9 @@ function hostedError(url: string, id?: DrawingId): (error: unknown) => never {
       (error instanceof WorkspaceError &&
         (error.code === 'not-found' || error.code === 'invalid-id'))
     if (kept || !(error instanceof Error)) throw error
-    throw new CliError(`${error.message}: open ${pageOf(url, id)}`)
+    // A quota refuses a first push too, and that drawing has no page: the list is where room is made.
+    const full = error instanceof WorkspaceError && error.code === 'quota'
+    throw new CliError(`${error.message}: open ${pageOf(url, full ? undefined : id)}`)
   }
 }
 

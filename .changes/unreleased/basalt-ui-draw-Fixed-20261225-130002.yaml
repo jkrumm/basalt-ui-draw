@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A new width or font size now breaks a fixed-width text's lines again."
+time: 2026-12-25T13:00:02.000000+01:00

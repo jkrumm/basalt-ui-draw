@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A push refused by a quota now links to the list of drawings instead of a missing page."
+time: 2026-12-25T13:00:05.000000+01:00

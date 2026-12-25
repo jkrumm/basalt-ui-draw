@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A patch now takes an element out of its frame only if the element ends outside, ignoring positions between two operations."
+time: 2026-12-25T13:00:00.000000+01:00

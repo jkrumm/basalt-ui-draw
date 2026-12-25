@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A fixed-width label with fewer lines is now only as high as its lines and stays centred."
+time: 2026-12-25T13:00:01.000000+01:00

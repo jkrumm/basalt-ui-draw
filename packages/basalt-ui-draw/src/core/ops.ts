@@ -141,6 +141,7 @@ const LABEL_KEYS = [
 ] as const
 
 const LABEL_WAY = 'use the label operation'
+const TEXT_WAY = 'add a text element'
 const FRAME_WAY = 'use set.name'
 const GAP = 8
 const CHAR_WIDTH = 0.6
@@ -507,6 +508,8 @@ interface Run {
   deleted: Set<string>
   /** The ids already bumped by the operation in progress: one operation bumps an element once. */
   touched: Set<string>
+  /** The ids whose box or frame an operation set or moved: `leaveFrames` judges them after the last one. */
+  placed: Set<string>
   ids: () => string
   random: () => number
   now: () => number
@@ -850,7 +853,10 @@ function retextFields(element: Fields, text: string): Fields {
   const width = numberOr(element['width'], 0)
   const wrapped = wrapText(text, width, fontSize)
   const { height } = measureText(wrapped, fontSize, lineHeight)
-  return { text: wrapped, width, height: Math.max(numberOr(element['height'], 0), height) }
+  // A label is as high as its lines, or it sits above the middle; a free text keeps a height given to it.
+  const bound = typeof element['containerId'] === 'string'
+  const kept = bound ? 0 : numberOr(element['height'], 0)
+  return { text: wrapped, width, height: Math.max(kept, height) }
 }
 
 function retext(run: Run, label: DrawingElement, text: string): void {
@@ -1062,8 +1068,13 @@ function extent(element: DrawingElement): {
   return { left: cx - x, top: cy - y, right: cx + x, bottom: cy + y }
 }
 
+/** Notes what the operation in progress placed, itself or a frame, for `leaveFrames`. */
+function place(run: Run): void {
+  for (const id of run.touched) run.placed.add(id)
+}
+
 /**
- * Takes out of its frame every element the operation in progress changed, itself or its frame, that ends wholly
+ * Takes out of its frame every element the operations placed, itself or its frame, that ends the patch wholly
  * outside it: the editor and the render would clip all of it away. A label goes with its shape.
  */
 function leaveFrames(run: Run): void {
@@ -1073,7 +1084,7 @@ function leaveFrames(run: Run): void {
     if (typeof frameId !== 'string') continue
     const frame = run.byId.get(frameId)
     if (frame === undefined || frame.isDeleted) continue
-    if (!run.touched.has(element.id) && !run.touched.has(frame.id)) continue
+    if (!run.placed.has(element.id) && !run.placed.has(frame.id)) continue
     const own = extent(element)
     const outer = extent(frame)
     const outside =
@@ -1133,7 +1144,8 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   if (element.type !== 'text') {
     const key = ['text', 'originalText'].find((name) => Object.hasOwn(op.set, name))
     if (key !== undefined) {
-      const way = element.type === 'frame' || element.type === 'magicframe' ? FRAME_WAY : LABEL_WAY
+      const framed = element.type === 'frame' || element.type === 'magicframe'
+      const way = framed ? FRAME_WAY : LABELABLE.has(element.type) ? LABEL_WAY : TEXT_WAY
       throw new OpFailure('set.' + key + ' on a ' + element.type + ' draws nothing: ' + way)
     }
   }
@@ -1153,14 +1165,24 @@ function applyUpdate(run: Run, op: UpdateOp): void {
     fields['height'] = height
   }
   const next = { ...element, ...fields }
-  const retextLabel =
+  const newText =
     element.type === 'text' &&
     typeof fields['text'] === 'string' &&
     fields['text'] !== element['text']
+  // A chosen width breaks the lines, so a change of what decides them breaks the original again.
+  const rewrap =
+    element.type === 'text' &&
+    next['autoResize'] === false &&
+    ['width', 'fontSize', 'autoResize'].some(
+      (key) => fields[key] !== undefined && fields[key] !== element[key],
+    )
+  const retextLabel = newText || rewrap
   if (retextLabel) {
-    const text = fields['text'] as string
-    fields['originalText'] ??= text
-    const sized = retextFields(next, text)
+    if (newText) fields['originalText'] ??= fields['text']
+    const source = newText
+      ? fields['text']
+      : (fields['originalText'] ?? element['originalText'] ?? element['text'])
+    const sized = retextFields(next, String(source))
     fields['text'] = sized['text']
     fields['width'] ??= sized['width']
     fields['height'] ??= sized['height']
@@ -1183,13 +1205,14 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   }
   // A new box keeps the label centred and the arrows bound to it on its edge, as a move does.
   if (deepEqual(box, [element.x, element.y, element.width, element.height])) {
-    if (fields['frameId'] !== undefined) leaveFrames(run)
+    if (fields['frameId'] !== undefined) place(run)
     return
   }
   if (label !== undefined) placeLabel(run, label, element)
   // A route just set is not cut again: the ends of an orthogonal one would slant.
   if (!routed) recutAround(run, new Set([element.id]))
-  leaveFrames(run)
+  shiftLoops(run, element, element.x - box[0]!, element.y - box[1]!)
+  place(run)
 }
 
 function applyDelete(run: Run, op: DeleteOp): void {
@@ -1269,13 +1292,31 @@ function applyLabel(run: Run, op: LabelOp): void {
   placeLabel(run, label, container)
 }
 
+/** An arrow bound to one shape at both ends has no line between two shapes to be cut on: it keeps its route. */
+function isLoop(arrow: DrawingElement): boolean {
+  const start = bindingId(arrow['startBinding'])
+  return start !== undefined && start === bindingId(arrow['endBinding'])
+}
+
+/** Takes the loops of a shape, and their labels, along by the step the shape made. */
+function shiftLoops(run: Run, shape: DrawingElement, dx: number, dy: number): void {
+  for (const arrow of run.elements) {
+    if (arrow.isDeleted || arrow.type !== 'arrow' || !isLoop(arrow)) continue
+    if (bindingId(arrow['startBinding']) !== shape.id) continue
+    for (const element of [arrow, labelOf(run, arrow)]) {
+      if (element === undefined) continue
+      assign(run, element, { x: round2(element.x + dx), y: round2(element.y + dy) })
+    }
+  }
+}
+
 /**
  * Re-cuts the arrows a change of the `moved` elements leaves off their shapes: an arrow not in the set that is
  * bound to one of them, and an arrow in the set that is bound to one that is not (its bindings win).
  */
 function recutAround(run: Run, moved: ReadonlySet<string>): void {
   for (const arrow of run.elements) {
-    if (arrow.isDeleted || arrow.type !== 'arrow') continue
+    if (arrow.isDeleted || arrow.type !== 'arrow' || isLoop(arrow)) continue
     const ends = [bindingId(arrow['startBinding']), bindingId(arrow['endBinding'])].filter(
       (id): id is string => id !== undefined && run.byId.get(id)?.isDeleted === false,
     )
@@ -1310,7 +1351,7 @@ function applyMove(run: Run, op: MoveOp): void {
     assign(run, element, { x: round2(element.x + op.dx), y: round2(element.y + op.dy) })
   }
   recutAround(run, moving)
-  leaveFrames(run)
+  place(run)
 }
 
 function applyGroup(run: Run, op: GroupOp): void {
@@ -1371,6 +1412,7 @@ export function applyOps(
     byId: new Map(copy.elements.map((element) => [element.id, element])),
     changed: new Set(),
     touched: new Set(),
+    placed: new Set(),
     deleted: new Set(),
     ids: options.ids ?? (() => generateId(run)),
     random,
@@ -1388,6 +1430,7 @@ export function applyOps(
       return { ok: false, errors: [fault] }
     }
   }
+  leaveFrames(run)
   // The last gate: whatever the checks above let through, the result is a file validateDrawing accepts.
   const before = new Set(validateDrawing(doc).map((p) => p.path + ' ' + p.message))
   const broken = validateDrawing(copy).filter((p) => !before.has(p.path + ' ' + p.message))
