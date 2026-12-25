@@ -1073,6 +1073,18 @@ function place(run: Run): void {
   for (const id of run.touched) run.placed.add(id)
 }
 
+/** True when nothing of the element's box is within the frame's. */
+function liesOutside(element: DrawingElement, frame: DrawingElement): boolean {
+  const own = extent(element)
+  const outer = extent(frame)
+  return (
+    own.right < outer.left ||
+    own.left > outer.right ||
+    own.bottom < outer.top ||
+    own.top > outer.bottom
+  )
+}
+
 /**
  * Takes out of its frame every element the operations placed, itself or its frame, that ends the patch wholly
  * outside it: the editor and the render would clip all of it away. A label goes with its shape.
@@ -1085,14 +1097,7 @@ function leaveFrames(run: Run): void {
     const frame = run.byId.get(frameId)
     if (frame === undefined || frame.isDeleted) continue
     if (!run.placed.has(element.id) && !run.placed.has(frame.id)) continue
-    const own = extent(element)
-    const outer = extent(frame)
-    const outside =
-      own.right < outer.left ||
-      own.left > outer.right ||
-      own.bottom < outer.top ||
-      own.top > outer.bottom
-    if (!outside) continue
+    if (!liesOutside(element, frame)) continue
     assign(run, element, { frameId: null })
     const label = labelOf(run, element)
     if (label !== undefined) assign(run, label, { frameId: null })
@@ -1173,9 +1178,7 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   const rewrap =
     element.type === 'text' &&
     next['autoResize'] === false &&
-    ['width', 'fontSize', 'autoResize'].some(
-      (key) => fields[key] !== undefined && fields[key] !== element[key],
-    )
+    ['width', 'fontSize'].some((key) => fields[key] !== undefined && fields[key] !== element[key])
   const retextLabel = newText || rewrap
   if (retextLabel) {
     // Stored before the lines break, so a text that carried no original keeps its words.
@@ -1329,6 +1332,13 @@ function recutAround(run: Run, moved: ReadonlySet<string>): void {
 
 function applyMove(run: Run, op: MoveOp): void {
   const moving = new Set<string>()
+  // A child this patch already put wholly outside does not ride along: `leaveFrames` takes it out at the end,
+  // unless the frame ends over it. A label counts as its shape. An id the move names moves all the same.
+  const leftBehind = (child: DrawingElement, frame: DrawingElement): boolean => {
+    const container = child['containerId']
+    const shape = (typeof container === 'string' ? run.byId.get(container) : undefined) ?? child
+    return (run.placed.has(shape.id) || run.placed.has(frame.id)) && liesOutside(shape, frame)
+  }
   const add = (element: DrawingElement): void => {
     if (moving.has(element.id)) return
     moving.add(element.id)
@@ -1336,8 +1346,10 @@ function applyMove(run: Run, op: MoveOp): void {
     if (label !== undefined) add(label)
     if (element.type !== 'frame') return
     for (const child of run.elements)
-      if (!child.isDeleted && child['frameId'] === element.id) add(child)
+      if (!child.isDeleted && child['frameId'] === element.id && !leftBehind(child, element))
+        add(child)
   }
+
   for (const id of op.ids) add(need(run, id))
   // An arrow whose two ends move goes with them as it is, its route included.
   for (const arrow of run.elements) {

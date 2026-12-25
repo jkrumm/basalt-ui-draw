@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Pinning the width of a text no longer breaks a line that fits."
+time: 2026-12-25T14:00:01.000000+01:00

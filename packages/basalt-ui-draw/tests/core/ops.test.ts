@@ -930,6 +930,44 @@ describe('a patch is judged by its end', () => {
     expect(framesOf(run(run(empty(), framed), ops))).toEqual(['F', 'F'])
   })
 
+  test.each<[string, string[]]>([
+    ['the frame alone', ['F']],
+    ['the frame named before the child', ['F', 'A']],
+  ])('a child moved out rides along only when the move names it: %s', (_, ids) => {
+    const doc = run(run(empty(), framed), [
+      { op: 'move', ids: ['A'], dx: 0, dy: 500 },
+      { op: 'move', ids, dx: 100, dy: 0 },
+    ])
+    const named = ids.includes('A')
+
+    expect(boxOf(find(doc, 'A'))).toMatchObject({ x: named ? 120 : 20, y: 520 })
+    expect(framesOf(doc)).toEqual([null, null])
+  })
+
+  test('a frame moved over a child it was moved away from keeps it', () => {
+    const doc = run(run(empty(), framed), [
+      { op: 'move', ids: ['A'], dx: 500, dy: 0 },
+      { op: 'move', ids: ['F'], dx: 500, dy: 0 },
+    ])
+
+    expect(boxOf(find(doc, 'A'))).toMatchObject({ x: 520, y: 20 })
+    expect(framesOf(doc)).toEqual(['F', 'F'])
+  })
+
+  test.each<[string, Record<string, unknown>]>([
+    ['without a width', { autoResize: false }],
+    ['with the same width', { autoResize: false, width: 45 }],
+  ])('a width pinned %s breaks no line that fits', (_, set) => {
+    const doc = run(empty(), [{ op: 'add', type: 'text', id: 'T', x: 0, y: 0, text: 'hello' }])
+    // As the editor measures it with the real font: narrower than the core's estimate.
+    Object.assign(find(doc, 'T'), { width: 45 })
+
+    const text = find(run(doc, [{ op: 'update', id: 'T', set }]), 'T')
+
+    expect(text['text']).toBe('hello')
+    expect(text.height).toBe(find(doc, 'T').height)
+  })
+
   test('a frame set first, then the move into it', () => {
     const before = run(empty(), [
       { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, width: 400, height: 300 },

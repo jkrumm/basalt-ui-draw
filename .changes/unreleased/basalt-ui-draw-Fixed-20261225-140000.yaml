@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Moving a frame no longer drags along an element the same patch had moved out of it."
+time: 2026-12-25T14:00:00.000000+01:00
