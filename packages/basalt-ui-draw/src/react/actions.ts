@@ -181,6 +181,8 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
       for (let n = 1; n <= 200; n += 1) {
         const name = n === 1 ? 'Untitled' : `Untitled ${n}`
         const id = joinId(folder, withExtension(name))
+        // a trashed drawing with unsaved changes frees its name in the workspace, and keeps them for a restore
+        if (session.documents.has(id)) continue
         const result = await workspace.save(id, emptyDrawing(), null)
         if (!result.ok) continue
         stale()

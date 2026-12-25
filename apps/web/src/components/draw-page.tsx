@@ -103,7 +103,7 @@ export function DrawPage({ id, onOpen }: DrawPageProps) {
 }
 
 function OpenDrawing({ id, onOpen, onStatus }: OpenDrawingProps) {
-  const { workspace } = useDraw()
+  const { workspace, session } = useDraw()
   const host = useRef<HTMLDivElement>(null)
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -114,7 +114,7 @@ function OpenDrawing({ id, onOpen, onStatus }: OpenDrawingProps) {
 
   /** A drawing made from a file or a template opens in a tab of its own. */
   async function open(doc: Parameters<typeof saveAsNew>[1], name: string): Promise<void> {
-    const made = await saveAsNew(workspace, doc, name)
+    const made = await saveAsNew(workspace, doc, name, session.documents.keys())
     if (made === undefined) return
     notify('success', { message: `Created "${displayName(made)}"` })
     onOpen(made)

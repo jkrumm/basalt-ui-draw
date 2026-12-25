@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A new drawing opens empty when it would have taken the name of a trashed drawing that still has unsaved changes. It gets the next free name."
+time: 2026-12-25T08:00:00.000000+01:00

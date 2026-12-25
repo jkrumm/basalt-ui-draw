@@ -169,6 +169,7 @@ const { DrawPage } = await import('../src/components/draw-page')
 const { TrashPage } = await import('../src/components/trash-page')
 const { HomePage } = await import('../src/components/home-page')
 const { browserDetails } = await import('../src/lib/details')
+const { saveAsNew } = await import('../src/lib/new-drawing')
 const { railBlocks } = await import('../src/rail')
 const { NAV } = await import('../src/nav')
 
@@ -384,6 +385,13 @@ describe('the web app', () => {
       expect(main.getAllByRole('button', { name: 'New drawing' })).toHaveLength(1)
     },
   )
+
+  describe('saveAsNew', () => {
+    test('a name with unsaved changes held counts as taken', async () => {
+      const held = ['Untitled.excalidraw']
+      expect(await saveAsNew(workspace, doc(), 'Untitled', held)).toBe('Untitled 2.excalidraw')
+    })
+  })
 
   describe('browserDetails', () => {
     test('counts the elements that are not deleted and has no summary', async () => {

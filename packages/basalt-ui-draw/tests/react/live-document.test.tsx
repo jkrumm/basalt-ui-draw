@@ -2,7 +2,10 @@ import '../setup/dom'
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { DrawingElement, DrawingFile, Workspace } from '../../src/core/index.js'
+import { useDrawActions } from '../../src/react/actions.js'
+import type { DrawActions } from '../../src/react/actions.js'
 import { DrawProvider } from '../../src/react/DrawProvider.js'
+import { documentsOf, dropDocument } from '../../src/react/save/documents.js'
 import type { SaveState } from '../../src/react/save/use-autosave.js'
 import { ID, docOf, el, fakeEditor, fakeEngine, seeded } from './save-support.js'
 import { storage } from './support.js'
@@ -173,6 +176,38 @@ describe('a drawing closed before it is saved', () => {
     }
     return { ...t, inner, view, page, states, ready, go, edit, leaveOffline, conflict }
   }
+
+  test('keeps its name from a new drawing after it was trashed', async () => {
+    const NAME = 'Untitled.excalidraw'
+    const { inner } = await seeded()
+    await inner.save(NAME, docOf(el('old')), null)
+    let actions: DrawActions | undefined
+    function Probe(): null {
+      actions = useDrawActions()
+      return null
+    }
+    const page = (id: string) => (
+      <DrawProvider workspace={inner} storage={storage}>
+        <Probe />
+        <DrawDocument key={id} id={id} />
+      </DrawProvider>
+    )
+    const view = render(page(NAME))
+    await waitFor(() => expect(view.queryByTestId('editor')).not.toBeNull())
+    await act(async () => editor.initialize())
+    await settle()
+
+    await act(async () => actions!.trash([NAME]))
+    await act(async () => editor.current.edit([el('old'), el('stroke')]))
+    view.rerender(page(ID))
+    await settle()
+    const made = await act(() => actions!.create({ folder: '' }))
+
+    expect(made).toBe('Untitled 2.excalidraw')
+    expect((await inner.read(made!)).doc.elements).toEqual([])
+    expect(documentsOf(inner).has(NAME)).toBe(true)
+    dropDocument(documentsOf(inner), NAME) // its page-close warning would outlive the test
+  })
 
   test('inside the delay stores the edit, and never an empty drawing', async () => {
     const t = await opened()

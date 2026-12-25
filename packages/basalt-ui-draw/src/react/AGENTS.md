@@ -19,8 +19,10 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
 - **Unsaved drawings** (`save/documents.ts`): `session.documents` is one map per workspace, whichever provider shows it.
   An entry stays until its drawing is saved, and `DrawDocument` opens such a drawing with the entry's saver and no read
   (the connection may be gone); that saver takes the editor from `onInitialize` on. A move or a trash saves first and
-  skips what does not save; `moveDocument` takes the entry to the new id before the `moved` event. While an entry is
-  unsaved its saver keeps the `beforeunload` warning, so drop one with `dropDocument`, never with `documents.delete`.
+  skips what does not save; `moveDocument` takes the entry to the new id before the `moved` event. A new
+  drawing never takes a held id (`create`, and a host's own naming), as a trashed drawing's entry outlives its name.
+  While an entry is unsaved its saver keeps the `beforeunload` warning, so drop one with `dropDocument`, never with
+  `documents.delete`.
 - **A save keeps the stored form** (`save/stored-form.ts`): a page setting the editor starts to export is added to
   `SETTINGS` there, or a save drops the change. `canvas/nudge.ts` (undo for arrow-key moves) goes once an editor bump
   captures them; `tests/browser/stored-form-browser.test.ts` holds both. Undo and redo re-lay every bound label with the
