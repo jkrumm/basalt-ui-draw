@@ -1,7 +1,9 @@
 title: "Moves by the CLI keep arrows, frames and labels together, and render shows what the editor shows"
 kind: chore
 prio: 20
-after: [sw-draw-cli-truth, sw-draw-gate]
+after: [ sw-draw-cli-truth, sw-draw-gate ]
+issue: 11218
+outcome: done
 facts:
   why: |-
     Read from the code; each with the smallest patch:
