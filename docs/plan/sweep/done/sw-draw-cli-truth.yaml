@@ -1,6 +1,8 @@
 title: "The CLI refuses edits that draw nothing and keeps local settings on pull"
 kind: bug
 prio: 10
+issue: 10661
+outcome: done
 facts:
   why: |-
     - update with set.text on a box, arrow or frame prints "updated" and draws nothing (packages/basalt-ui-draw/src/core/ops.ts:1009).
