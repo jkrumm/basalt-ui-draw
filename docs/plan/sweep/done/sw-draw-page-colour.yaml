@@ -1,7 +1,9 @@
 title: "A change of the page colour is saved, and another writer's colour arrives"
 kind: chore
 prio: 10
-after: [sw-draw-keep-edits]
+after: [ sw-draw-keep-edits ]
+issue: 11007
+outcome: done
 facts:
   why: |-
     - The hash that decides on a save ignores the page colour (packages/basalt-ui-draw/src/react/save/use-autosave.ts:140). Change only the background: no save, status Saved, no warning, the old colour on the next open.
