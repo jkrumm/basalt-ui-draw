@@ -1,0 +1,19 @@
+title: "The app opens in a browser that refuses storage and its channel"
+kind: bug
+prio: 35
+seat:
+  role: light
+paths:
+  - packages/basalt-ui-draw/src/browser/idb-workspace.ts
+facts:
+  why: |-
+    309d6cd34 (row sw-draw-web-start) guards the first visit, but createIdbWorkspace constructs its BroadcastChannel without a guard while the entry module is still loading. Firefox throws there when cookies and site data are blocked for the site (read in its source), so nothing renders, shared links included. A second reader confirmed it by walking the code. Re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/src/browser/idb-workspace.ts:184-186 and 222; apps/web/src/lib/workspace.ts:10 (for reading).
+  change: |-
+    Construct the channel in a try and leave it undefined when that throws; every later use already allows for that. A changie fragment.
+  acceptance: |-
+    - New test, red before: a BroadcastChannel class whose constructor throws is passed as the option: save and list work.
+    - The Issue says whether the app was opened once in Firefox with cookies blocked, or that it was not tried. make check passes.
+  decided: |-
+    The sweep's: the smallest change that closes the fault.
