@@ -10,7 +10,7 @@ facts:
   what: |-
     packages/basalt-ui-draw/src/react/actions.ts:141 (relocate), save/documents.ts:54 (moveDocument, for reading), DrawDocument.tsx:76.
   change: |-
-    In relocate(), first in the try of each pair: when session.documents holds the target id, throw an error that names the reason ("a trashed drawing with that name still has unsaved changes"); report() shows it. Do not drop the entry: its strokes are needed for a restore. src/react/AGENTS.md: a moved drawing never takes a held id either.
+    In relocate(), first in the try of each pair: when session.documents holds the target id, throw an error that names the reason ("a drawing with that name, perhaps in the trash, is open or has unsaved changes": the map also holds every open drawing, saved or not); report() shows it. Do not drop the entry: its strokes are needed for a restore. src/react/AGENTS.md: a moved drawing never takes a held id either.
   acceptance: |-
     - New test beside the one of 898704bba, red before: trash the open "Untitled", draw, switch away, rename a closed drawing to "Untitled": it keeps its old name, its file is unchanged and the held entry is still there. The same for a move of a folder.
     - make check passes.
