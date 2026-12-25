@@ -41,6 +41,9 @@ export function Thumbnail({ drawing, now, compact = false }: ThumbnailProps): Re
   // the image of the revision before stays until the new one is there
   const shown = found?.id === id ? found : undefined
 
+  const [stored, setStored] = useState(0)
+  useEffect(() => previews?.subscribe?.(() => setStored((count) => count + 1)), [previews])
+
   useEffect(() => {
     if (previews === undefined || current) return undefined
     let live = true
@@ -61,8 +64,8 @@ export function Thumbnail({ drawing, now, compact = false }: ThumbnailProps): Re
       live = false
     }
     // `now` asks again for a preview a save had not stored yet
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the clock is the retry
-  }, [previews, id, rev, current, now])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the clock and a new image are the retries
+  }, [previews, id, rev, current, now, stored])
 
   const box = cn('aspect-4/3', compact ? 'w-10' : 'w-full')
   if (shown === undefined) {

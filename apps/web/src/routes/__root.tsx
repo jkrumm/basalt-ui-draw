@@ -23,7 +23,8 @@ import { accountStorage } from '../lib/account-storage'
 import { authClient } from '../lib/auth-client'
 import { useHosted } from '../lib/hosted'
 import { browserDetails } from '../lib/details'
-import { localWorkspace, useWorkspace } from '../lib/workspace'
+import { drawSamplePreviewsWhenIdle } from '../lib/sample-previews'
+import { localPreviews, localWorkspace, useWorkspace } from '../lib/workspace'
 import { NAV } from '../nav'
 import { sessionQuery } from '../queries/session'
 import type { SessionUser } from '../queries/session'
@@ -46,11 +47,26 @@ function RootLayout() {
     if (changed) window.location.reload()
   }, [changed])
 
+  const local = workspace === localWorkspace
+
+  // The seeded samples were never saved by an editor, so no save drew them.
+  useEffect(() => {
+    if (!local) return undefined
+    return drawSamplePreviewsWhenIdle(localWorkspace, localPreviews)
+  }, [local])
+
   if (changed) return null
-  // only the browser's store has details: the public server writes none (yet)
-  const details = workspace === localWorkspace ? localDetails : undefined
+  // only the browser's store has details and previews: the public server keeps none (yet)
+  const details = local ? localDetails : undefined
+  const previews = local ? localPreviews : undefined
   return (
-    <DrawProvider workspace={workspace} storage={storage} details={details} toasts>
+    <DrawProvider
+      workspace={workspace}
+      storage={storage}
+      details={details}
+      previews={previews}
+      toasts
+    >
       <Shell user={user} />
     </DrawProvider>
   )

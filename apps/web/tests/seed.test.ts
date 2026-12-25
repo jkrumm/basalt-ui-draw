@@ -20,14 +20,14 @@ describe('seedIfFirstVisit', () => {
 
     const { drawings } = await workspace.list()
     expect(drawings.map((entry) => entry.id)).toEqual([
-      'Plan flow.excalidraw',
-      'Rough sketch.excalidraw',
-      'Service diagram.excalidraw',
+      'Phone screen.excalidraw',
+      'Release flow.excalidraw',
+      'Request path.excalidraw',
     ])
     for (const { id } of drawings) {
       const { doc } = await workspace.read(id)
-      expect(doc.elements.length).toBeGreaterThan(0)
-      expect(doc.elements.length).toBeLessThanOrEqual(12)
+      expect(doc.elements.length).toBeGreaterThanOrEqual(12)
+      expect(doc.elements.length).toBeLessThanOrEqual(25)
     }
     expect(storage.items.get(SEEDED_KEY)).toBe('1')
   })

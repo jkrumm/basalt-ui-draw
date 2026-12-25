@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Added
+body: "Previews in the browser: createIdbPreviewStore keeps them in IndexedDB, and drawStoredPreview draws one for a drawing no save made a picture of. A card shows a new image at once where the preview store has subscribe."
+time: 2026-12-25T18:00:00.000000+01:00

@@ -9,6 +9,14 @@ export function AboutLine() {
   return (
     <p className="text-sm text-muted-foreground">
       Excalidraw drawings that stay in your browser.{' '}
+      <a className="underline" href="https://basalt-ui.com" rel="noopener">
+        Built with Basalt UI
+      </a>
+      {' · '}
+      <a className="underline" href="https://vault.basalt-ui.com" rel="noopener">
+        Notes in Vault
+      </a>
+      {' · '}
       <a className="underline" href="https://github.com/jkrumm/basalt-ui-draw" rel="noopener">
         Source on GitHub
       </a>

@@ -3,7 +3,8 @@
 
 import type { ExportSceneData } from '@excalidraw/excalidraw/scene/export'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
-import type { DrawingId, PreviewFormat, Rev } from '../../core/index.js'
+import type { DrawingId, PreviewFormat, Rev, Workspace } from '../../core/index.js'
+import { loadEngine } from '../canvas/engine.js'
 import { isDefaultPage, storedAppState } from '../theme/page.js'
 import { runExportTransforms } from '../canvas/extensions.js'
 import type { ExportScene } from '../canvas/extensions.js'
@@ -69,6 +70,30 @@ export async function storePreview(options: StorePreviewOptions): Promise<boolea
   try {
     await previews.put(id, rev, await renderPreview(scene, engine), PREVIEW_FORMAT)
     return true
+  } catch {
+    return false
+  }
+}
+
+export interface DrawStoredPreviewOptions {
+  workspace: Workspace
+  id: DrawingId
+  previews: PreviewStore
+  /** What draws it; the editor module without it, loaded only when there is something to draw. */
+  engine?: () => Promise<PreviewEngine>
+}
+
+/**
+ * Draws and stores the preview of a drawing no save made one of (a seeded or imported file), from its stored content.
+ * Resolves whether the store holds one now, never throws.
+ */
+export async function drawStoredPreview(options: DrawStoredPreviewOptions): Promise<boolean> {
+  const { workspace, id, previews, engine = loadEngine } = options
+  try {
+    const { doc, rev } = await workspace.read(id)
+    if ((await previews.get(id, rev)) !== undefined) return true
+    const scene = { elements: doc.elements, appState: doc.appState, files: doc.files } as never
+    return await storePreview({ id, rev, scene, engine: await engine(), previews })
   } catch {
     return false
   }

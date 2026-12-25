@@ -177,12 +177,13 @@ describe('export transforms', () => {
       ...s,
       appState: { ...s.appState, name: 'a' },
     }))
-    registerExportTransform((s) => ({
+    const removeSecond = registerExportTransform((s) => ({
       ...s,
       appState: { ...s.appState, name: `${s.appState.name}b` },
     }))
     expect(runExportTransforms(scene).appState.name).toBe('ab')
     remove()
     expect(runExportTransforms(scene).appState.name).toBe('undefinedb')
+    removeSecond() // the registry is the process's: a later file would run it
   })
 })

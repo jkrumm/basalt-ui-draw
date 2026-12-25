@@ -24,6 +24,8 @@ export interface StoredPreview {
 export interface PreviewStore {
   get(id: DrawingId, rev: Rev): Promise<string | StoredPreview | undefined>
   put(id: DrawingId, rev: Rev, blob: Blob, format: PreviewFormat): Promise<void>
+  /** A store that can tell of a new image: a card that shows none asks again at once, else within a minute. */
+  subscribe?(listener: () => void): () => void
 }
 
 /** What a host knows of a drawing beyond its file: shown on the home page's card and table. */

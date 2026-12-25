@@ -35,6 +35,12 @@ describe('AboutLine', () => {
     expect(view.getByRole('link', { name: 'Source on GitHub' }).getAttribute('href')).toBe(
       'https://github.com/jkrumm/basalt-ui-draw',
     )
+    expect(view.getByRole('link', { name: 'Built with Basalt UI' }).getAttribute('href')).toBe(
+      'https://basalt-ui.com',
+    )
+    expect(view.getByRole('link', { name: 'Notes in Vault' }).getAttribute('href')).toBe(
+      'https://vault.basalt-ui.com',
+    )
   })
 
   test('nothing on a self-hosted instance', () => {

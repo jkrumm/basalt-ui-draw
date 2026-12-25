@@ -8,7 +8,7 @@ import {
   shouldOffer,
 } from '../src/lib/move-local'
 import type { OfferStorage } from '../src/lib/move-local'
-import { sampleDrawings } from '../src/samples'
+import { earlierSampleDrawings, sampleDrawings } from '../src/samples'
 
 const doc = (source: string): DrawingFile => ({
   type: 'excalidraw',
@@ -70,9 +70,11 @@ describe('moveLocalToAccount', () => {
     expect(await idsOf(local)).toEqual(Object.keys(THREE))
   })
 
-  test('leaves out the samples nobody changed, whichever browser built them', async () => {
+  test('leaves out old and new samples nobody changed, whichever browser built them', async () => {
     const local = createMemoryWorkspace()
-    for (const { id, doc: sample } of sampleDrawings()) await local.save(id, sample, null)
+    for (const { id, doc: sample } of [...sampleDrawings(), ...earlierSampleDrawings()]) {
+      await local.save(id, sample, null)
+    }
     const [edited] = sampleDrawings()
     if (edited === undefined) throw new Error('no sample')
     const { rev } = await local.read(edited.id)
