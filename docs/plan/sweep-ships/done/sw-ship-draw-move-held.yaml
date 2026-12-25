@@ -4,6 +4,8 @@ prio: 35
 paths:
   - packages/basalt-ui-draw/src/react/actions.ts
   - packages/basalt-ui-draw/src/react/AGENTS.md
+issue: 11092
+outcome: done
 facts:
   why: |-
     898704bba (row sw-ship-draw-held-name) covers new drawings only. rename() and move() can also put a closed drawing on the name of a trashed one with held strokes. moveDocument returns before it drops the stale entry when the moved drawing is not open. Opening it shows the trashed scene, and the first pull saves the mix into the moved file. Since 96074bf64. A second reader confirmed it by walking the code. Re-check each line before acting.
