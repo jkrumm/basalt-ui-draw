@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A folder store whose start failed sets itself up again on the next call, and its watchers then attach."
+time: 2026-12-25T15:00:01.000000+01:00

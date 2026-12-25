@@ -95,13 +95,18 @@ interface Browser {
 }
 
 /** Chromium is killed, not closed: closing Google Chrome takes ten seconds (docs/spikes/render.md, R1). */
-async function chromiumOf(
+export async function chromiumOf(
   chromium: typeof import('playwright-core').chromium,
   options: { channel?: string; executablePath?: string },
 ): Promise<Browser> {
   const server = await chromium.launchServer(options)
-  const browser = await chromium.connect(server.wsEndpoint())
-  return { browser, close: () => server.kill() }
+  try {
+    const browser = await chromium.connect(server.wsEndpoint())
+    return { browser, close: () => server.kill() }
+  } catch (error) {
+    await server.kill().catch(() => undefined)
+    throw error
+  }
 }
 
 async function launch(browserPath: string | undefined): Promise<Browser> {

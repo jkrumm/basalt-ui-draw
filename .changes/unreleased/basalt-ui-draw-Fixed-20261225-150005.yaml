@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A failed editor load and a failing change listener are logged to the console."
+time: 2026-12-25T15:00:05.000000+01:00

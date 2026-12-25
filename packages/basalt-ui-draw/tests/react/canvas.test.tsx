@@ -78,8 +78,16 @@ describe('DrawCanvas', () => {
 
   test('a rejected import shows the Retry state, and Retry imports again', async () => {
     failures = 1
+    const quiet = console.error
+    const logged: unknown[] = []
+    console.error = (...args: unknown[]) => logged.push(args.at(-1))
     const view = render(<DrawCanvas />)
-    await waitFor(() => expect(view.getByText('The editor did not load')).not.toBeNull())
+    try {
+      await waitFor(() => expect(view.getByText('The editor did not load')).not.toBeNull())
+    } finally {
+      console.error = quiet
+    }
+    expect(logged).toEqual([new Error('chunk failed')])
     fireEvent.click(view.getByRole('button', { name: 'Retry' }))
     expect(reset).toBe(1)
     await waitFor(() => expect(view.queryByTestId('editor')).not.toBeNull())

@@ -6,6 +6,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
+import type { Stats } from 'node:fs'
 import { mkdir, open, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import {
@@ -180,6 +181,21 @@ async function load(path: string): Promise<Loaded | null> {
   }
 }
 
+/**
+ * Whether a move from `source` to the existing `destination` changes only the case of the file's own name, on a
+ * disk that ignores case: both paths name one file, and the folder lists no entry under the new name. A folder
+ * part that differs in case is not one: a rename leaves the folder's name as it is.
+ */
+async function renamesCase(source: string, destination: string, taken: Stats): Promise<boolean> {
+  const folder = dirname(source)
+  const name = basename(destination)
+  if (dirname(destination) !== folder) return false
+  if (name.toLowerCase() !== basename(source).toLowerCase()) return false
+  const info = await stat(source)
+  if (info.ino !== taken.ino || info.dev !== taken.dev) return false
+  return !(await readdir(folder)).includes(name)
+}
+
 /** Temp file in the same directory, fsync, rename over the target. */
 async function writeAtomic(path: string, text: string): Promise<void> {
   const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`)
@@ -264,11 +280,22 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
   }
   let ready: Promise<Context> | undefined
   let opened: Context | undefined
+  /** Watchers that wait for the store: a failed setup leaves them here for the next one that works. */
+  const waiting = new Set<(hub: WatchHub) => void>()
   const context = (): Promise<Context> => {
-    ready ??= setup().then((made) => {
-      opened = made
-      return made
-    })
+    ready ??= setup().then(
+      (made) => {
+        opened = made
+        for (const attach of waiting) attach(made.hub)
+        waiting.clear()
+        return made
+      },
+      (error: unknown) => {
+        // A failure is not kept: the next call sets the store up again.
+        ready = undefined
+        throw error
+      },
+    )
     return ready
   }
 
@@ -460,7 +487,8 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
     await locked([from, to], async () => {
       if ((await load(source)) === null) throw new WorkspaceError('not-found', `no drawing ${from}`)
       if (from === to) return
-      if ((await stat(destination).catch(() => null)) !== null) {
+      const taken = await stat(destination).catch(() => null)
+      if (taken !== null && !(await renamesCase(source, destination, taken))) {
         throw new WorkspaceError('exists', `${to} already exists`)
       }
       await mkdir(dirname(destination), { recursive: true })
@@ -536,26 +564,32 @@ export function createFsWorkspace(options: FsWorkspaceOptions): FsWorkspace {
   const watch = (id: DrawingId, onChange: (change: Change) => void): (() => void) => {
     assertDrawingId(id)
     let stop: (() => void) | null = null
-    let cancelled = false
     // The baseline is read now, before the store is set up, so a write right after `watch` is a change.
     const baseline = baselineOf(options.root, join(options.root, ...id.split('/')))
-    const attach = (hub: Context['hub']): void => {
-      if (!cancelled) stop = hub.watch(id, onChange, baseline)
+    const attach = (hub: WatchHub): void => {
+      stop = hub.watch(id, onChange, baseline)
     }
     // Attached at once when the store is set up; otherwise when it is.
     if (opened !== undefined) attach(opened.hub)
-    else void context().then(({ hub }) => attach(hub))
+    else {
+      waiting.add(attach)
+      context().catch((error: unknown) => {
+        console.error(`basalt-ui-draw: ${id} is not watched yet, the store did not open`, error)
+      })
+    }
     return () => {
-      cancelled = true
+      waiting.delete(attach)
       stop?.()
     }
   }
 
   const close = (): void => {
-    const stopHub = async (): Promise<void> => {
-      if (ready !== undefined) (await ready).hub.close()
-    }
-    void stopHub()
+    waiting.clear()
+    // A store that did not open holds no watcher; the call that asked for it got the error.
+    ready?.then(
+      ({ hub }) => hub.close(),
+      () => undefined,
+    )
   }
 
   return {

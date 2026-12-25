@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A render leaves no browser behind when the connection to it fails."
+time: 2026-12-25T15:00:03.000000+01:00

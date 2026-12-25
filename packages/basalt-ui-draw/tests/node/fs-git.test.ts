@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { serialiseDrawing, workspaceConformance } from '../../src/core/index.ts'
@@ -125,6 +125,40 @@ describe('the commits of a drawing in a git folder', () => {
     // The sha of the newest commit reads the committed document.
     expect(await workspace.readRevision(id, commits[0] ?? '')).toEqual(drawing('three'))
     expect(await workspace.readRevision(id, commits[2] ?? '')).toEqual(drawing('one'))
+  })
+
+  test('sizing 20 revisions takes two git processes', async () => {
+    const root = await repository()
+    const id = 'a b.excalidraw'
+    for (let version = 0; version < 20; version++) {
+      await writeFile(join(root, id), serialiseDrawing(drawing('x'.repeat(version + 1))))
+      git(root, null, 'add', '-A')
+      git(root, null, 'commit', '--quiet', '-m', `v${version}`)
+    }
+    // A `git` first on PATH that notes each start and runs the real one.
+    const shim = await folder('draw-shim-')
+    const starts = join(shim, 'starts')
+    const real = Bun.which('git') ?? 'git'
+    await writeFile(
+      join(shim, 'git'),
+      `#!/bin/sh\necho start >> '${starts}'\nexec '${real}' "$@"\n`,
+      {
+        mode: 0o755,
+      },
+    )
+    const path = process.env['PATH']
+    process.env['PATH'] = `${shim}:${path}`
+    try {
+      const entries = await gitHistorySource(root).list(id, 50)
+      expect(entries.map((entry) => entry.size)).toEqual(
+        Array.from({ length: 20 }, (_, index) =>
+          Buffer.byteLength(serialiseDrawing(drawing('x'.repeat(20 - index)))),
+        ),
+      )
+    } finally {
+      process.env['PATH'] = path
+    }
+    expect((await readFile(starts, 'utf8')).trim().split('\n')).toHaveLength(2)
   })
 
   test('a sha git does not have is not-found', async () => {

@@ -67,7 +67,8 @@ export function DrawCanvas(props: DrawCanvasProps): ReactElement {
         if (!live) return
         leave = enterEditor() // before the editor renders: it saves what the editor will write
         setLoad({ status: 'ready', attempt, engine })
-      } catch {
+      } catch (error) {
+        console.error('basalt-ui-draw: the editor did not load', error)
         if (live) setLoad({ status: 'failed', attempt })
       }
     })()

@@ -74,8 +74,9 @@ export function createWatchHub(options: WatchHubOptions): WatchHub {
     for (const listener of Array.from(subscribers.get(id) ?? [])) {
       try {
         listener({ id, rev })
-      } catch {
-        // One failing listener does not stop the others.
+      } catch (error) {
+        // One failing listener does not stop the others, and is never rethrown: this runs inside a server.
+        console.error(`basalt-ui-draw: a watcher of ${id} failed`, error)
       }
     }
   }

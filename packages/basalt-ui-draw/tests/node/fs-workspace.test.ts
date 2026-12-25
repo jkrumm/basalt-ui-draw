@@ -21,6 +21,8 @@ import { createFsWorkspace, resolveStateDir } from '../../src/node/index.ts'
 import type { FsWorkspace } from '../../src/node/index.ts'
 
 const DAY_MS = 86_400_000
+/** macOS by default; the Linux of CI does not. */
+const ignoresCase = existsSync(tmpdir().toUpperCase())
 
 function drawing(label: string): DrawingFile {
   return {
@@ -232,6 +234,57 @@ describe('the file store', () => {
       expect(Date.parse(entries[index - 1]?.at ?? '')).toBeGreaterThanOrEqual(
         Date.parse(entries[index]?.at ?? ''),
       )
+    }
+  })
+
+  test('a move that changes only the case of the name renames the file and keeps its history', async () => {
+    const root = await folder()
+    const workspace = open({ root })
+    const first = await workspace.save('plan.excalidraw', drawing('one'), null)
+    if (!first.ok) throw new Error('save failed')
+    await workspace.save('plan.excalidraw', drawing('two'), first.rev)
+
+    await workspace.move('plan.excalidraw', 'Plan.excalidraw')
+
+    expect((await workspace.list()).drawings.map((entry) => entry.id)).toEqual(['Plan.excalidraw'])
+    expect(await workspace.readRevision('Plan.excalidraw', first.rev)).toEqual(drawing('one'))
+  })
+
+  test.skipIf(!ignoresCase)('a folder part in another case stays exists', async () => {
+    const root = await folder()
+    const workspace = open({ root })
+    await workspace.save('a/plan.excalidraw', drawing('one'), null)
+
+    await expect(workspace.move('a/plan.excalidraw', 'A/Plan.excalidraw')).rejects.toMatchObject({
+      code: 'exists',
+    })
+  })
+
+  test('a failed start is tried again, and a watcher from before it hears the next write', async () => {
+    const root = join(await folder(), 'root')
+    // A file where the folder belongs: setup fails.
+    await writeFile(root, '')
+    const workspace = open({ root })
+    const quiet = console.error
+    const logged: unknown[] = []
+    console.error = (...args: unknown[]) => logged.push(args)
+    const seen: unknown[] = []
+    try {
+      workspace.watch('a.excalidraw', (change) => seen.push(change.rev))
+      await expect(workspace.list()).rejects.toThrow()
+      workspace.close()
+
+      workspace.watch('a.excalidraw', (change) => seen.push(change.rev))
+      await expect(workspace.list()).rejects.toThrow()
+      await rm(root)
+      const saved = await workspace.save('a.excalidraw', drawing('one'), null)
+      if (!saved.ok) throw new Error('save failed')
+
+      expect((await workspace.list()).drawings).toHaveLength(1)
+      expect(seen).toEqual([saved.rev])
+      expect(logged.length).toBeGreaterThan(0)
+    } finally {
+      console.error = quiet
     }
   })
 

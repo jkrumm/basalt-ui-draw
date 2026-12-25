@@ -84,9 +84,13 @@ function useHistory(workspace: Workspace, id: DrawingId): Load | null {
         const [revisions, current] = await Promise.all([workspace.history(id), workspace.read(id)])
         next = { status: 'ready', revisions: unique(revisions), current }
       } catch (error) {
+        console.error(`basalt-ui-draw: the history of ${id} did not load`, error)
         next = { status: 'failed', message: messageOf(error) }
       }
-      if (live && turn === latest) setLoad(next)
+      // A list already shown stays when a later read fails.
+      if (live && turn === latest) {
+        setLoad((shown) => (next.status === 'failed' && shown?.status === 'ready' ? shown : next))
+      }
     }
     const stop = workspace.watch(id, () => void read())
     void read()

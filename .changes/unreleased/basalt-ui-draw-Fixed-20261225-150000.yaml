@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Reading the history of a drawing in a git folder starts two git processes, not one per commit."
+time: 2026-12-25T15:00:00.000000+01:00

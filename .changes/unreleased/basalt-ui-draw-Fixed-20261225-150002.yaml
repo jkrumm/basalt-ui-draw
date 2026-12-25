@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Renaming a drawing to the same name in another case works on a disk that ignores case."
+time: 2026-12-25T15:00:02.000000+01:00

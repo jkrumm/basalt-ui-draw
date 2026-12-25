@@ -13,15 +13,20 @@ const GIT_TIMEOUT_MS = 10_000
 /** A drawing with embedded images is large; `git show` must not stop at execFile's 1 MiB default. */
 const MAX_BYTES = 512 * 1024 * 1024
 
-function run(root: string, args: string[]): Promise<string | null> {
+function run(root: string, args: string[], input?: string): Promise<string | null> {
   const env = { ...gitEnvironment(), GIT_OPTIONAL_LOCKS: '0' }
   return new Promise((done) => {
-    execFile(
+    const child = execFile(
       'git',
       ['-C', root, ...args],
       { env, timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_BYTES, encoding: 'utf8' },
       (error, stdout) => done(error === null ? stdout : null),
     )
+    if (input !== undefined) {
+      // A git that ended early closes the pipe; its exit code already says so.
+      child.stdin?.on('error', () => undefined)
+      child.stdin?.end(input)
+    }
   })
 }
 
@@ -55,16 +60,22 @@ export function gitHistorySource(root: string): HistorySource {
             parts.length === 2 && SHA_RE.test(sha ?? '') && Number.isFinite(Date.parse(at ?? ''))
           )
         })
-      const sized = await Promise.all(
-        commits.map(async ([sha, at]) => {
-          const size = await run(root, ['cat-file', '-s', `${sha}:${pathOf(id)}`])
-          const bytes = size === null ? Number.NaN : Number(size.trim())
-          return Number.isInteger(bytes)
-            ? { rev: sha, at: new Date(at).toISOString(), size: bytes }
-            : null
-        }),
+      if (commits.length === 0) return []
+      // One process sizes every version: one line in per commit, one line out in the same order.
+      const checked = await run(
+        root,
+        ['cat-file', '--batch-check=%(objectsize)'],
+        commits.map(([sha]) => `${sha}:${pathOf(id)}\n`).join(''),
       )
-      return sized.filter((entry): entry is RevisionEntry => entry !== null)
+      if (checked === null) return []
+      const sizes = checked.split('\n')
+      // A commit that deleted the file answers `<name> missing`, which is no number.
+      return commits.flatMap(([sha, at], index) => {
+        const bytes = Number(sizes[index] || Number.NaN)
+        return Number.isInteger(bytes)
+          ? [{ rev: sha, at: new Date(at).toISOString(), size: bytes }]
+          : []
+      })
     },
 
     async read(id, rev): Promise<DrawingFile | null> {

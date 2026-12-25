@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "The history panel keeps its list when reading it again fails."
+time: 2026-12-25T15:00:04.000000+01:00

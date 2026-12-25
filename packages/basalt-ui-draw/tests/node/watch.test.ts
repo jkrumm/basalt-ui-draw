@@ -52,6 +52,37 @@ test('a write right after watch is reported when the baseline read is slow', asy
   expect(seen.some((change) => change.rev === 'one')).toBe(false)
 })
 
+test('a listener that throws is logged and the others still hear', () => {
+  const hub = createWatchHub({
+    root: tmpdir(),
+    pathOf: (id) => join(tmpdir(), id),
+    revOf: async () => null,
+  })
+  cleanups.push(() => hub.close())
+  const seen: Change[] = []
+  const id = 'no-such.excalidraw' as DrawingId
+  const baseline = async (): Promise<Rev | null> => null
+  hub.watch(
+    id,
+    () => {
+      throw new Error('listener')
+    },
+    baseline,
+  )
+  hub.watch(id, (change) => seen.push(change), baseline)
+  const quiet = console.error
+  const logged: unknown[][] = []
+  console.error = (...args: unknown[]) => logged.push(args)
+  try {
+    hub.report(id, 'one' as Rev)
+  } finally {
+    console.error = quiet
+  }
+
+  expect(seen).toHaveLength(1)
+  expect(logged).toHaveLength(1)
+})
+
 test('a second subscriber to the same id does not replace the first baseline', async () => {
   const root = await mkdtemp(join(tmpdir(), 'draw-hub-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))

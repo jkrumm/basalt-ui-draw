@@ -183,6 +183,36 @@ describe('RevisionPanel', () => {
     await ui().findByRole('img', { name: 'The drawing at this revision' })
   })
 
+  test('a later read that fails keeps the list shown', async () => {
+    const { inner, rev } = await seeded(docOf(el('a')))
+    let failing = false
+    const workspace = {
+      ...inner,
+      history: async (id: string) => {
+        if (failing) throw new Error('offline')
+        return inner.history(id)
+      },
+    }
+    const fake = fakeEngine()
+    render(<RevisionPanel id={ID} workspace={workspace} engine={async () => fake.engine} />)
+    await ui().findByRole('list', { name: 'Revisions' })
+    const quiet = console.error
+    const logged: unknown[] = []
+    console.error = (...args: unknown[]) => logged.push(args.at(-1))
+    try {
+      failing = true
+      await act(async () => {
+        await inner.save(ID, docOf(el('b')), rev)
+      })
+      await waitFor(() => expect(logged).toContainEqual(new Error('offline')))
+    } finally {
+      console.error = quiet
+    }
+
+    expect(ui().getByRole('list', { name: 'Revisions' })).toBeTruthy()
+    expect(ui().queryByText('The history did not load')).toBeNull()
+  })
+
   test('a content saved twice is listed once, at its newest place', async () => {
     const { rows } = await mount({ backToFirst: true })
 
