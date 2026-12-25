@@ -6,6 +6,8 @@ paths:
   - "packages/basalt-ui-draw/src/http/http-workspace.ts"
   - "packages/basalt-ui-draw/tests/core/boundary.test.ts"
   - "packages/basalt-ui-draw/tests/node/http-workspace.test.ts"
+issue: 10866
+outcome: done
 facts:
   why: |-
     Two copies of one stream reader drifted. In basalt-ui-mail an abort also cancels the reader, because a host's fetch may not pass the signal on; here it does not, so the read stays pending after close(). And this client has no idle limit: a connection that dies without closing is never renewed, and the open drawing and its revision panel stay old (watch() is per drawing; no list uses it). Read from the code, not reproduced.
