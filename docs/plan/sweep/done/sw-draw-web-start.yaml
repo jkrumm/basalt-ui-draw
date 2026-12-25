@@ -1,7 +1,9 @@
 title: "The web app starts without browser storage, recovers its database and offers Retry on a failed save"
 kind: bug
 prio: 20
-after: [sw-draw-gate]
+after: [ sw-draw-gate ]
+issue: 10667
+outcome: done
 facts:
   why: |-
     - main.tsx:59 awaits the sample drawings before the first render: a blocked or broken storage leaves a blank page, shared links included.
