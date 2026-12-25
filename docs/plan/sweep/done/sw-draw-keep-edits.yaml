@@ -1,7 +1,9 @@
 title: "Unsaved edits survive reopening, renaming and trashing a drawing"
 kind: bug
 prio: 20
-seat: {tier: opus, effort: medium, why: "Seat: opus because the save contract, conflicts and session entries interact, and the two obvious fixes lose data again."}
+seat: { tier: opus, effort: medium, why: "Seat: opus because the save contract, conflicts and session entries interact, and the two obvious fixes lose data again." }
+issue: 10663
+outcome: done
 facts:
   why: |-
     - After a failed save or an unanswered conflict, switching away and back builds a new saver from the stored copy and replaces the session entry (packages/basalt-ui-draw/src/react/DrawDocument.tsx:152): the edits are gone, and closing the page no longer warns.
