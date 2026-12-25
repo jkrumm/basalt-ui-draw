@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "An update of the points of an arrow or line keeps them as given and sets width and height from them; width or height without points is refused."
+time: 2026-12-25T12:00:03.000000+01:00

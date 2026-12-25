@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A move of both shapes of an arrow (or of the one shape it is bound to at both ends) moves the whole arrow and its label, so a bend or an elbow route stays. A move of one end keeps the other fields of the binding."
+time: 2026-12-25T12:00:00.000000+01:00

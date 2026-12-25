@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "render draws the label of a rotated shape turned, as the editor does."
+time: 2026-12-25T12:00:02.000000+01:00

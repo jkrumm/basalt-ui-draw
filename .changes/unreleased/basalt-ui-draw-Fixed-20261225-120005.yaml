@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Text width counts a wide East Asian character as 1 em, so the editor no longer cuts such text at both ends."
+time: 2026-12-25T12:00:05.000000+01:00

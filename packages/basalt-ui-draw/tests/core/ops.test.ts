@@ -674,6 +674,168 @@ describe('applyOps', () => {
   })
 })
 
+const boxOf = (e: DrawingElement) => ({ x: e.x, y: e.y, width: e.width, height: e.height })
+
+/** flow() with its arrow given an orthogonal route over the two shapes, labelled "yes". */
+function routed(): DrawingFile {
+  return run(flow(), [
+    { op: 'label', id: 'AR', text: 'yes' },
+    {
+      op: 'update',
+      id: 'AR',
+      set: {
+        points: [
+          [0, 0],
+          [0, -90],
+          [260, -90],
+          [260, 0],
+        ],
+      },
+    },
+  ])
+}
+
+describe('what keeps together', () => {
+  test('a move of both shapes moves a bent arrow and its label by the same step', () => {
+    const before = routed()
+
+    const doc = run(before, [{ op: 'move', ids: ['A', 'B'], dx: 30, dy: 20 }])
+
+    for (const element of before.elements) {
+      const moved = find(doc, element.id)
+      expect(boxOf(moved)).toEqual({ ...boxOf(element), x: element.x + 30, y: element.y + 20 })
+      expect(moved['points']).toEqual(element['points'])
+    }
+  })
+
+  test('a move of the one shape an arrow is bound to at both ends takes the arrow along', () => {
+    const before = run(routed(), [
+      {
+        op: 'update',
+        id: 'AR',
+        set: { endBinding: { elementId: 'A', focus: 0, gap: 8 } },
+      },
+    ])
+
+    const doc = run(before, [{ op: 'move', ids: ['A'], dx: 10, dy: 0 }])
+
+    expect(find(doc, 'AR').x).toBe(find(before, 'AR').x + 10)
+    expect(find(doc, 'AR')['points']).toEqual(find(before, 'AR')['points'])
+  })
+
+  test('a move of one end keeps the other fields of a binding', () => {
+    const before = run(flow(), [
+      {
+        op: 'update',
+        id: 'AR',
+        set: { startBinding: { elementId: 'A', focus: 0, gap: 8, fixedPoint: [1, 0.5] } },
+      },
+    ])
+
+    const doc = run(before, [{ op: 'move', ids: ['A'], dx: -20, dy: 0 }])
+
+    expect(find(doc, 'AR')['startBinding']).toMatchObject({ elementId: 'A', fixedPoint: [1, 0.5] })
+  })
+
+  test('new points of a bound arrow are kept as given, with their width, height and label', () => {
+    const doc = routed()
+    const arrow = find(doc, 'AR')
+
+    expect(arrow['points']).toEqual([
+      [0, 0],
+      [0, -90],
+      [260, -90],
+      [260, 0],
+    ])
+    expect(boxOf(arrow)).toEqual({ ...boxOf(find(flow(), 'AR')), width: 260, height: 90 })
+    const label = doc.elements.find((e) => e['containerId'] === 'AR') as DrawingElement
+    expect(label.y + label.height / 2).toBe(arrow.y - 45)
+  })
+
+  test('width or height without points is refused on an arrow and a line', () => {
+    const doc = run(flow(), [{ op: 'add', type: 'line', id: 'L', x: 0, y: 0 }])
+
+    for (const [id, set] of [
+      ['AR', { width: 40 }],
+      ['L', { height: 40 }],
+    ] as const) {
+      const result = applyOps(doc, [{ op: 'update', id, set }], options())
+      expect(result.ok ? [] : result.errors.map((e) => e.message)).toEqual([
+        expect.stringContaining('draws nothing: set points'),
+      ])
+    }
+  })
+
+  test('a label is in the frame and the groups of its shape', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, width: 400, height: 300 },
+      { op: 'add', type: 'rectangle', id: 'A', x: 20, y: 20 },
+      { op: 'update', id: 'A', set: { frameId: 'F' } },
+      { op: 'group', ids: ['A'], groupId: 'g' },
+      { op: 'label', id: 'A', text: 'in' },
+    ])
+
+    expect(doc.elements.at(-1)).toMatchObject({ frameId: 'F', groupIds: ['g'] })
+  })
+
+  test('an element leaves a frame it ends wholly outside of, with its label', () => {
+    const before = run(empty(), [
+      { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, width: 600, height: 300 },
+      { op: 'add', type: 'rectangle', id: 'A', x: 20, y: 20 },
+      { op: 'add', type: 'rectangle', id: 'B', x: 400, y: 20 },
+      { op: 'update', id: 'A', set: { frameId: 'F' } },
+      { op: 'update', id: 'B', set: { frameId: 'F' } },
+      { op: 'label', id: 'A', text: 'a' },
+      { op: 'label', id: 'B', text: 'b' },
+    ])
+    const framesOf = (doc: DrawingFile) =>
+      doc.elements.filter((e) => e.id !== 'F').map((e) => e['frameId'])
+
+    // half out stays; A and its label go when wholly out
+    expect(framesOf(run(before, [{ op: 'move', ids: ['A'], dx: -100, dy: 0 }]))).toEqual([
+      'F',
+      'F',
+      'F',
+      'F',
+    ])
+    expect(framesOf(run(before, [{ op: 'move', ids: ['A'], dx: 0, dy: 400 }]))).toEqual([
+      null,
+      'F',
+      null,
+      'F',
+    ])
+    // a frame made smaller loses what no longer is in it
+    expect(framesOf(run(before, [{ op: 'update', id: 'F', set: { width: 300 } }]))).toEqual([
+      'F',
+      null,
+      'F',
+      null,
+    ])
+  })
+
+  test('the label operation keeps a width the user chose', () => {
+    const doc = run(flow(), [{ op: 'add', type: 'rectangle', id: 'C', x: 0, y: 300, text: 'x' }])
+    const label = doc.elements.at(-1) as DrawingElement
+    const fixed = run(doc, [{ op: 'update', id: label.id, set: { autoResize: false, width: 60 } }])
+
+    const after = find(run(fixed, [{ op: 'label', id: 'C', text: 'one two three' }]), label.id)
+
+    expect(after.width).toBe(60)
+    expect(after['text']).toBe('one\ntwo\nthree')
+    expect(after['originalText']).toBe('one two three')
+  })
+
+  test('a wide East Asian character counts 1 em, any other as before', () => {
+    const widthOf = (text: string) =>
+      run(empty(), [{ op: 'add', type: 'text', id: 'T', x: 0, y: 0, text }]).elements[0]?.width
+
+    expect(widthOf('漢字かな')).toBe(80)
+    expect(widthOf('a漢')).toBe(32)
+    expect(widthOf('𠀋')).toBe(20)
+    expect(widthOf('éα🙂')).toBe(48)
+  })
+})
+
 describe('update of a text', () => {
   test('text and originalText are refused on anything but a text, naming the way to label it', () => {
     const doc = run(flow(), [{ op: 'add', type: 'frame', id: 'F', x: 0, y: 300 }])

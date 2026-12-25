@@ -258,6 +258,31 @@ describe('with a browser', () => {
   )
 
   test.skipIf(withoutBrowser)(
+    'render turns the label of a rotated shape with it, as the editor does',
+    () => {
+      folder.run(['new', 'turned'])
+      writeFileSync(
+        fileOf('turned.json'),
+        JSON.stringify([
+          { op: 'add', type: 'rectangle', id: 'A', x: 0, y: 0, text: 'turned' },
+          { op: 'update', id: 'A', set: { angle: Math.PI / 2 } },
+        ]),
+      )
+      expect(folder.run(['apply', 'turned.excalidraw', fileOf('turned.json')]).exit).toBe(0)
+      const result = folder.run(
+        ['render', 'turned.excalidraw', '--as', 'svg', '--out', fileOf('turned.svg')],
+        { env: shell },
+      )
+
+      expect(result.exit).toBe(0)
+      const svg = readFileSync(fileOf('turned.svg'), 'utf8')
+      const label = /<g transform="[^"]*rotate\(([0-9.]+)[^>]*>\s*<text/.exec(svg)
+      expect(Number(label?.[1])).toBe(90)
+    },
+    SLOW,
+  )
+
+  test.skipIf(withoutBrowser)(
     'render refuses a background that is no colour',
     () => {
       copy('two-boxes.excalidraw')

@@ -32,7 +32,10 @@ window.exportScene = async (doc, options) => {
     throw new Error(`${background} is not a CSS colour`)
   }
   const appState = doc.appState ?? {}
-  const restored = restoreElements(doc.elements as Parameters<typeof restoreElements>[0], null)
+  // As the editor loads a file: with repairBindings a label gets its shape's angle.
+  const restored = restoreElements(doc.elements as Parameters<typeof restoreElements>[0], null, {
+    repairBindings: true,
+  })
   const data: ExportSceneData = {
     elements: restored.filter((element) => !element.isDeleted) as ExportSceneData['elements'],
     appState: appState as NonNullable<ExportSceneData['appState']>,

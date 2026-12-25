@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "The label operation keeps a width the user chose."
+time: 2026-12-25T12:00:04.000000+01:00

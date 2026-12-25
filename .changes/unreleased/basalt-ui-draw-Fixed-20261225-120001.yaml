@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "An element a move or an update puts wholly outside its frame leaves the frame, so it is no longer clipped away; a new label is in the frame and groups of its shape."
+time: 2026-12-25T12:00:01.000000+01:00

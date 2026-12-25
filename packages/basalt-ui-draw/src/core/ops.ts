@@ -688,6 +688,21 @@ function resolveStyle(run: Run, style: DrawingStyle | undefined): Fields {
   return { ...DEFAULT_STYLE, ...run.style, ...style }
 }
 
+/** The East Asian characters a font draws as wide as they are high. Emoji are not listed. */
+const WIDE_CHAR =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe19\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1b000}-\u{1b2ff}\u{1f200}-\u{1f2ff}\u{20000}-\u{3fffd}]/u
+
+/** A wide character is 1 em; every other code unit CHAR_WIDTH of one. */
+function lineWidth(line: string, fontSize: number): number {
+  let narrow = 0
+  let wide = 0
+  for (const char of line) {
+    if (WIDE_CHAR.test(char)) wide += 1
+    else narrow += char.length
+  }
+  return narrow * fontSize * CHAR_WIDTH + wide * fontSize
+}
+
 /** The text size is estimated; the engine measures it again when it loads the file. Also what `restyle` measures a text with. */
 export function measureText(
   text: string,
@@ -695,9 +710,8 @@ export function measureText(
   lineHeight: number,
 ): { width: number; height: number } {
   const lines = text.split('\n')
-  const longest = Math.max(...lines.map((line) => line.length))
   return {
-    width: round2(longest * fontSize * CHAR_WIDTH),
+    width: round2(Math.max(...lines.map((line) => lineWidth(line, fontSize)))),
     height: round2(lines.length * fontSize * lineHeight),
   }
 }
@@ -715,11 +729,13 @@ function wrapText(text: string, width: number, fontSize: number): string {
         continue
       }
       if (line !== undefined) lines.push(line)
-      while (word.length > 1 && !fits(word)) {
+      // by character, so that a surrogate pair is never cut in two
+      const chars = Array.from(word)
+      while (chars.length > 1 && !fits(word)) {
         let end = 1
-        while (fits(word.slice(0, end + 1))) end += 1
-        lines.push(word.slice(0, end))
-        word = word.slice(end)
+        while (fits(chars.slice(0, end + 1).join(''))) end += 1
+        lines.push(chars.splice(0, end).join(''))
+        word = chars.join('')
       }
       line = word
     }
@@ -799,10 +815,18 @@ function addLabel(
   text: string,
   style: Fields,
 ): DrawingElement {
-  const label = register(
-    run,
-    textElement(run, { id: freshId(run), text, style: pick(style, LABEL_KEYS), container }),
-  )
+  const made = textElement(run, {
+    id: freshId(run),
+    text,
+    style: pick(style, LABEL_KEYS),
+    container,
+  })
+  // A label is in the frame and the groups of its shape, or it is clipped and left behind apart from it.
+  const label = register(run, {
+    ...made,
+    frameId: container['frameId'] ?? null,
+    groupIds: clone(container['groupIds'] ?? []),
+  })
   assign(run, container, {
     boundElements: [...boundList(container), { id: label.id, type: 'text' }],
   })
@@ -815,13 +839,22 @@ function placeLabel(run: Run, label: DrawingElement, container: DrawingElement):
   assign(run, label, { x: round2(cx - label.width / 2), y: round2(cy - label.height / 2) })
 }
 
+/**
+ * The text and box of a text element given new text. A width the user chose (autoResize false) stays; the editor
+ * does not wrap on load and cuts what is wider, so the lines break here.
+ */
+function retextFields(element: Fields, text: string): Fields {
+  const fontSize = numberOr(element['fontSize'], 20)
+  const lineHeight = numberOr(element['lineHeight'], 1.25)
+  if (element['autoResize'] !== false) return { text, ...measureText(text, fontSize, lineHeight) }
+  const width = numberOr(element['width'], 0)
+  const wrapped = wrapText(text, width, fontSize)
+  const { height } = measureText(wrapped, fontSize, lineHeight)
+  return { text: wrapped, width, height: Math.max(numberOr(element['height'], 0), height) }
+}
+
 function retext(run: Run, label: DrawingElement, text: string): void {
-  const size = measureText(
-    text,
-    numberOr(label['fontSize'], 20),
-    numberOr(label['lineHeight'], 1.25),
-  )
-  assign(run, label, { text, originalText: text, ...size })
+  assign(run, label, { ...retextFields(label, text), originalText: text })
 }
 
 function tombstone(run: Run, element: DrawingElement): void {
@@ -994,11 +1027,65 @@ function recut(run: Run, arrow: DrawingElement): void {
   }
   assign(run, arrow, {
     ...pathFields(path),
-    ...(start === undefined ? {} : { startBinding: binding(start, startInset) }),
-    ...(end === undefined ? {} : { endBinding: binding(end, endInset) }),
+    // what else the old binding says (the fixedPoint of an elbow arrow) stays
+    ...(start === undefined
+      ? {}
+      : { startBinding: { ...(arrow['startBinding'] as Fields), ...binding(start, startInset) } }),
+    ...(end === undefined
+      ? {}
+      : { endBinding: { ...(arrow['endBinding'] as Fields), ...binding(end, endInset) } }),
   })
   const label = labelOf(run, arrow)
   if (label !== undefined) placeLabel(run, label, arrow)
+}
+
+// ---- frames ----
+
+/** The corners of the box an element covers: of its path for an arrow or a line, turned by its angle. */
+function extent(element: DrawingElement): {
+  left: number
+  top: number
+  right: number
+  bottom: number
+} {
+  const points = pointsOf(element)
+  const xs = points.length === 0 ? [0, element.width] : points.map((p) => p[0])
+  const ys = points.length === 0 ? [0, element.height] : points.map((p) => p[1])
+  const [cx, cy] = centreOf(element)
+  const halfWidth = (Math.max(...xs) - Math.min(...xs)) / 2
+  const halfHeight = (Math.max(...ys) - Math.min(...ys)) / 2
+  const angle = numberOr(element['angle'], 0)
+  const cos = Math.abs(Math.cos(angle))
+  const sin = Math.abs(Math.sin(angle))
+  const x = halfWidth * cos + halfHeight * sin
+  const y = halfWidth * sin + halfHeight * cos
+  return { left: cx - x, top: cy - y, right: cx + x, bottom: cy + y }
+}
+
+/**
+ * Takes out of its frame every element the operation in progress changed, itself or its frame, that ends wholly
+ * outside it: the editor and the render would clip all of it away. A label goes with its shape.
+ */
+function leaveFrames(run: Run): void {
+  for (const element of run.elements) {
+    if (element.isDeleted || typeof element['containerId'] === 'string') continue
+    const frameId = element['frameId']
+    if (typeof frameId !== 'string') continue
+    const frame = run.byId.get(frameId)
+    if (frame === undefined || frame.isDeleted) continue
+    if (!run.touched.has(element.id) && !run.touched.has(frame.id)) continue
+    const own = extent(element)
+    const outer = extent(frame)
+    const outside =
+      own.right < outer.left ||
+      own.left > outer.right ||
+      own.bottom < outer.top ||
+      own.top > outer.bottom
+    if (!outside) continue
+    assign(run, element, { frameId: null })
+    const label = labelOf(run, element)
+    if (label !== undefined) assign(run, label, { frameId: null })
+  }
 }
 
 // ---- the operations ----
@@ -1050,7 +1137,21 @@ function applyUpdate(run: Run, op: UpdateOp): void {
       throw new OpFailure('set.' + key + ' on a ' + element.type + ' draws nothing: ' + way)
     }
   }
+  const linear = element.type === 'arrow' || element.type === 'line'
+  if (linear && op.set['points'] === undefined) {
+    const key = ['width', 'height'].find((name) => Object.hasOwn(op.set, name))
+    if (key !== undefined) {
+      throw new OpFailure('set.' + key + ' on a ' + element.type + ' draws nothing: set points')
+    }
+  }
   const fields: Fields = { ...op.set }
+  // The box of a path is that of its points, which are kept as given.
+  const routed = linear && fields['points'] !== undefined
+  if (routed) {
+    const { width, height } = pathFields(fields['points'] as Point[])
+    fields['width'] = width
+    fields['height'] = height
+  }
   const next = { ...element, ...fields }
   const retextLabel =
     element.type === 'text' &&
@@ -1059,14 +1160,10 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   if (retextLabel) {
     const text = fields['text'] as string
     fields['originalText'] ??= text
-    const fontSize = numberOr(next['fontSize'], 20)
-    const lineHeight = numberOr(next['lineHeight'], 1.25)
-    // A chosen width stays. The editor does not wrap on load and cuts what is wider, so the lines break here.
-    const chosen = next['autoResize'] === false
-    if (chosen) fields['text'] = wrapText(text, numberOr(next['width'], 0), fontSize)
-    const size = measureText(fields['text'] as string, fontSize, lineHeight)
-    fields['width'] ??= chosen ? element.width : size.width
-    fields['height'] ??= chosen ? Math.max(element.height, size.height) : size.height
+    const sized = retextFields(next, text)
+    fields['text'] = sized['text']
+    fields['width'] ??= sized['width']
+    fields['height'] ??= sized['height']
   }
   const box = [element.x, element.y, element.width, element.height]
   assign(run, element, fields)
@@ -1084,7 +1181,9 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   if (deepEqual(box, [element.x, element.y, element.width, element.height])) return
   const label = labelOf(run, element)
   if (label !== undefined) placeLabel(run, label, element)
-  recutAround(run, new Set([element.id]))
+  // A route just set is not cut again: the ends of an orthogonal one would slant.
+  if (!routed) recutAround(run, new Set([element.id]))
+  leaveFrames(run)
 }
 
 function applyDelete(run: Run, op: DeleteOp): void {
@@ -1192,11 +1291,20 @@ function applyMove(run: Run, op: MoveOp): void {
       if (!child.isDeleted && child['frameId'] === element.id) add(child)
   }
   for (const id of op.ids) add(need(run, id))
+  // An arrow whose two ends move goes with them as it is, its route included.
+  for (const arrow of run.elements) {
+    if (arrow.isDeleted || arrow.type !== 'arrow') continue
+    const start = boundShape(run, arrow['startBinding'])
+    const end = boundShape(run, arrow['endBinding'])
+    if (start !== undefined && end !== undefined && moving.has(start.id) && moving.has(end.id))
+      add(arrow)
+  }
   for (const id of moving) {
     const element = need(run, id)
     assign(run, element, { x: round2(element.x + op.dx), y: round2(element.y + op.dy) })
   }
   recutAround(run, moving)
+  leaveFrames(run)
 }
 
 function applyGroup(run: Run, op: GroupOp): void {
