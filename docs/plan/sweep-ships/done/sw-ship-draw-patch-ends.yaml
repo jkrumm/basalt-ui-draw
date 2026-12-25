@@ -5,6 +5,8 @@ paths:
   - packages/basalt-ui-draw/src/core/ops.ts
   - packages/basalt-ui-draw/src/cli/commands/remote.ts
   - packages/basalt-ui-draw/tests
+issue: 11244
+outcome: done
 facts:
   why: |-
     Rests of the rows sw-draw-cli-geometry and sw-draw-cli-truth, each run on the tree by a second reader.
