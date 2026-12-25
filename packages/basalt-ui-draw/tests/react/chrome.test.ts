@@ -96,6 +96,28 @@ describe('applyStyle', () => {
     expect(scene?.elements[1]).toBe(b)
   })
 
+  test("stroke colour and opacity reach a selected shape's label, the rest does not", () => {
+    const label = element('t', { type: 'text', containerId: 'a' } as Partial<ExcalidrawElement>)
+    const other = element('u', { type: 'text', containerId: 'b' } as Partial<ExcalidrawElement>)
+    const { api, calls } = fakeApi([element('a'), label, element('b'), other], ['a'])
+    applyStyle(api, engine, { strokeColor: '#ff0000', opacity: 30, strokeWidth: 4 })
+    const [scene] = calls as { elements: ExcalidrawElement[] }[]
+    expect(scene?.elements[1]).toMatchObject({
+      strokeColor: '#ff0000',
+      opacity: 30,
+      strokeWidth: 2,
+    })
+    expect(scene?.elements[3]).toBe(other)
+  })
+
+  test('a patch with neither leaves the label as it is', () => {
+    const label = element('t', { type: 'text', containerId: 'a' } as Partial<ExcalidrawElement>)
+    const { api, calls } = fakeApi([element('a'), label], ['a'])
+    applyStyle(api, engine, { strokeWidth: 4 })
+    const [scene] = calls as { elements: ExcalidrawElement[] }[]
+    expect(scene?.elements[1]).toBe(label)
+  })
+
   test('with nothing selected, writes only the next-shape settings', () => {
     const { api, calls } = fakeApi([element('a')], [])
     applyStyle(api, engine, { strokeWidth: 4, opacity: 30 })

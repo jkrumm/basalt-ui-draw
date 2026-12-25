@@ -46,12 +46,18 @@ export function applyStyle(
     api.updateScene({ appState: next as AppState })
     return
   }
+  // the editor's own panel gives a label the stroke colour and opacity of its box or arrow
+  const labelPatch: StylePatch = {
+    ...(patch.strokeColor === undefined ? {} : { strokeColor: patch.strokeColor }),
+    ...(patch.opacity === undefined ? {} : { opacity: patch.opacity }),
+  }
+  const reachesLabels = Object.keys(labelPatch).length > 0
   api.updateScene({
-    elements: api
-      .getSceneElementsIncludingDeleted()
-      .map((element) =>
-        selection[element.id] === true ? engine.newElementWith(element, patch) : element,
-      ),
+    elements: api.getSceneElementsIncludingDeleted().map((element) => {
+      if (selection[element.id] === true) return engine.newElementWith(element, patch)
+      const isLabel = element.type === 'text' && selection[element.containerId ?? ''] === true
+      return isLabel && reachesLabels ? engine.newElementWith(element, labelPatch) : element
+    }),
     captureUpdate: engine.CaptureUpdateAction.IMMEDIATELY,
   })
 }

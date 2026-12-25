@@ -56,6 +56,7 @@ export function DrawPage({ id, onOpen }: DrawPageProps) {
   const [save, setSave] = useState<SaveState>({ kind: 'closed' })
   const signedIn = useQuery(signedInQuery).data === true
   const { trash } = useDrawActions()
+  const { session } = useDraw()
   useEffect(() => recordOpened(id), [id])
   const historyAction: PageAction = {
     id: 'history',
@@ -83,9 +84,14 @@ export function DrawPage({ id, onOpen }: DrawPageProps) {
         }
       />
       <div className="flex h-full min-h-0 flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <DrawTabs className="flex-1" activeId={id} onActiveChange={onOpen} />
-          <SaveStatus state={save} className="shrink-0" />
+        {/* wraps, so a failed save's message and Retry do not squeeze the tabs out on a phone */}
+        <div className="flex flex-wrap items-center gap-2">
+          <DrawTabs className="min-w-40 flex-1" activeId={id} onActiveChange={onOpen} />
+          <SaveStatus
+            state={save}
+            onRetry={() => void session.documents.get(id)?.flush()}
+            className="shrink-0"
+          />
         </div>
         {/* one editor per drawing: its hooks start over with each */}
         <OpenDrawing key={id} id={id} onOpen={onOpen} onStatus={setSave} />

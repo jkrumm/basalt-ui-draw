@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import { SEEDED_KEY, seedIfFirstVisit } from '../src/lib/seed'
 
@@ -16,7 +16,7 @@ describe('seedIfFirstVisit', () => {
     const workspace = createMemoryWorkspace()
     const storage = memoryStorage()
 
-    await seedIfFirstVisit(workspace, storage)
+    await seedIfFirstVisit(workspace, () => storage)
 
     const { drawings } = await workspace.list()
     expect(drawings.map((entry) => entry.id)).toEqual([
@@ -35,7 +35,7 @@ describe('seedIfFirstVisit', () => {
   test('seeds nothing when the flag is set', async () => {
     const workspace = createMemoryWorkspace()
 
-    await seedIfFirstVisit(workspace, memoryStorage({ [SEEDED_KEY]: '1' }))
+    await seedIfFirstVisit(workspace, () => memoryStorage({ [SEEDED_KEY]: '1' }))
 
     expect((await workspace.list()).drawings).toEqual([])
   })
@@ -49,9 +49,30 @@ describe('seedIfFirstVisit', () => {
       null,
     )
 
-    await seedIfFirstVisit(workspace, storage)
+    await seedIfFirstVisit(workspace, () => storage)
 
     expect((await workspace.list()).drawings.map((entry) => entry.id)).toEqual(['mine.excalidraw'])
     expect(storage.items.has(SEEDED_KEY)).toBe(false)
+  })
+
+  test('a workspace that fails is logged, not thrown, so the app still renders', async () => {
+    const error = spyOn(console, 'error').mockImplementation(() => {})
+    const broken = { ...createMemoryWorkspace(), list: () => Promise.reject(new Error('blocked')) }
+
+    await seedIfFirstVisit(broken, () => memoryStorage())
+
+    expect(error).toHaveBeenCalledTimes(1)
+    error.mockRestore()
+  })
+
+  test('a browser that refuses localStorage itself is logged, not thrown', async () => {
+    const error = spyOn(console, 'error').mockImplementation(() => {})
+
+    await seedIfFirstVisit(createMemoryWorkspace(), () => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+
+    expect(error).toHaveBeenCalledTimes(1)
+    error.mockRestore()
   })
 })

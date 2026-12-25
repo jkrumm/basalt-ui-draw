@@ -71,7 +71,7 @@ deploy: ## Nothing to run by hand: CI deploys the web app and the server on a pu
 version: ## Print the commit the live server was built from, the version field of /api/health
 	@curl -fsS --max-time 20 $(SITE)/api/health | jq -r .version
 
-verify: ## Check the live app: / and a deep link answer, the web commit is current, /api is off or up (its commit current, deployed, /api/me 401)
+verify: ## Check the live app: / and a deep link answer, the web commit is current, /api is up (its commit current, deployed, /api/me 401)
 	@bash scripts/verify-web.sh "$(SITE)"
 
 # PKG has no default: a release names its package (docs/release.md).

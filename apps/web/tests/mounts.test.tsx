@@ -5,7 +5,17 @@ import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import { storage } from '../../../packages/basalt-ui-draw/tests/react/support'
 import { registerDom, unregisterDom } from './setup/dom'
 import { WAIT_MS } from '../../../packages/basalt-ui-draw/tests/setup/budget'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { DrawingFile, Workspace } from 'basalt-ui-draw/core'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +58,9 @@ Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
 // entries, the top-right slot, the chrome's children) and reports a small API, as the package's own tests do.
 type Listener = (elements?: unknown[], appState?: unknown, files?: unknown) => void
 
+/** Tells the fake editor's listeners that the scene changed, as a stroke does. */
+let drawn = (): void => {}
+
 function FakeEditor(props: {
   viewModeEnabled?: boolean
   renderTopRightUI?: () => ReactNode
@@ -86,6 +99,9 @@ function FakeEditor(props: {
     addFiles() {},
     isDestroyed: false,
   })
+  drawn = () => {
+    for (const listener of listeners.current) listener([], api.current.getAppState(), {})
+  }
   const { onExcalidrawAPI, onInitialize } = props
   useEffect(() => {
     onExcalidrawAPI?.(api.current)
@@ -130,7 +146,7 @@ const engine = {
   DefaultSidebar: () => null,
   FONT_FAMILY: { Nunito: 6, Excalifont: 5 },
   CaptureUpdateAction: { NEVER: 'NEVER', IMMEDIATELY: 'IMMEDIATELY', EVENTUALLY: 'EVENTUALLY' },
-  serializeAsJSON: () => '{}',
+  serializeAsJSON: () => '{"type":"excalidraw","version":2,"elements":[],"appState":{},"files":{}}',
   restoreElements: (elements: unknown) => elements,
   reconcileElements: (local: unknown) => local,
   exportScene: async () => new Blob(['png']),
@@ -409,6 +425,17 @@ describe('the web app', () => {
       // a wide screen edits at once: the tools show and there is no Edit button
       expect(ui().getByLabelText('Drawing tools')).toBeTruthy()
       expect(ui().queryByRole('button', { name: 'Edit' })).toBeNull()
+    })
+
+    test('Retry on a failed save writes the drawing again', async () => {
+      const save = spyOn(workspace, 'save').mockRejectedValueOnce(new Error('the disk is full'))
+      mountPage()
+      await ui().findByLabelText('Drawing tools')
+      act(() => drawn())
+      const retry = await ui().findByRole('button', { name: 'Retry' }, { timeout: WAIT_MS })
+      expect(save).toHaveBeenCalledTimes(1)
+      fireEvent.click(retry)
+      await waitFor(() => expect(save).toHaveBeenCalledTimes(2), { timeout: WAIT_MS })
     })
 
     test('on a phone it opens in view mode: an Edit button and no tools', async () => {

@@ -186,7 +186,27 @@ export function createIdbWorkspace(options: IdbWorkspaceOptions = {}): IdbWorksp
     (typeof BroadcastChannel === 'undefined' ? undefined : BroadcastChannel)
 
   let opened: Promise<IDBDatabase> | undefined
-  const database = (): Promise<IDBDatabase> => (opened ??= openDatabase(factory, name))
+  /**
+   * The one connection. A failed open is not kept, nor one the browser closed or another tab wants to upgrade or
+   * delete: the next call opens again.
+   */
+  const database = (): Promise<IDBDatabase> => {
+    if (opened !== undefined) return opened
+    const opening = openDatabase(factory, name)
+    opened = opening
+    const drop = (): void => {
+      if (opened === opening) opened = undefined
+    }
+    // registered before any caller's own, so the listeners are on the connection before its first use
+    opening.then((db) => {
+      db.addEventListener('close', drop)
+      db.addEventListener('versionchange', () => {
+        db.close()
+        drop()
+      })
+    }, drop) // the caller gets the error
+    return opening
+  }
 
   const listeners = new Map<DrawingId, Set<(change: Change) => void>>()
 
@@ -505,7 +525,10 @@ export function createIdbWorkspace(options: IdbWorkspaceOptions = {}): IdbWorksp
 
   const close = (): void => {
     channel?.close()
-    void opened?.then((db) => db.close())
+    void opened?.then(
+      (db) => db.close(),
+      () => undefined, // it never opened
+    )
   }
 
   return { list, read, save, move, mkdir, trash, restore, history, readRevision, watch, close }

@@ -162,6 +162,37 @@ test('saving back an earlier content does not list it twice in the history', asy
   store.close()
 })
 
+test('a failed open is not kept: the next call opens again', async () => {
+  let failures = 1
+  const flaky = {
+    open(name: string, version?: number) {
+      if (failures > 0) {
+        failures -= 1
+        throw new DOMException('blocked', 'SecurityError')
+      }
+      return indexedDB.open(name, version)
+    },
+  } as IDBFactory
+  const store = createIdbWorkspace({ name: freshName(), indexedDB: flaky })
+  await expect(store.list()).rejects.toThrow('blocked')
+  expect((await store.list()).drawings).toEqual([])
+  store.close()
+})
+
+test('a versionchange closes the connection and the next call opens again', async () => {
+  const name = freshName()
+  const store = createIdbWorkspace({ name })
+  expectOk(await store.save('a.excalidraw', drawing('a'), null))
+  // a deletion waits for every open connection, as a later schema version does
+  await new Promise<void>((resolve, reject) => {
+    const deleting = indexedDB.deleteDatabase(name)
+    deleting.addEventListener('success', () => resolve())
+    deleting.addEventListener('blocked', () => reject(new Error('a connection stayed open')))
+  })
+  expect((await store.list()).drawings).toEqual([])
+  store.close()
+})
+
 test('a QuotaExceededError of a write is a WorkspaceError("quota")', async () => {
   const real = indexedDB
   const quota = new DOMException('full', 'QuotaExceededError')

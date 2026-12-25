@@ -41,7 +41,7 @@ repository variable `ROLLHOOK_URL`). In hosted mode the server refuses every pat
 
 `make version` prints the `version` of `/api/health`, the commit the live server was built from. `make verify`
 (`scripts/verify-web.sh`) needs `/`, a deep link and `/commit.txt` to answer, the served web commit to be an ancestor of
-`origin/master` with no web deploy path changed since, and `/api/health` to be 200 or `x-draw-api: off`; on a 200 it also
+`origin/master` with no web deploy path changed since, and `/api/health` to be 200; it also
 needs `status` ok, the version to be an ancestor of `origin/master` with no server path changed since, `rollhook verify` to pass and
 `/api/me` to answer 401. It runs after the deploys finish, so right after a merge it fails until both workflows are green.
 

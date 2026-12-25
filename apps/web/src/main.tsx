@@ -56,7 +56,7 @@ declare module '@tanstack/react-router' {
 Object.assign(window, { [BEFORE_SEND]: beforeSend })
 
 // The first visit starts with three sample drawings; it runs before the first render so the home page lists them.
-await seedIfFirstVisit(localWorkspace, localStorage)
+await seedIfFirstVisit(localWorkspace, () => localStorage)
 
 // `link` makes every link prop (`StatCard href`, `CardAction`, `col.entity`) navigate through the router: no document load.
 // Push updates: `live={bindInvalidation(queryClient, channel, o)}` here (docs/bind-invalidation.md).

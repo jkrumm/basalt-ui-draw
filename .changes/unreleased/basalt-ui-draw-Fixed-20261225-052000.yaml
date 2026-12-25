@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "The browser workspace recovers its database: after a failed open or a closed connection the next call opens it again. It also gives way when another tab upgrades or deletes the database."
+time: 2026-12-25T05:20:00.000000+01:00
