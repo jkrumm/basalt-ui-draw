@@ -4,6 +4,8 @@ prio: 35
 paths:
   - packages/basalt-ui-draw/src/core/ops.ts
   - packages/basalt-ui-draw/tests
+issue: 11296
+outcome: done
 facts:
   why: |-
     Two regressions of 74bc58bfd and 754d9cd49 (row sw-ship-draw-patch-ends), each run on the tree by a second reader.
