@@ -1,6 +1,8 @@
 title: "The npm package drops 50 editor languages and doubled sources from its files"
 kind: chore
 prio: 10
+issue: 10665
+outcome: done
 facts:
   why: |-
     dist/export/export.js is 6.47 MB of about 8.8 MB in each install, because the bundle inlines every translation of the editor, though the export page never sets a language (packages/basalt-ui-draw/scripts/build-export-page.mjs:14). The JS sourcemaps embed sources the package ships as src/ anyway (tsup.config.ts:12). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
