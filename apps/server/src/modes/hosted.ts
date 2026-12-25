@@ -97,7 +97,7 @@ export async function bootHosted(
     shares: createShareService({ ...store, clock: Date.now }),
     log,
     workspaceFor: (request) =>
-      createServerWorkspace({ ...store, accountId: accountOf(request), clock: Date.now }),
+      createServerWorkspace({ ...store, accountId: accountOf(request), clock: Date.now, log }),
     previewsFor: (request) =>
       createServerPreviews({ db: database.db, objects, accountId: accountOf(request) }),
     stopSchedules: async () => {

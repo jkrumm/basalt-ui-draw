@@ -18,6 +18,7 @@ import type { Database } from '../src/db/client.ts'
 import { createHostedApp } from '../src/http/app.ts'
 import { TITLE_HEADER } from '../src/share/index.ts'
 import { MAX_REPORTS, MAX_SHARES, createShareService, purgeShares } from '../src/share/service.ts'
+import { publicScene } from '../src/share/scene.ts'
 import { sweepShares } from '../src/share/sweep.ts'
 import { createFakeObjectStore } from '../src/store/object-store.ts'
 import { usage } from '../src/store/quota.ts'
@@ -39,7 +40,7 @@ const objects = createFakeObjectStore(clock)
 const warnings: unknown[][] = []
 
 const workspaceOf = (accountId: string) =>
-  createServerWorkspace({ db: store.db, objects, accountId, clock })
+  createServerWorkspace({ db: store.db, objects, accountId, clock, log: { error: () => {} } })
 
 beforeAll(async () => {
   database = await startTestDatabase()
@@ -431,4 +432,28 @@ test('the sweep keeps what a live link names and removes a day-old object nothin
   expect(await keysOf(live.id)).toHaveLength(1)
   expect(await keysOf(dead.id)).toHaveLength(0)
   expect(await keysOf('orphan')).toEqual(['shares/orphan/young.excalidraw'])
+})
+
+test('a published scene carries only embedded files', () => {
+  const urls: unknown[] = ['data:image/png;base64,AA==', 'https://evil.example.com/x.png', 7]
+  const doc = {
+    ...drawing('x'),
+    elements: urls.map((_, index) => ({
+      ...drawing('x').elements[0]!,
+      id: `i${index}`,
+      type: 'image',
+      fileId: `f${index}`,
+    })),
+    files: Object.fromEntries(urls.map((dataURL, index) => [`f${index}`, { dataURL }])),
+  } as unknown as DrawingFile
+  expect(Object.keys(publicScene(doc).files ?? {})).toEqual(['f0'])
+})
+
+test('a share sweep on a table with no row deletes nothing and fails', async () => {
+  await store.db.execute(sql`delete from basalt_ui_draw.share`)
+  await objects.put('shares/kept/old.excalidraw', new Uint8Array([1]))
+  now += 25 * HOUR
+  const before = await objects.list('shares/')
+  await expect(sweepShares({ db: store.db, objects, clock })).rejects.toThrow('no row')
+  expect(await objects.list('shares/')).toEqual(before)
 })

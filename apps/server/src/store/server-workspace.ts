@@ -11,6 +11,7 @@ import {
   serialiseDrawing,
   validateDrawingId,
 } from 'basalt-ui-draw/core'
+import type { Log } from 'basalt-server/telemetry'
 import type {
   Change,
   DrawingEntry,
@@ -24,6 +25,7 @@ import type {
 } from 'basalt-ui-draw/core'
 import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
+import { withoutParameters } from '../db/client.ts'
 import type { Database } from '../db/client.ts'
 import { drawing, folder, revision } from '../db/store-schema.ts'
 import { discard, drawingKey, previewFolder, previewName } from './keys.ts'
@@ -42,6 +44,7 @@ export type ServerWorkspaceOptions = {
   readonly accountId: string
   /** Epoch milliseconds */
   readonly clock: () => number
+  readonly log: Pick<Log, 'error'>
 }
 
 type Row = typeof drawing.$inferSelect
@@ -76,7 +79,7 @@ function isTaken(error: unknown): boolean {
 }
 
 export function createServerWorkspace(options: ServerWorkspaceOptions): Workspace {
-  const { db, objects, accountId, clock } = options
+  const { db, objects, accountId, clock, log } = options
 
   const owned = eq(drawing.accountId, accountId)
   const live = (path: string) => and(owned, eq(drawing.path, path), isNull(drawing.trashedAt))
@@ -226,7 +229,9 @@ export function createServerWorkspace(options: ServerWorkspaceOptions): Workspac
     }
     await discard(objects, committed.superseded)
     // The save is done: a failed prune is made up by the next one.
-    await prune(id, uid).catch(() => {})
+    await prune(id, uid).catch((error: unknown) =>
+      log.error('history prune failed', { error: withoutParameters(error) }),
+    )
     notify({ id, rev })
     return { ok: true, rev }
   }

@@ -19,6 +19,7 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - A save is decided by one compare-and-set on the row's rev. The object goes in first, under a fresh key, and is
   deleted again only when the transaction is known not to have committed; everything else left over is the sweep's
   (03:10 UTC, objects older than a day that no revision names).
+- Both sweeps throw and delete nothing when their table has no row at all while the bucket has day-old objects.
 - `ObjectStore` holds the prefix, and `createFakeObjectStore` is its test double. Nothing hands out a bucket address.
 - A preview is stored under the rev or the scene hash it was put with, and is removed when no kept revision has it. Its
   format is named in the object key (`previewSuffix`), so a scene keeps one object among every type and format.

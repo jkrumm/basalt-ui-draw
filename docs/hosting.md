@@ -39,6 +39,12 @@ The hostname is attached once, not by the stack: `PUT /accounts/{account_id}/wor
 `draw.basalt-ui.com`, service `draw-web`, environment `production` and the zone id of `basalt-ui.com`. A custom domain needs
 a hostname with no DNS record. The deploy token has no DNS permission; use the cloudflare skill's manage token.
 
+## Restore
+
+The sweeps (03:10 and 03:20 UTC) run inside the server and have no switch of their own. Before restoring an older
+Postgres dump, copy the bucket prefix (`S3_PREFIX`): the next runs delete every object older than a day that the
+restored rows do not name. A table with no row at all (revisions, or shares) deletes nothing and fails that sweep.
+
 ## Roll back
 
 Run `gh workflow run deploy-web.yml --ref <previous commit sha>`. A workflow dispatch needs a branch or tag, so first push a

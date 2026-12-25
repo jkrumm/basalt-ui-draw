@@ -5,6 +5,11 @@
  */
 import type { DrawingElement, DrawingFile } from 'basalt-ui-draw/core'
 
+const isEmbedded = (file: unknown): boolean => {
+  const url = (file as { dataURL?: unknown } | null)?.dataURL
+  return typeof url === 'string' && url.startsWith('data:')
+}
+
 type Binding = { readonly elementId?: unknown } | null | undefined
 
 export function publicScene(doc: DrawingFile): DrawingFile {
@@ -31,7 +36,10 @@ export function publicScene(doc: DrawingFile): DrawingFile {
   const scene: DrawingFile = { ...doc, elements: shown.map(unlinked) }
   if (doc.files !== undefined) {
     const used = new Set<unknown>(shown.map((element) => element['fileId']))
-    scene.files = Object.fromEntries(Object.entries(doc.files).filter(([id]) => used.has(id)))
+    // Only an embedded file: a reader's browser would fetch any other address.
+    scene.files = Object.fromEntries(
+      Object.entries(doc.files).filter(([id, file]) => used.has(id) && isEmbedded(file)),
+    )
   }
   return scene
 }

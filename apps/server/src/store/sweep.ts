@@ -36,6 +36,9 @@ export async function sweep(deps: SweepDeps): Promise<Swept> {
   const { db, objects, clock } = deps
   const now = clock()
 
+  // Read before the purge, which may remove the last row: its objects still go.
+  const [anyRevision] = await db.select({ rev: revision.rev }).from(revision).limit(1)
+
   // Their revision rows go with them, which leaves their objects to the pass below.
   const purged = await db
     .delete(drawing)
@@ -53,6 +56,11 @@ export async function sweep(deps: SweepDeps): Promise<Swept> {
       .map((object) => object.key)
 
   const scenes = await settled(DRAWINGS)
+  const previews = await settled(PREVIEWS)
+  // An empty or recreated schema names nothing, which would read as every object being an orphan.
+  if (anyRevision === undefined && scenes.length + previews.length > 0) {
+    throw new Error('the revision table has no row but the bucket has objects: nothing deleted')
+  }
   const named = new Set<string>()
   for (let index = 0; index < scenes.length; index += QUERY_BATCH) {
     const rows = await db
@@ -64,7 +72,7 @@ export async function sweep(deps: SweepDeps): Promise<Swept> {
   const orphans = scenes.filter((key) => !named.has(key))
   await deleteAll(objects, orphans)
 
-  const byAccount = Map.groupBy(await settled(PREVIEWS), (key) => key.split('/')[1] ?? '')
+  const byAccount = Map.groupBy(previews, (key) => key.split('/')[1] ?? '')
   const stale: string[] = []
   for (const [accountId, keys] of byAccount) {
     const rows = await db

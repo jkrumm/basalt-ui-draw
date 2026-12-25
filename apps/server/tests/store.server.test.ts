@@ -47,9 +47,12 @@ function account(accountId: string = randomUUID()) {
   let offset = 0
   const clock = () => Date.now() + offset
   const objects = createFakeObjectStore(clock)
+  const errors: unknown[][] = []
+  const log = { error: (...record: unknown[]) => void errors.push(record) }
   const open = (id: string) =>
-    createServerWorkspace({ db: store.db, objects, accountId: id, clock })
+    createServerWorkspace({ db: store.db, objects, accountId: id, clock, log })
   return {
+    errors,
     accountId,
     objects,
     clock,
@@ -470,3 +473,63 @@ test('the S3 adapter addresses the bucket by path, under the prefix, and reads a
     await server.stop(true)
   }
 })
+
+test('a sweep that purges the last drawing still deletes its object', async () => {
+  await store.db.execute(sql`delete from basalt_ui_draw.drawing`)
+  const one = account()
+  await saved(one.workspace, 'last.excalidraw', drawing('last'))
+  await one.workspace.trash('last.excalidraw')
+  one.advance(31 * DAY)
+  expect(await one.sweep()).toEqual({ drawings: 1, objects: 1, previews: 0 })
+  expect(await one.keys()).toEqual([])
+})
+
+test('a sweep on a revision table with no row deletes nothing and fails', async () => {
+  await store.db.execute(sql`delete from basalt_ui_draw.drawing`)
+  const one = account()
+  await one.objects.put(`drawings/${one.accountId}/x/old.excalidraw`, new Uint8Array([1]))
+  await one.objects.put(`previews/${one.accountId}/x/old.png`, new Uint8Array([1]))
+  expect(await one.sweep()).toEqual({ drawings: 0, objects: 0, previews: 0 })
+  one.advance(25 * HOUR)
+  await expect(one.sweep()).rejects.toThrow('no row')
+  expect(await one.keys()).toHaveLength(2)
+})
+
+test('a save whose prune fails answers ok and logs once', async () => {
+  const one = account()
+  let base = await saved(one.workspace, 'a.excalidraw', drawing('0'))
+  for (let index = 1; index < HISTORY_KEPT; index++) {
+    base = await saved(one.workspace, 'a.excalidraw', drawing('x'.repeat(index + 1)), base)
+  }
+  one.objects.list = async () => {
+    throw new Error('the list failed')
+  }
+  const last = drawing('y'.repeat(HISTORY_KEPT + 1))
+  expect(await one.workspace.save('a.excalidraw', last, base)).toMatchObject({ ok: true })
+  expect(one.errors).toEqual([['history prune failed', { error: new Error('the list failed') }]])
+})
+
+test('put and get of a bucket that never answers reject within the limits', async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => new Promise<Response>(() => {}),
+  })
+  try {
+    const objects = createS3ObjectStore({
+      endpoint: server.url.origin,
+      region: 'test-region',
+      bucket: 'bkt',
+      keyId: 'id',
+      appKey: 'key',
+      prefix: '',
+      limits: { connectionMs: 100, requestMs: 200, socketMs: 150 },
+    })
+    await expect(objects.put('a', new Uint8Array([1]))).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    await expect(objects.get('a')).rejects.toMatchObject({ name: 'TimeoutError' })
+  } finally {
+    await server.stop(true)
+  }
+}, 10_000)

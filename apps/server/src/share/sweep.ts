@@ -23,6 +23,10 @@ export async function sweepShares(deps: ShareDeps): Promise<number> {
   const settled = (await objects.list(SHARES))
     .filter((object) => object.modifiedAt < clock() - DAY_MS)
     .map((object) => object.key)
+  // Revoked links count: only an empty or recreated schema has no row at all.
+  if (settled.length > 0 && (await db.select({ id: share.id }).from(share).limit(1)).length === 0) {
+    throw new Error('the share table has no row but the bucket has objects: nothing deleted')
+  }
   const named = new Set<string>()
   for (let index = 0; index < settled.length; index += QUERY_BATCH) {
     const rows = await db

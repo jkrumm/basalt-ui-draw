@@ -78,7 +78,13 @@ afterAll(async () => {
 })
 
 const workspaceOf = (accountId: string) =>
-  createServerWorkspace({ db: store.db, objects, accountId, clock: Date.now })
+  createServerWorkspace({
+    db: store.db,
+    objects,
+    accountId,
+    clock: Date.now,
+    log: { error: () => {} },
+  })
 
 function hostedApp(legal?: HostedAppDeps['legal']) {
   return createHostedApp({

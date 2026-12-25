@@ -35,11 +35,30 @@ export type S3Options = {
   readonly appKey: string
   /** Before every key, ending in `/` or empty */
   readonly prefix: string
+  readonly limits?: S3Limits
 }
+
+/** Milliseconds one attempt of a request may take; the SDK tries a timed out one again. */
+export type S3Limits = {
+  readonly connectionMs: number
+  readonly requestMs: number
+  /** Without a byte either way */
+  readonly socketMs: number
+}
+
+/** A save is up to 5 MB. */
+const LIMITS: S3Limits = { connectionMs: 5_000, requestMs: 60_000, socketMs: 30_000 }
 
 export function createS3ObjectStore(options: S3Options): ObjectStore {
   const { bucket: Bucket, prefix } = options
+  const limits = options.limits ?? LIMITS
   const client = new S3Client({
+    requestHandler: {
+      connectionTimeout: limits.connectionMs,
+      requestTimeout: limits.requestMs,
+      socketTimeout: limits.socketMs,
+      throwOnRequestTimeout: true,
+    },
     endpoint: options.endpoint,
     region: options.region,
     forcePathStyle: true,
