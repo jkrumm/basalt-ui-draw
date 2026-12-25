@@ -11,7 +11,7 @@ facts:
   what: |-
     packages/basalt-ui-draw/src/http/sse-client.ts:75-103, http-workspace.ts:264 (passes the host's fetch) and its reconnect loop; tests/core/boundary.test.ts:127-134 (a fixed list of directories, so a new directory under src is not scanned).
   change: |-
-    1. Cancel the reader on abort, as basalt-ui-mail/src/http/sse-client.ts:57-72 does.
+    1. Cancel the reader on abort, as packages/basalt-ui-mail/src/http/sse-client.ts:57-72 in the basalt-ui-mail repo does.
     2. An idle limit as an option, 30 s by default, 0 turns it off; it covers the wait for the answer and starts again on every chunk, heartbeats included. The existing loop reconnects. Check first how often this package's server sends a heartbeat: the default is at least three of them.
     3. boundary.test.ts compares the directories of src with the list, so a new one fails until it is named.
   acceptance: |-
