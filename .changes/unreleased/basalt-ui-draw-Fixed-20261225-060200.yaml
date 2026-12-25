@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "\"Keep mine\" in the conflict dialog now stores your version even if you undid your edit before answering. Previously it could say saved without storing it."
+time: 2026-12-25T06:02:00.000000+01:00

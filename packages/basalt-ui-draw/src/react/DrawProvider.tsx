@@ -7,7 +7,7 @@ import { inAppHref } from 'basalt-ui'
 import type { LinkHref, StorageLike } from 'basalt-ui'
 import { ToastHost } from 'basalt-ui/page'
 import { treePrefs } from 'basalt-ui/ui/tree'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { DrawingId, Workspace } from '../core/index.js'
 import { DrawContext } from './draw-context.js'
@@ -19,6 +19,7 @@ import type {
   Watched,
 } from './draw-context.js'
 import { recentStore } from './home/recent.js'
+import { documentsOf } from './save/documents.js'
 import { tabsStore } from './tabs/tab-state.js'
 import type { FoldersMode } from './tree-model.js'
 
@@ -41,11 +42,10 @@ function watched<T>(initial: T): Watched<T> {
   }
 }
 
-function createSession(): DrawSession {
+function createSession(): Omit<DrawSession, 'documents'> {
   const listeners = new Set<() => void>()
   return {
     folders: watched<ReadonlySet<string>>(new Set()),
-    documents: new Map(),
     filter: watched(''),
     details: new Map(),
     listStale: {
@@ -95,6 +95,7 @@ export type {
   DrawContextValue,
   DrawingDetails,
   DrawSession,
+  HeldDrawing,
   OpenDrawing,
   PreviewStore,
 } from './draw-context.js'
@@ -112,7 +113,8 @@ export function DrawProvider(props: DrawProviderProps): ReactElement {
     folders = 'all',
     children,
   } = props
-  const [session] = useState(createSession)
+  const [own] = useState(createSession)
+  const session = useMemo(() => ({ ...own, documents: documentsOf(workspace) }), [own, workspace])
   const value: DrawContextValue = {
     workspace,
     folders,

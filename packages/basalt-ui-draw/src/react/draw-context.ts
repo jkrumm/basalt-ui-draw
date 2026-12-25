@@ -7,7 +7,7 @@ import { createContext, useContext } from 'react'
 import type { DrawingId, Rev, Workspace } from '../core/index.js'
 import type { recentStore } from './home/recent.js'
 import type { PreviewFormat } from './save/preview.js'
-import type { SaveState } from './save/use-autosave.js'
+import type { Autosaver, SaveState } from './save/use-autosave.js'
 import type { tabsStore } from './tabs/tab-state.js'
 import type { FoldersMode } from './tree-model.js'
 
@@ -52,14 +52,24 @@ export interface OpenDrawing {
   getState(): SaveState
 }
 
+/** An entry of the session: `DrawDocument` adds the saver, so an unsaved drawing opens again with its changes. */
+export interface HeldDrawing extends OpenDrawing {
+  saver?: Autosaver
+  /** An editor shows it now. */
+  shown?: boolean
+}
+
 /** What the parts of one provider share between themselves; none of it leaves the page. */
 export interface DrawSession {
   /** Folders made in this session: the workspace stores drawings, not empty folders. */
   folders: Watched<ReadonlySet<string>>
   /** Raised after every action, so a list reloads at once instead of at its next tick. */
   listStale: { emit(): void; subscribe(cb: () => void): () => void }
-  /** The drawings open in a `DrawDocument` now, so a tab saves one before it closes. */
-  documents: Map<DrawingId, OpenDrawing>
+  /**
+   * The drawings open in a `DrawDocument` now and the closed ones that are not saved yet, so a tab saves one before it
+   * closes. One map per workspace, whichever provider shows it.
+   */
+  documents: Map<DrawingId, HeldDrawing>
   /** The home page's filter text, so a host's own controls and the inline toolbar read one value. */
   filter: Watched<string>
   /** The details read so far, the newest rev of each drawing: one read per id and rev in a session. */

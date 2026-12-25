@@ -8,6 +8,7 @@ import { WorkspaceError } from '../core/index.js'
 import type { DrawingFile, DrawingId, Listing } from '../core/index.js'
 import { useDraw } from './DrawProvider.js'
 import type { DrawContextValue } from './DrawProvider.js'
+import { moveDocument } from './save/documents.js'
 import { renameTabs } from './tabs/tab-state.js'
 import {
   baseName,
@@ -117,6 +118,14 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
   const { workspace, prefs, recents, tabs, session } = draw
   const stale = (): void => session.listStale.emit()
 
+  /** Stores what an open drawing has unsaved, under the id it has now; throws when that does not work. */
+  async function store(id: DrawingId): Promise<void> {
+    const open = session.documents.get(id)
+    if (open === undefined || open.getState().kind === 'saved') return
+    await open.flush()
+    if (open.getState().kind !== 'saved') throw new Error('its latest changes are not saved')
+  }
+
   async function relocate(
     pairs: readonly { from: DrawingId; to: DrawingId }[],
     folderMoves: readonly { from: string; to: string }[],
@@ -125,8 +134,11 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
     const done = new Map<DrawingId, DrawingId>()
     for (const { from, to } of pairs) {
       try {
+        await store(from)
         await workspace.move(from, to)
         done.set(from, to)
+        // before the event: the host opens the drawing under its new id then
+        moveDocument(session.documents, from, to)
         emit({ type: 'moved', from, to })
       } catch (error) {
         failures.push({ id: from, message: messageOf(error) })
@@ -259,6 +271,7 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
       const failures: Failure[] = []
       for (const id of drawings) {
         try {
+          await store(id)
           await workspace.trash(id)
           trashed.push(id)
           emit({ type: 'trashed', id })

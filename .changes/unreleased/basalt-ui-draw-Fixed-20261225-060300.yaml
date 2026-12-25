@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Switching away from a drawing right after an edit no longer stores an empty drawing in its history first. Only the edit is stored."
+time: 2026-12-25T06:03:00.000000+01:00

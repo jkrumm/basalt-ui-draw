@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Renaming, moving or trashing an open drawing right after an edit now saves that edit first. If it cannot be saved, the action is cancelled and an error message says so."
+time: 2026-12-25T06:01:00.000000+01:00

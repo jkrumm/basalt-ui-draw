@@ -118,6 +118,16 @@ describe('a conflict', () => {
     expect(history.map((entry) => entry.rev)).toContain(t.remoteRev)
   })
 
+  test('Keep mine writes also when the edit was undone and the scene is the one first opened', async () => {
+    const t = await conflicted()
+    await act(async () => t.editor.edit([]))
+    await act(async () => fireEvent.click(dialog().getByRole('button', { name: 'Keep mine' })))
+    await settle()
+    expect(t.saves()).toBe(2)
+    expect(t.into.current?.state.kind).toBe('saved')
+    expect((await t.inner.read(ID)).doc.elements).toEqual([])
+  })
+
   test('Take theirs shows the other side and saves nothing', async () => {
     const t = await conflicted()
     await act(async () => fireEvent.click(dialog().getByRole('button', { name: 'Take theirs' })))

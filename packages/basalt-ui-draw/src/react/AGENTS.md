@@ -13,7 +13,14 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
 - **Save** (`src/react/save`): `createAutosaver` holds the logic and the `useAutosave` hook wires it; both take the editor
   module as a function (`engine`) and a `Clock`, so `tests/react/save-support.tsx` runs them on a fake API, a fake
   engine and a clock the test moves. A scene is told by `hashOf` (visible elements, files an image uses; `appState` never).
-  The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`.
+  The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`. An unmounted editor's API
+  throws nothing and answers an empty scene, and one that has not initialised is empty too: the saver lets go of it on
+  `onExcalidrawAPI(null)`, and saves the last scene `onChange` gave.
+- **Unsaved drawings** (`save/documents.ts`): `session.documents` is one map per workspace, whichever provider shows it.
+  An entry stays until its drawing is saved, and `DrawDocument` opens such a drawing with the entry's saver and no read
+  (the connection may be gone); that saver takes the editor from `onInitialize` on. A move or a trash saves first and
+  skips what does not save; `moveDocument` takes the entry to the new id before the `moved` event. While an entry is
+  unsaved its saver keeps the `beforeunload` warning, so drop one with `dropDocument`, never with `documents.delete`.
 - **A save keeps the stored form** (`save/stored-form.ts`): a page setting the editor starts to export is added to
   `SETTINGS` there, or a save drops the change. `canvas/nudge.ts` (undo for arrow-key moves) goes once an editor bump
   captures them; `tests/browser/stored-form-browser.test.ts` holds both. Undo and redo re-lay every bound label with the
@@ -44,7 +51,7 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   strip only asks the host to navigate. A move rewrites the stored ids in `createDrawActions`, not in the strip, which
   may not be mounted; a trashed or missing drawing is read from the listing, never stored. A tab closes only after
   `session.documents` (filled by `DrawDocument`) says its drawing is saved; the one exception is a drawing gone for
-  good, which takes no save: its tab closes with a toast that the last changes were lost. Reopening is the strip's list-menu
+  good, which takes no save: its tab closes with a toast that the last changes were lost, and its entry goes. Reopening is the strip's list-menu
   item (`menuActions`) and also a palette command (`drawTabCommands`), both from one action; a gone drawing's tab is
   `removed` (struck), and a trashed one's menu holds Restore.
 - **Live view** (`src/react/live`): `useLive` only triggers; the merge is the autosaver's `pull`, which owns the base
@@ -52,8 +59,8 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   The merge is `reconcileElements`, so a writer removes an element by tombstone (`applyOps` delete): one dropped from
   the array comes back with the next save.
 - **History** (`src/react/RevisionPanel.tsx`, `history/`): a restore is an ordinary save of the old elements under
-  higher versions (`restoreDoc`). A save drops deleted elements while an open editor keeps them, so the autosaver's merge
-  discards a tombstone the base revision already lacks; without that a restored element stays deleted on the canvas.
+  higher versions (`restoreDoc`). A save keeps deleted elements, as the open editor does. The autosaver's merge discards a
+  tombstone of an element the base revision does not show; without that an element another writer brings back stays deleted on the canvas.
   `RevisionPanel` imports `draw-context.ts`, never `DrawProvider.tsx` (which pulls the tree's store), and takes a `workspace`
   prop for a shell aside outside the provider; `tests/react/history.test.tsx` fails if its imports reach either.
 - **The default page** (`theme/page.ts`): a drawing whose stored page is `#ffffff` (any case) or absent is handed to the editor as

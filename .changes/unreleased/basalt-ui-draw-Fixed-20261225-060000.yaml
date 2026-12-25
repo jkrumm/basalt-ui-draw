@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A failed save or unanswered conflict no longer loses your changes when you switch drawings: the drawing reopens with your version, any conflict question shows again, and closing the page still warns you."
+time: 2026-12-25T06:00:00.000000+01:00

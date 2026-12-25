@@ -10,8 +10,7 @@ import type {
   AppState,
   ExcalidrawImperativeAPI,
 } from '@excalidraw/excalidraw/types'
-import { notify } from 'basalt-ui'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { sceneHash } from '../../core/index.js'
 import type {
   DrawingElement,
@@ -29,6 +28,7 @@ import { storedAppState, storedPageOf } from '../theme/page.js'
 import { createLabelLayouts } from './label-layout.js'
 import { storePreview } from './preview.js'
 import { keepStoredForm } from './stored-form.js'
+import { useSaver } from './use-saver.js'
 
 /** The debounce between the last change and its save. */
 export const DEBOUNCE_MS = 1500
@@ -100,10 +100,18 @@ export interface AutosaverOptions {
 }
 
 export interface Autosaver {
+  /** The drawing it saves; `moveTo` changes it. */
+  getId(): DrawingId
   getState(): SaveState
   subscribe(listener: () => void): () => void
   /** Follows an editor: starts watching its changes. Returns the stop. */
   attach(api: SaveApi): () => void
+  /** Lets go of the editor at once: one that unmounted answers an empty scene. The last scene it reported stays. */
+  detach(): void
+  /** The scene held now as the document a save would write, for the next editor to open. */
+  unsavedDoc(): Promise<DrawingFile>
+  /** The drawing has a new id: what is unsaved goes there. */
+  moveTo(id: DrawingId): void
   /** Saves what is unsaved now; resolves when that save, and the one a change during it queued, ended. */
   flush(): Promise<void>
   /** Answers a conflict. Does nothing without one. */
@@ -115,8 +123,13 @@ export interface Autosaver {
    * save needs no read; without it the drawing is read. Resolves `true` when the scene took a remote change.
    */
   pull(rev?: Rev): Promise<boolean>
-  /** Starts the page listeners (hide, leave); returns the stop, which flushes. */
+  /**
+   * Starts the page listeners (hide, leave). The stop lets go of the editor and flushes; the listeners stay until
+   * the drawing is saved or given up.
+   */
   start(): () => void
+  /** The unsaved changes are given up: once no editor shows them, the page no longer warns about them. */
+  abandon(): void
 }
 
 interface Snapshot {
@@ -166,7 +179,7 @@ const visibleIds = (elements: readonly { id: string; isDeleted: boolean }[]): Se
 /**
  * Puts the merge of the scene and the other writer's elements into the editor, outside its undo history. `base`
  * names the elements of the revision this editor builds on: a tombstone of an element it lacks is a deletion that
- * is saved already (a save drops deleted elements), so it must not outvote a writer that brings the element back.
+ * is saved already (a save keeps deleted elements), so it must not outvote a writer that brings the element back.
  */
 function mergeInto(
   editor: SaveApi,
@@ -187,7 +200,8 @@ function messageOf(error: unknown): string {
 }
 
 export function createAutosaver(options: AutosaverOptions): Autosaver {
-  const { workspace, id, initial, previews } = options
+  const { workspace, initial, previews } = options
+  let id = options.id
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS
   const getEngine = options.engine ?? (loadEngine as () => Promise<SaveEngine>)
   const clock = options.clock ?? realClock
@@ -220,10 +234,13 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   /** The pulls run one after the other. */
   let pulls: Promise<unknown> = Promise.resolve()
   let previewToken = 0
+  let started = false
+  let abandoned = false
   const listeners = new Set<() => void>()
 
   const set = (next: SaveState): void => {
     state = next
+    releasePage()
     for (const listener of listeners) listener()
   }
 
@@ -241,7 +258,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     }, debounceMs)
   }
 
-  /** The live editor, else the last scene it reported (the editor is gone when the page leaves). */
+  /** The live editor, else the last scene it reported. */
   const snapshot = (): Snapshot | null => {
     if (api === null) return latest
     try {
@@ -302,30 +319,44 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     })
   }
 
+  /** The editor shows a default page as transparent; the file and its preview keep the page it stores. */
+  const storedScene = (shown: Snapshot): Snapshot => ({
+    ...shown,
+    appState: storedAppState(shown.appState, page),
+  })
+
+  /** `scene` as the file a save writes. */
+  const docOf = (engine: SaveEngine, scene: Snapshot): DrawingFile =>
+    keepStoredForm(
+      stored,
+      JSON.parse(
+        engine.serializeAsJSON(scene.elements, scene.appState, scene.files, 'local'),
+      ) as DrawingFile,
+    )
+
   async function persist(shown: Snapshot, hash: string): Promise<void> {
     set({ kind: 'saving' })
-    // the editor shows a default page as transparent; the file and its preview keep the page it stores
-    const scene = { ...shown, appState: storedAppState(shown.appState, page) }
+    const scene = storedScene(shown)
+    const target = id
     try {
       const engine = await getEngine()
-      const written = JSON.parse(
-        engine.serializeAsJSON(scene.elements, scene.appState, scene.files, 'local'),
-      ) as DrawingFile
-      const doc = keepStoredForm(stored, written)
-      const result = await workspace.save(id, doc, baseRev)
+      const doc = docOf(engine, scene)
+      const result = await workspace.save(target, doc, baseRev)
       if (result.ok) {
         baseRev = result.rev
         stored = doc
         labels.remember(doc.elements)
         savedHash = hash
         baseIds = visibleIds(doc.elements)
-        set({ kind: 'saved', at: clock.now() })
+        // with a change queued it is not saved yet, and a listener must not take it for that
+        set(queued ? { kind: 'unsaved' } : { kind: 'saved', at: clock.now() })
         queueStoredPreview(result.rev, scene, engine)
         return
       }
       pending = result.conflict
       set({ kind: 'conflict' })
     } catch (error) {
+      if (target !== id) queued = true // the drawing moved away under this save: once more, to where it is now
       set({ kind: 'error', message: messageOf(error) })
     }
   }
@@ -351,7 +382,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
       if (!queued) return
       queued = false
       if (pending !== null) return
-      if (state.kind === 'saved') set({ kind: 'unsaved' })
+      set({ kind: 'unsaved' })
       schedule()
     })
     return inFlight
@@ -368,7 +399,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (other === null || api === null) return
     const editor = api
     const engine = await getEngine()
-    if (pending !== other) return // a pull answered it meanwhile
+    if (pending !== other || api !== editor) return // a pull answered it meanwhile, or the editor closed
     const remote = adopt(editor, engine, other.doc)
     if (choice !== 'mine') labels.remember(other.doc.elements)
     // the base moves only once the scene holds the answer: a throwing merge leaves the conflict waiting
@@ -376,13 +407,14 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (choice === 'theirs') {
       editor.updateScene({ elements: remote, captureUpdate: engine.CaptureUpdateAction.NEVER })
     }
+    latest = snapshot() // the editor reports it only later, and may close before
     pending = null
     baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
     stored = other.doc
     baseIds = visibleIds(other.doc.elements)
+    savedHash = hashOf(remote, other.doc.files)
 
     if (choice === 'theirs') {
-      savedHash = hashOf(remote, other.doc.files)
       set({ kind: 'saved', at: clock.now() })
       return
     }
@@ -413,6 +445,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     const remote = adopt(editor, engine, other.doc)
     labels.remember(other.doc.elements) // before the merge: the editor reports it with these labels
     mergeInto(editor, engine, remote, baseIds) // first: a throwing merge must leave the base on what the scene holds
+    latest = snapshot()
     pending = null
     baseRev = other.rev
     stored = other.doc
@@ -447,35 +480,73 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     }
   }
 
+  const detach = (): void => {
+    api = null
+  }
+
+  async function unsavedDoc(): Promise<DrawingFile> {
+    const engine = await getEngine()
+    const scene = snapshot()
+    return scene === null ? stored : docOf(engine, storedScene(scene))
+  }
+
+  const moveTo = (next: DrawingId): void => {
+    if (next === id) return
+    id = next
+    if (state.kind !== 'error') return // a save that is due goes to the new id, one in flight repeats when it fails
+    set({ kind: 'unsaved' })
+    schedule()
+  }
+
+  const onHide = (): void => {
+    if (document.visibilityState === 'hidden') void flush()
+  }
+  const onLeave = (event: BeforeUnloadEvent): void => {
+    if (state.kind === 'saved') return
+    event.preventDefault()
+    event.returnValue = ''
+  }
+
+  /** Drops the page listeners once no editor shows the drawing and nothing of it is left to save. */
+  function releasePage(): void {
+    if (started || (state.kind !== 'saved' && !abandoned)) return
+    document.removeEventListener('visibilitychange', onHide)
+    window.removeEventListener('beforeunload', onLeave)
+  }
+
   const start = (): (() => void) => {
-    const onHide = (): void => {
-      if (document.visibilityState === 'hidden') void flush()
-    }
-    const onLeave = (event: BeforeUnloadEvent): void => {
-      if (state.kind === 'saved') return
-      event.preventDefault()
-      event.returnValue = ''
-    }
+    started = true
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('beforeunload', onLeave)
     return () => {
-      document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('beforeunload', onLeave)
+      started = false
+      detach() // before the flush: the editor is unmounted and holds nothing any more
       void flush()
+      releasePage()
     }
   }
 
+  const abandon = (): void => {
+    abandoned = true
+    releasePage()
+  }
+
   return {
+    getId: () => id,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
     attach,
+    detach,
+    unsavedDoc,
+    moveTo,
     flush,
     resolve,
     pull,
     start,
+    abandon,
   }
 }
 
@@ -506,27 +577,5 @@ export interface UseAutosave {
 export function useAutosave(api: SaveApi | null, options: UseAutosaveOptions): UseAutosave {
   const { workspace, previews } = useDraw()
   const [saver] = useState(() => createAutosaver({ workspace, previews, ...options }))
-  const state = useSyncExternalStore(saver.subscribe, saver.getState)
-
-  useEffect(() => saver.start(), [saver])
-  useEffect(() => (api === null ? undefined : saver.attach(api)), [saver, api])
-
-  const resolve = (choice: ConflictChoice): Promise<void> =>
-    saver.resolve(choice).catch((error: unknown) => {
-      // a throwing merge leaves the conflict open: the dialog stays, and the toast says why
-      const cause = error instanceof Error ? error.message : String(error)
-      notify('error', {
-        key: `draw-resolve:${options.id}`,
-        message: `The conflict did not resolve: ${cause}`,
-      })
-    })
-
-  return {
-    state,
-    getState: saver.getState,
-    flush: saver.flush,
-    retry: saver.flush,
-    resolve,
-    pull: saver.pull,
-  }
+  return useSaver(saver, api)
 }

@@ -13,6 +13,8 @@ export interface UseLiveOptions {
   id: DrawingId
   /** The `pull` of the drawing's `useAutosave`. */
   pull: UseAutosave['pull']
+  /** The `getState` of the same `useAutosave`. */
+  getState?: UseAutosave['getState'] | undefined
 }
 
 /**
@@ -22,7 +24,7 @@ export interface UseLiveOptions {
  */
 export function useLive(api: SaveApi | null, options: UseLiveOptions): void {
   const { workspace } = useDraw()
-  const { id, pull } = options
+  const { id, pull, getState } = options
 
   useEffect(() => {
     if (api === null) return undefined
@@ -40,7 +42,9 @@ export function useLive(api: SaveApi | null, options: UseLiveOptions): void {
     const stop = workspace.watch(id, ({ rev }) => {
       if (rev !== null) void take(rev)
     })
-    void take() // what was stored between the read that opened the drawing and this watch
+    // what was stored between the read that opened the drawing and this watch; a conflict that waits from before is the
+    // user's to answer
+    if (getState?.().kind !== 'conflict') void take()
     return stop
-  }, [api, workspace, id, pull])
+  }, [api, workspace, id, pull, getState])
 }

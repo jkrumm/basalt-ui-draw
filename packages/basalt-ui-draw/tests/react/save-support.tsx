@@ -2,6 +2,7 @@
 // and a clock the test moves by hand. The real editor runs in a browser (tests/browser).
 
 import { deflateSync, crc32 } from 'node:zlib'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { createMemoryWorkspace } from '../../src/core/index.js'
 import type { DrawingElement, DrawingFile, Rev, Workspace } from '../../src/core/index.js'
@@ -45,12 +46,17 @@ export interface FakeApi {
   views: unknown[]
   /** The user edits: the editor reports the new elements. */
   edit(elements: readonly DrawingElement[], appState?: object): void
+  /** The editor loads a file, as it does with `initialData`; `report` tells of it. */
+  load(data: Partial<DrawingFile>): void
+  report(): void
+  /** The editor unmounted: whoever still holds its API is answered an empty scene. */
+  destroy(): void
 }
 
 export function fakeApi(initial: readonly DrawingElement[] = []): FakeApi {
   let elements = initial
   let appState: object = { scrollX: 0 }
-  const files: Record<string, unknown> = {}
+  let files: Record<string, unknown> = {}
   const subscribers = new Set<Change>()
   const emit = (): void => {
     for (const subscriber of subscribers) subscriber(elements, appState, files)
@@ -83,6 +89,72 @@ export function fakeApi(initial: readonly DrawingElement[] = []): FakeApi {
       if (nextAppState !== undefined) appState = nextAppState
       emit()
     },
+    load(data) {
+      elements = data.elements ?? []
+      appState = { ...appState, ...data.appState }
+      files = { ...data.files }
+    },
+    report: emit,
+    destroy() {
+      elements = []
+      files = {}
+      subscribers.clear()
+    },
+  }
+}
+
+export interface FakeEditor {
+  /** What the engine calls `Excalidraw`. */
+  Excalidraw(props: FakeEditorProps): ReactElement
+  /** The editor mounted last. */
+  readonly current: FakeApi
+  /** The editor mounted last has loaded its `initialData`; needed only with `byHand`. */
+  initialize(): void
+}
+
+interface FakeEditorProps {
+  initialData?: Partial<DrawingFile>
+  onExcalidrawAPI?: (api: unknown) => void
+  onInitialize?: (api: unknown) => void
+}
+
+/**
+ * The editor as a component, with the real one's life: each mount starts empty and hands out its API at once, takes
+ * its elements from `initialData` when it initialises, and answers an empty scene once it unmounted.
+ */
+export function fakeEditor(options: { byHand?: boolean } = {}): FakeEditor {
+  let current = fakeApi()
+  let initialize = (): void => {}
+  function Excalidraw(props: FakeEditorProps): ReactElement {
+    const [own] = useState(() => fakeApi())
+    const latest = useRef(props)
+    useLayoutEffect(() => {
+      latest.current = props
+    })
+    useLayoutEffect(() => {
+      current = own
+      initialize = () => {
+        own.load(latest.current.initialData ?? {})
+        latest.current.onInitialize?.(own.api)
+        own.report()
+      }
+      latest.current.onExcalidrawAPI?.(own.api)
+      return () => {
+        latest.current.onExcalidrawAPI?.(null)
+        own.destroy()
+      }
+    }, [own])
+    useEffect(() => {
+      if (options.byHand !== true) initialize()
+    }, [])
+    return <div data-testid="editor" />
+  }
+  return {
+    Excalidraw,
+    get current() {
+      return current
+    },
+    initialize: () => initialize(),
   }
 }
 
@@ -155,7 +227,7 @@ export function fakeEngine(): FakeEngine {
   let exported = 0
   const engine = {
     serializeAsJSON: (elements: readonly DrawingElement[], _appState: object, files: object) =>
-      JSON.stringify(docOf(...elements.filter((element) => !element.isDeleted)), null, 2).replace(
+      JSON.stringify(docOf(...elements), null, 2).replace(
         '"files": {}',
         `"files": ${JSON.stringify(files)}`,
       ),
@@ -276,7 +348,7 @@ export function Host(props: HostProps): ReactElement {
 function Open(props: Omit<HostProps, 'workspace' | 'previews' | 'toasts'>): ReactElement {
   const { api, initial, clock, engine, into, live = false } = props
   const autosave = useAutosave(api, { id: ID, initial, clock, engine: async () => engine })
-  useLive(live ? api : null, { id: ID, pull: autosave.pull })
+  useLive(live ? api : null, { id: ID, pull: autosave.pull, getState: autosave.getState })
   into.current = autosave
   return (
     <ConflictDialog

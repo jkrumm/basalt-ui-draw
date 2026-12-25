@@ -18,8 +18,10 @@ import { useDraw } from './DrawProvider.js'
 import { useLive } from './live/use-live.js'
 import { usePhoneProps } from './phone/use-phone-props.js'
 import { ConflictDialog } from './save/ConflictDialog.js'
-import { useAutosave } from './save/use-autosave.js'
-import type { SaveState } from './save/use-autosave.js'
+import { showDocument, unsavedSaver } from './save/documents.js'
+import { createAutosaver } from './save/use-autosave.js'
+import type { Autosaver, SaveState } from './save/use-autosave.js'
+import { useSaver } from './save/use-saver.js'
 
 export interface DrawDocumentProps {
   id: DrawingId
@@ -35,6 +37,8 @@ export interface DrawDocumentProps {
 type Load =
   | { status: 'failed'; message: string; missing: boolean }
   | { status: 'ready'; doc: DrawingFile; rev: Rev }
+  /** Closed before it was saved: its saver goes on, and `doc` is the scene that saver holds. */
+  | { status: 'ready'; doc: DrawingFile; unsaved: Autosaver }
 
 /** One object, so a host that stores the state does not render again for the same answer. */
 const CLOSED: SaveState = { kind: 'closed' }
@@ -59,7 +63,8 @@ type Read = Load & { key: string }
 
 export function DrawDocument(props: DrawDocumentProps): ReactElement {
   const { id, onStatus, canvas, chrome, className } = props
-  const { workspace } = useDraw()
+  const { workspace, session } = useDraw()
+  const { documents } = session
   const [read, setRead] = useState<Read | null>(null)
   const [attempt, setAttempt] = useState(0)
   const key = `${id}@${attempt}`
@@ -68,6 +73,12 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
     let live = true
     void (async () => {
       try {
+        const unsaved = unsavedSaver(documents, id)
+        if (unsaved !== undefined) {
+          const doc = await unsaved.unsavedDoc()
+          if (live) setRead({ key, status: 'ready', doc, unsaved })
+          return
+        }
         const { doc, rev } = await workspace.read(id)
         if (live) setRead({ key, status: 'ready', doc, rev })
       } catch (error) {
@@ -79,7 +90,7 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
     return () => {
       live = false
     }
-  }, [workspace, id, key])
+  }, [workspace, documents, id, key])
 
   const load = read?.key === key ? read : null
   const failed = load?.status === 'failed'
@@ -117,8 +128,7 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
     <OpenDocument
       key={key}
       id={id}
-      doc={load.doc}
-      rev={load.rev}
+      load={load}
       onStatus={onStatus}
       canvas={canvas}
       chrome={chrome}
@@ -128,19 +138,25 @@ export function DrawDocument(props: DrawDocumentProps): ReactElement {
 }
 
 interface OpenDocumentProps extends DrawDocumentProps {
-  doc: DrawingFile
-  rev: Rev
+  load: Extract<Load, { status: 'ready' }>
 }
 
 function OpenDocument(props: OpenDocumentProps): ReactElement {
-  const { id, doc, rev, onStatus, canvas, chrome, className } = props
-  const { session } = useDraw()
+  const { id, load, onStatus, canvas, chrome, className } = props
+  const { workspace, previews, session } = useDraw()
+  const { documents } = session
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   /** The editor that has loaded `initialData`; only that one takes live changes. */
   const [initialised, setInitialised] = useState<ExcalidrawImperativeAPI | null>(null)
-  const autosave = useAutosave(api, { id, initial: { doc, rev } })
-  useLive(initialised === api ? api : null, { id, pull: autosave.pull })
-  const { state, flush, getState } = autosave
+  const [saver] = useState(() =>
+    'unsaved' in load ? load.unsaved : createAutosaver({ workspace, previews, id, initial: load }),
+  )
+  const loaded = initialised === api ? api : null
+  // the editor is empty until it has loaded, so a saver that holds unsaved changes takes it only then
+  const editor = 'unsaved' in load ? loaded : api
+  const autosave = useSaver(saver, editor)
+  const { state, getState } = autosave
+  useLive(loaded, { id, pull: autosave.pull, getState })
   const phone = usePhoneProps(id)
   // a host that sets view mode itself (a read-only reader) keeps it, and gets no Edit button
   const ownViewMode = canvas?.viewModeEnabled !== undefined
@@ -149,26 +165,20 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
     onStatus?.(state)
   }, [state, onStatus])
 
-  useEffect(() => {
-    const open = { flush, getState }
-    session.documents.set(id, open)
-    return () => {
-      // the entry outlives an editor whose last save did not land, so closing its tab retries it and can say so
-      void flush().then(() => {
-        if (getState().kind === 'saved' && session.documents.get(id) === open) {
-          session.documents.delete(id)
-        }
-      })
-    }
-  }, [session, id, flush, getState])
+  // after `useSaver`, whose clean-up starts the last save: the entry stays until that save landed
+  useEffect(() => showDocument(documents, saver), [documents, saver])
 
   return (
     <>
       <DrawCanvas
         className={className}
         // the file's own elements, appState and files: the editor restores what an older file lacks
-        initialData={doc as unknown as ExcalidrawProps['initialData']}
-        onApi={setApi}
+        initialData={load.doc as unknown as ExcalidrawProps['initialData']}
+        onApi={(next) => {
+          // at once, not with the effects: a save in between would read the emptied editor
+          if (next === null) saver.detach()
+          setApi(next)
+        }}
         excalidrawProps={mergeCanvasProps(
           // first, so a host that sets its own view in `onInitialize` wins
           { onInitialize: (editor) => showAll(editor, chrome !== undefined) },
@@ -181,7 +191,8 @@ function OpenDocument(props: OpenDocumentProps): ReactElement {
         {ownViewMode ? null : phone.toggle}
       </DrawCanvas>
       <ConflictDialog
-        open={state.kind === 'conflict'}
+        // an answer needs the editor
+        open={state.kind === 'conflict' && editor !== null}
         onResolve={(choice) => void autosave.resolve(choice)}
       />
     </>

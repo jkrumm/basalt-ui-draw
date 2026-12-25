@@ -15,6 +15,7 @@ import type { ReactElement } from 'react'
 import type { DrawingId } from '../core/index.js'
 import { subscribeDrawEvents, useDrawActions, useDrawList } from './actions.js'
 import { useDraw } from './DrawProvider.js'
+import { dropDocument } from './save/documents.js'
 import { closeTab, moveTab, openTab, pinTab, tabsStore } from './tabs/tab-state.js'
 import { displayName } from './tree-model.js'
 
@@ -111,6 +112,7 @@ export function DrawTabs(props: DrawTabsProps): ReactElement | null {
         ? `The last changes to “${displayName(id)}” were not saved: it is no longer there`
         : `“${displayName(id)}” is not saved, so its tab stays open`,
     })
+    if (lost) dropDocument(session.documents, id)
     return lost
   }
 

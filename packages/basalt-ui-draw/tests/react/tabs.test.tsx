@@ -2,7 +2,7 @@ import '../setup/dom'
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { Command } from 'basalt-ui/shell'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { createMemoryWorkspace } from '../../src/core/index.js'
 import type { DrawingId } from '../../src/core/index.js'
@@ -11,26 +11,14 @@ import { DrawProvider, useDraw } from '../../src/react/DrawProvider.js'
 import type { DrawContextValue } from '../../src/react/DrawProvider.js'
 import { DrawTabs, drawTabCommands, openDrawTab } from '../../src/react/DrawTabs.js'
 import { MAX_CLOSED, closeTab, tabsStore } from '../../src/react/tabs/tab-state.js'
-import { docOf, el, fakeApi, fakeEngine } from './save-support.js'
+import { docOf, el, fakeEditor, fakeEngine } from './save-support.js'
 import { seed, spied, storage } from './support.js'
 import type { Spied } from './support.js'
 
 // happy-dom has no popover API, which the tab's context menu calls
 Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} })
 
-const editor = fakeApi()
-
-function FakeEditor(props: {
-  onExcalidrawAPI?: (api: unknown) => void
-  onInitialize?: (api: unknown) => void
-}): ReactElement {
-  const { onExcalidrawAPI, onInitialize } = props
-  useEffect(() => {
-    onExcalidrawAPI?.(editor.api)
-    onInitialize?.(editor.api)
-  }, [onExcalidrawAPI, onInitialize])
-  return <div data-testid="editor" />
-}
+const editor = fakeEditor()
 
 const path = '../../src/react/canvas/engine.ts'
 const original = { ...(await import('../../src/react/canvas/engine.js')) }
@@ -38,7 +26,7 @@ mock.module(path, () => ({
   ...original,
   loadEngine: async () => ({
     ...fakeEngine().engine,
-    Excalidraw: FakeEditor,
+    Excalidraw: editor.Excalidraw,
     FONT_FAMILY: { Nunito: 6, Excalifont: 5 },
   }),
 }))
@@ -332,7 +320,7 @@ describe('DrawTabs', () => {
       tabsAtSave.push(names())
       return save(...args)
     }
-    await act(async () => editor.edit(docOf(el('stroke')).elements ?? []))
+    await act(async () => editor.current.edit(docOf(el('stroke')).elements ?? []))
     expect(tabsAtSave).toEqual([])
 
     await press(tab('a'), 'Delete')
@@ -351,7 +339,7 @@ describe('DrawTabs', () => {
     ws.workspace.save = async () => {
       throw new Error('disk full')
     }
-    await act(async () => editor.edit(docOf(el('stroke')).elements ?? []))
+    await act(async () => editor.current.edit(docOf(el('stroke')).elements ?? []))
     await openAll(B)
 
     await press(tab('a'), 'Delete')
@@ -383,7 +371,7 @@ describe('DrawTabs', () => {
     await settle()
     await act(async () => createDrawActions(draw).trash([A]))
     await settle()
-    await act(async () => editor.edit(docOf(el('late')).elements ?? []))
+    await act(async () => editor.current.edit(docOf(el('late')).elements ?? []))
 
     await click(ui().getByRole('button', { name: 'Close tab' }))
     expect(names()).toEqual(['a'])
@@ -405,6 +393,122 @@ describe('DrawTabs', () => {
     await click(button)
 
     expect(names()).toEqual([])
+  })
+
+  /** `A` open in an editor, with a change that waits for its save. */
+  async function edited(): Promise<void> {
+    mount(A, true)
+    await waitFor(() => expect(ui().queryByTestId('editor')).not.toBeNull())
+    await settle()
+    await act(async () => editor.current.edit(docOf(el('stroke')).elements ?? []))
+  }
+
+  const elementsAt = async (id: DrawingId): Promise<string[]> =>
+    (await ws.workspace.read(id)).doc.elements.map((element) => element.id)
+
+  const warns = (): boolean => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  test('a rename within the delay keeps the edit', async () => {
+    await edited()
+
+    await act(async () => createDrawActions(draw).rename(A, 'renamed'))
+    await settle()
+
+    expect(visited).toEqual(['renamed.excalidraw'])
+    expect(await elementsAt('renamed.excalidraw')).toEqual(['stroke'])
+    expect(warns()).toBe(false)
+  })
+
+  test('an edit made while a rename runs is stored under the new id, and shown there', async () => {
+    await edited()
+    const move = ws.workspace.move.bind(ws.workspace)
+    ws.workspace.move = async (from, to) => {
+      await move(from, to)
+      await act(async () => editor.current.edit([el('stroke'), el('late')]))
+    }
+
+    await act(async () => createDrawActions(draw).rename(A, 'renamed'))
+    await settle()
+
+    expect(await elementsAt('renamed.excalidraw')).toEqual(['stroke', 'late'])
+    expect(editor.current.elements().map((element) => element.id)).toEqual(['stroke', 'late'])
+    expect([...draw.session.documents.keys()]).toEqual(['renamed.excalidraw'])
+    expect(warns()).toBe(false)
+  })
+
+  test('a save that fails because the drawing moved under it goes to the new id', async () => {
+    await edited()
+    const { move, save } = ws.workspace
+    let failed: (() => void) | undefined
+    ws.workspace.move = async (from, to) => {
+      await move(from, to)
+      ws.workspace.save = async (...args) => {
+        if (args[0] === A) await new Promise<void>((resolve) => (failed = resolve))
+        return save(...args)
+      }
+      await act(async () => editor.current.edit([el('stroke'), el('late')]))
+      void draw.session.documents.get(A)?.flush()
+      await settle()
+    }
+
+    await act(async () => createDrawActions(draw).rename(A, 'renamed'))
+    await settle()
+    expect(failed).toBeDefined()
+    await act(async () => failed?.())
+    await settle()
+
+    expect(await elementsAt('renamed.excalidraw')).toEqual(['stroke', 'late'])
+    expect(warns()).toBe(false)
+  })
+
+  test('a trash within the delay keeps the edit', async () => {
+    await edited()
+
+    await act(async () => createDrawActions(draw).trash([A]))
+    await settle()
+    await ws.workspace.restore(A)
+
+    expect(await elementsAt(A)).toEqual(['stroke'])
+  })
+
+  test('a drawing that cannot be saved is neither renamed nor trashed', async () => {
+    await edited()
+    const { save } = ws.workspace
+    ws.workspace.save = async () => {
+      throw new Error('disk full')
+    }
+
+    await act(async () => createDrawActions(draw).rename(A, 'renamed'))
+    await act(async () => createDrawActions(draw).trash([A, B]))
+    await settle()
+
+    const left = (await ws.workspace.list()).drawings.map((entry) => entry.id)
+    expect(left).toEqual([A, C])
+    expect(warns()).toBe(true)
+    ws.workspace.save = save
+    await act(async () => draw.session.documents.get(A)?.flush())
+    expect(await elementsAt(A)).toEqual(['stroke'])
+  })
+
+  test('closing the tab of a drawing gone for good forgets its changes, and the page warns no more', async () => {
+    await edited()
+    await act(async () => draw.session.documents.get(A)?.flush())
+    // another program took it: neither in the workspace nor in the trash
+    await ws.workspace.move(A, 'elsewhere.excalidraw')
+    await act(async () => editor.current.edit([el('stroke'), el('late')]))
+    await act(async () => draw.session.listStale.emit())
+    await settle()
+    expect(warns()).toBe(true)
+
+    await click(await waitFor(() => ui().getByRole('button', { name: 'Close tab' })))
+
+    expect(names()).toEqual([])
+    expect(draw.session.documents.size).toBe(0)
+    expect(warns()).toBe(false)
   })
 
   test(`at most ${MAX_CLOSED} closed tabs are kept, the last one first`, () => {
