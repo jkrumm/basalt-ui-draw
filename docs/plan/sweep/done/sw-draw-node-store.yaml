@@ -1,7 +1,9 @@
 title: "The folder store recovers from a failed start, renames by case and asks git once for a history"
 kind: bug
 prio: 0
-after: [sw-draw-keep-edits]
+after: [ sw-draw-keep-edits ]
+issue: 10664
+outcome: done
 facts:
   why: |-
     - A history read starts one git process per revision, up to 51, again on each change while the panel is open (packages/basalt-ui-draw/src/node/history-git.ts:58).
