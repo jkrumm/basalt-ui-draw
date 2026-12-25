@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "A browser that blocks cookies and site data for the app no longer opens it blank: the local drawing store works without a BroadcastChannel, so changes reach its own watchers only."
+time: 2026-12-25T08:30:00.000000+01:00

@@ -175,6 +175,22 @@ function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
   })
 }
 
+/**
+ * Firefox throws here when cookies or site data are blocked for the site. Without a channel, changes reach this
+ * store's own watchers only, which every later use already allows for.
+ */
+function openChannel(
+  ChannelClass: typeof BroadcastChannel | undefined,
+  name: string,
+): BroadcastChannel | undefined {
+  if (ChannelClass === undefined) return undefined
+  try {
+    return new ChannelClass(name)
+  } catch {
+    return undefined
+  }
+}
+
 export function createIdbWorkspace(options: IdbWorkspaceOptions = {}): IdbWorkspace {
   const name = options.name ?? 'basalt-ui-draw'
   const now = options.now ?? Date.now
@@ -219,7 +235,7 @@ export function createIdbWorkspace(options: IdbWorkspaceOptions = {}): IdbWorksp
     }
   }
 
-  const channel = ChannelClass === undefined ? undefined : new ChannelClass(name)
+  const channel = openChannel(ChannelClass, name)
   if (channel !== undefined) {
     channel.addEventListener('message', (event: MessageEvent) => {
       const change = event.data as Partial<Change> | null

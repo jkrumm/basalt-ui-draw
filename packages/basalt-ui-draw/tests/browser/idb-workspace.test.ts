@@ -261,3 +261,18 @@ test('a QuotaExceededError of a write is a WorkspaceError("quota")', async () =>
   expect((await store.list()).drawings).toEqual([])
   store.close()
 })
+
+test('a channel the browser refuses to make leaves the store working on its own watchers', async () => {
+  class RefusedChannel {
+    constructor() {
+      throw new DOMException('blocked', 'SecurityError')
+    }
+  }
+  const store = createIdbWorkspace({
+    name: freshName(),
+    BroadcastChannel: RefusedChannel as unknown as typeof BroadcastChannel,
+  })
+  expectOk(await store.save('a.excalidraw', drawing('a'), null))
+  expect((await store.list()).drawings).toHaveLength(1)
+  store.close()
+})
