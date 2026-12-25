@@ -5,17 +5,18 @@ paths:
   - "packages/basalt-ui-draw/src/http/sse-client.ts"
   - "packages/basalt-ui-draw/src/http/http-workspace.ts"
   - "packages/basalt-ui-draw/tests/core/boundary.test.ts"
+  - "packages/basalt-ui-draw/tests/node/http-workspace.test.ts"
 facts:
   why: |-
-    Two copies of one stream reader drifted. In basalt-ui-mail an abort also cancels the reader, because a host's fetch may not pass the signal on; here it does not, so the read stays pending after close(). And this client has no idle limit: a connection that dies without closing is never renewed and the drawing list stays old. Read from the code, not reproduced.
+    Two copies of one stream reader drifted. In basalt-ui-mail an abort also cancels the reader, because a host's fetch may not pass the signal on; here it does not, so the read stays pending after close(). And this client has no idle limit: a connection that dies without closing is never renewed, and the open drawing and its revision panel stay old (watch() is per drawing; no list uses it). Read from the code, not reproduced.
   what: |-
     packages/basalt-ui-draw/src/http/sse-client.ts:75-103, http-workspace.ts:264 (passes the host's fetch) and its reconnect loop; tests/core/boundary.test.ts:127-134 (a fixed list of directories, so a new directory under src is not scanned).
   change: |-
-    1. Cancel the reader on abort, as packages/basalt-ui-mail/src/http/sse-client.ts:57-72 in the basalt-ui-mail repo does.
-    2. An idle limit as an option, 30 s by default, 0 turns it off; it covers the wait for the answer and starts again on every chunk, heartbeats included. The existing loop reconnects. Check first how often this package's server sends a heartbeat: the default is at least three of them.
+    1. Cancel the reader on abort, as packages/basalt-ui-mail/src/http/sse-client.ts:57-72 in the basalt-ui-mail repo does. That copy adds its listener only after the answer, so it misses an abort during the wait: here an abort also ends the wait for a fetch that ignores the signal, and an answer that comes later has its body cancelled, with no onOpen.
+    2. An idle limit as an option, 30 s by default, 0 turns it off; it covers the wait for the answer and starts again on every chunk, heartbeats included. The option is on HttpWorkspaceOptions and OpenEventStreamOptions; the limit ends that one connection, also with a fetch that ignores the signal, and the existing loop reconnects. An abort clears the idle timer at once (the close() test counts timers right after it). The package's server sends a heartbeat every 5 s (SSE_HEARTBEAT_MS, src/elysia/sse.ts:21); the option's comment says to set 0 for a server with heartbeatMs 0. The existing watch tests of tests/node/http-workspace.test.ts replace setTimeout and count every timer: give their clients 0 and keep their expectations.
     3. boundary.test.ts compares the directories of src with the list, so a new one fails until it is named.
   acceptance: |-
-    Tests: with a fetch that drops the signal, close() ends the read; a body that never yields leads to a second connection; heartbeats alone keep it open; 0 never reconnects. Each is red before the change. make check passes, with a changie fragment.
+    Tests, red before the change: with a fetch that drops the signal, close() cancels the open body, and also a body that is answered only after close(); a body that never yields, and a fetch that never answers, each lead to a second connection. Guards that pass before it too: heartbeats alone, over more than one idle limit, keep the one connection; 0 never reconnects a silent one. make check passes, with a changie fragment.
   evidence: |-
     Every copy was read by a hunter and a second reader on 2026-12-25; nothing was run. Re-check each line before acting and leave out what no longer holds.
   decided: |-
