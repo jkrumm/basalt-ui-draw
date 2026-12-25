@@ -11,6 +11,8 @@ export interface SseEvent {
   data: string
 }
 
+export const SSE_IDLE_MS = 30_000
+
 export interface OpenEventStreamOptions {
   fetch: FetchLike
   headers?: HeadersInit
@@ -18,6 +20,11 @@ export interface OpenEventStreamOptions {
   credentials?: RequestCredentials
   /** Aborting ends the stream and resolves the promise. */
   signal: AbortSignal
+  /**
+   * The connection ends after this long without an answer or a chunk, heartbeats included; default 30 s, 0 turns
+   * it off. Set 0 for a server that sends no heartbeat (`heartbeatMs: 0`).
+   */
+  idleMs?: number
   onEvent: (event: SseEvent) => void
   /** Called once the server has answered 2xx, before the first frame. */
   onOpen?: () => void
@@ -64,36 +71,80 @@ function frameParser(emit: (event: SseEvent) => void): (text: string) => void {
   }
 }
 
-/** Resolves when the stream ends or `signal` aborts; rejects on a network error or a non-2xx answer. */
+/** The answer, or a rejection once `signal` aborts: a host's fetch may not pass the signal on. */
+function answered(send: () => Promise<Response>, signal: AbortSignal): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = send()
+    const leave = (): void => {
+      reject(new Error('no answer from the event stream'))
+      // A body that still arrives has no reader.
+      request.then((late) => late.body?.cancel()).catch(() => undefined)
+    }
+    signal.addEventListener('abort', leave, { once: true })
+    request.finally(() => signal.removeEventListener('abort', leave)).then(resolve, reject)
+  })
+}
+
+/**
+ * Resolves when the stream ends, falls silent or `signal` aborts; rejects on a network error, a non-2xx answer or
+ * no answer within the idle limit.
+ */
 export async function openEventStream(url: string, options: OpenEventStreamOptions): Promise<void> {
-  const { signal } = options
+  const { signal, idleMs = SSE_IDLE_MS } = options
   if (signal.aborted) return
   const headers = new Headers(options.headers)
   headers.set('accept', 'text/event-stream')
+  // This connection alone: the caller's abort ends it, and so does silence.
+  const connection = new AbortController()
+  const end = (): void => connection.abort()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const heard = (): void => {
+    clearTimeout(timer)
+    if (idleMs > 0 && !connection.signal.aborted) timer = setTimeout(end, idleMs)
+  }
+  signal.addEventListener('abort', end, { once: true })
+  connection.signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
   try {
-    const response = await options.fetch(url, {
-      method: 'GET',
-      headers,
-      signal,
-      ...(options.credentials === undefined ? {} : { credentials: options.credentials }),
-    })
+    heard()
+    const response = await answered(
+      () =>
+        options.fetch(url, {
+          method: 'GET',
+          headers,
+          signal: connection.signal,
+          ...(options.credentials === undefined ? {} : { credentials: options.credentials }),
+        }),
+      connection.signal,
+    )
+    if (connection.signal.aborted) {
+      response.body?.cancel().catch(() => undefined)
+      return
+    }
+    heard()
     if (!response.ok) throw new Error(`GET ${url}: ${response.status} ${response.statusText}`)
     if (response.body === null) throw new Error(`GET ${url}: the answer has no body`)
-    options.onOpen?.()
     const decoder = new TextDecoder()
     const feed = frameParser(options.onEvent)
     // oxlint-disable-next-line basalt/data-primitive -- this is the fetch reader itself, UI-free and without basalt-ui, so the Transport adapter of an app can wrap it; no basalt-ui gap
     const reader = response.body.getReader()
+    // A host's fetch may not pass the signal on, so an abort ends the read here too.
+    const cancel = (): void => void reader.cancel().catch(() => undefined)
+    connection.signal.addEventListener('abort', cancel, { once: true })
     try {
+      options.onOpen?.()
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
+        heard()
         feed(decoder.decode(value, { stream: true }))
       }
     } finally {
-      reader.cancel().catch(() => undefined)
+      cancel()
     }
   } catch (error) {
     if (!signal.aborted) throw error
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', end)
   }
 }

@@ -129,9 +129,10 @@ describe('the import boundaries of src/', () => {
     for (const name of ['core', 'node', 'browser', 'http', 'elysia', 'react', 'cli']) {
       expect(existsSync(join(SRC_DIR, name))).toBe(true)
     }
-    expect(AREAS.map((area) => area.name).toSorted()).toEqual(
-      ['browser', 'cli', 'core', 'elysia', 'http', 'node', 'react'].toSorted(),
-    )
+    const directories = readdirSync(SRC_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+    expect(AREAS.map((area) => area.name).toSorted()).toEqual(directories.toSorted())
   })
 
   for (const area of AREAS) {

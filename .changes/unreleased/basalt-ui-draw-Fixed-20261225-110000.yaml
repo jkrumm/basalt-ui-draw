@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "An open drawing on a server no longer stays out of date after its connection dies silently: a change stream that sends nothing for 30 s is reopened (option idleMs, 0 turns it off). Closing it now also works with a custom fetch that ignores the abort signal."
+time: 2026-12-25T11:00:00.000000+01:00

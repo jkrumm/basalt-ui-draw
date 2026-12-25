@@ -298,6 +298,7 @@ describe('watch', () => {
       let watches = 0
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: (input, init) =>
           input.includes('/watch') && watches++ === 0
             ? Promise.resolve(dead.response)
@@ -338,6 +339,7 @@ describe('watch', () => {
       let reads = 0
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: (input, init) => {
           if (input.includes('/watch')) {
             return watches++ === 0 ? Promise.resolve(dead.response) : fetch(input, init)
@@ -374,6 +376,7 @@ describe('watch', () => {
     let requests = 0
     const client = createHttpWorkspace({
       baseUrl: BASE_URL,
+      idleMs: 0,
       fetch: async () => {
         requests++
         return new Response(null, { status: 500 })
@@ -403,6 +406,7 @@ describe('watch', () => {
       let watches = 0
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: (input, init) =>
           input.includes('/watch') && watches++ === 0
             ? Promise.resolve(dead.response)
@@ -431,6 +435,7 @@ describe('watch', () => {
       let attempts = 0
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: async () => {
           attempts++
           throw new TypeError('offline')
@@ -462,6 +467,7 @@ describe('watch', () => {
       let failing = true
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: (input, init) => {
           if (!input.includes('/watch')) return fetch(input, init)
           const index = watches++
@@ -494,6 +500,7 @@ describe('watch', () => {
       let watches = 0
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: (input, init) =>
           watches++ === 0 ? Promise.resolve(dead.response) : fetch(input, init),
       })
@@ -519,6 +526,7 @@ describe('watch', () => {
       const stream = manualStream()
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: async (_input, init) => {
           signal = init?.signal ?? undefined
           return stream.response
@@ -543,6 +551,7 @@ describe('watch', () => {
       const signals: AbortSignal[] = []
       const client = createHttpWorkspace({
         baseUrl: BASE_URL,
+        idleMs: 0,
         fetch: async (_input, init) => {
           if (init?.signal) signals.push(init.signal)
           return manualStream().response
@@ -556,6 +565,155 @@ describe('watch', () => {
 
       expect(signals.map((s) => s.aborted)).toEqual([true, true])
       expect(timers.pending()).toBe(0)
+    } finally {
+      timers.restore()
+    }
+  })
+})
+
+describe('a silent or abandoned stream', () => {
+  /** A body that yields only what the test pushes, and says whether its reader cancelled it. */
+  function openBody() {
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+    const state = {
+      cancelled: false,
+      push: (text: string) => controller?.enqueue(new TextEncoder().encode(text)),
+      response: undefined as unknown as Response,
+    }
+    state.response = new Response(
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c
+        },
+        cancel() {
+          state.cancelled = true
+        },
+      }),
+    )
+    return state
+  }
+
+  test('close() cancels the open body of a fetch that drops the signal', async () => {
+    const body = openBody()
+    let requests = 0
+    const client = createHttpWorkspace({
+      baseUrl: BASE_URL,
+      fetch: async () => {
+        requests++
+        return body.response
+      },
+    })
+    client.watch('a.excalidraw', () => undefined)
+    await until(() => body.response.body?.locked === true, 'the read')
+
+    client.close()
+
+    await until(() => body.cancelled, 'the cancel')
+    expect(requests).toBe(1)
+  })
+
+  test('a body answered only after close() is cancelled, with no onOpen', async () => {
+    const body = openBody()
+    let answer: ((response: Response) => void) | undefined
+    const controller = new AbortController()
+    let opened = 0
+    let ended = false
+    const stream = openEventStream(`${BASE_URL}/s`, {
+      fetch: () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      signal: controller.signal,
+      onEvent: () => undefined,
+      onOpen: () => opened++,
+    }).then(() => {
+      ended = true
+    })
+
+    controller.abort()
+    await until(() => ended, 'the end of the wait')
+    answer?.(body.response)
+
+    await until(() => body.cancelled, 'the cancel')
+    await stream
+    expect(opened).toBe(0)
+  })
+
+  for (const [name, first] of [
+    ['a body that never yields', () => Promise.resolve(openBody().response)],
+    ['a fetch that never answers', () => new Promise<Response>(() => undefined)],
+  ] as const) {
+    test(`${name} leads to a second connection`, async () => {
+      const timers = manualTimers()
+      try {
+        let watches = 0
+        const client = createHttpWorkspace({
+          baseUrl: BASE_URL,
+          fetch: () => {
+            watches++
+            return first()
+          },
+        })
+        client.watch('a.excalidraw', () => undefined)
+        await until(() => watches === 1 && timers.pending() === 1, 'the idle timer')
+        expect(timers.delays).toEqual([30_000])
+
+        timers.fire()
+        await until(() => timers.delays.includes(1000), 'the reconnect timer')
+        timers.fire()
+        await until(() => watches === 2, 'the second connection')
+
+        client.close()
+        expect(timers.pending()).toBe(0)
+      } finally {
+        timers.restore()
+      }
+    })
+  }
+
+  test('heartbeats alone, over more than one idle limit, keep the one connection', async () => {
+    const body = openBody()
+    let watches = 0
+    const client = createHttpWorkspace({
+      baseUrl: BASE_URL,
+      idleMs: 1000,
+      fetch: async () => {
+        watches++
+        return body.response
+      },
+    })
+    client.watch('a.excalidraw', () => undefined)
+    await until(() => watches === 1, 'the stream')
+
+    for (let beat = 0; beat < 15; beat++) {
+      await Bun.sleep(100)
+      body.push(': heartbeat\n\n')
+    }
+
+    expect(body.cancelled).toBe(false)
+    expect(watches).toBe(1)
+    client.close()
+  })
+
+  test('idleMs 0 never reconnects a silent stream', async () => {
+    const timers = manualTimers()
+    try {
+      const body = openBody()
+      let watches = 0
+      const client = createHttpWorkspace({
+        baseUrl: BASE_URL,
+        idleMs: 0,
+        fetch: async () => {
+          watches++
+          return body.response
+        },
+      })
+      client.watch('a.excalidraw', () => undefined)
+      await until(() => body.response.body?.locked === true, 'the read')
+
+      expect(timers.pending()).toBe(0)
+      expect(watches).toBe(1)
+      client.close()
     } finally {
       timers.restore()
     }

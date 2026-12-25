@@ -33,6 +33,11 @@ export interface HttpWorkspaceOptions {
   headers?: HeaderMap | (() => HeaderMap | Promise<HeaderMap>)
   /** Send cookies (`credentials: 'include'`), for a cookie session. */
   cookies?: boolean
+  /**
+   * A watch connection that stays silent this long, its answer included, is ended and reopened; default 30 s,
+   * 0 turns it off. The package's server sends a heartbeat every 5 s; set 0 for a server with `heartbeatMs: 0`.
+   */
+  idleMs?: number
 }
 
 export interface HttpWorkspace extends Workspace {
@@ -264,6 +269,7 @@ export function createHttpWorkspace(options: HttpWorkspaceOptions): HttpWorkspac
           fetch: send,
           headers,
           signal: connection.signal,
+          ...(options.idleMs === undefined ? {} : { idleMs: options.idleMs }),
           ...(credentials === undefined ? {} : { credentials }),
           onEvent,
           onOpen: () => {
