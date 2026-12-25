@@ -6,11 +6,12 @@ facts:
   why: |-
     draw-page asks /api/me whether someone is signed in although the session query settled it (apps/web/src/components/draw-page.tsx:57, src/queries/share.ts:28); after a slow config the two disagree. health.ts copies basalt-server's healthRoutes (apps/server/src/http/health.ts:6). The account purger registry is a global list with one registrar (apps/server/src/account/purge.ts:7). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    apps/web/src/components/draw-page.tsx, apps/web/src/queries/share.ts, apps/web/src/queries/account.ts, apps/web/AGENTS.md, apps/server/src/http/health.ts, apps/server/src/account/purge.ts, apps/server/src/account/index.ts, apps/server/src/modes/hosted.ts, apps/server/AGENTS.md, apps/server/openapi.json, apps/server/tests.
+    apps/web/src/components/draw-page.tsx, apps/web/src/queries/share.ts, apps/web/src/queries/account.ts, apps/web/AGENTS.md, apps/server/src/http/health.ts, apps/server/src/account/purge.ts, apps/server/src/account/index.ts, apps/server/src/modes/hosted.ts, apps/server/AGENTS.md, apps/server/openapi.json, apps/server/tests, apps/web/src/components/account-page.tsx, apps/web/tests/account.test.tsx.
   change: |-
     - useQuery(sessionQuery).data != null, not !== null; delete signedInQuery; one answer() helper for both query files.
     - Mount the package's healthRoutes at /health and /api/health; regenerate openapi.json.
     - One purgeAccount(store, id): store, tokens, shares, in that order; a failure still keeps the account.
+    - Token create and revoke refetch the list also after a failure (apps/web/src/components/account-page.tsx:123, 240), as shares do; the form's message does not wait for it.
   acceptance: |-
     - /health and /api/health answer the same body as before (contract test).
     - The test that a throwing purger keeps the account passes. `make check` passes.

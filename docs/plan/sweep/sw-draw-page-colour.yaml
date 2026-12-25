@@ -1,0 +1,21 @@
+title: "A change of the page colour is saved, and another writer's colour arrives"
+kind: chore
+prio: 10
+after: [sw-draw-keep-edits]
+facts:
+  why: |-
+    - The hash that decides on a save ignores the page colour (packages/basalt-ui-draw/src/react/save/use-autosave.ts:140). Change only the background: no save, status Saved, no warning, the old colour on the next open.
+    - When another writer changed the colour, the open tab keeps its own and writes it back with its next edit (use-autosave.ts:406). (second reader: confirmed; second round)
+  what: |-
+    packages/basalt-ui-draw/src/react/save/use-autosave.ts, packages/basalt-ui-draw/src/react/save/stored-form.ts, packages/basalt-ui-draw/tests/react/save.test.tsx, packages/basalt-ui-draw/tests/react/live.test.tsx.
+  change: |-
+    - Inside the autosaver compare the hash plus the page colour in its stored form; default white, a missing value and the transparent one that is shown count as the same.
+    - A remote document with another colour and no local colour change updates the editor's page without an undo step.
+    - The core's sceneHash and the preview keys stay.
+  acceptance: |-
+    - Tests, red before: a colour-only change saves once; open and close without a change saves nothing; a remote colour arrives and is not written back.
+    - `make check` passes. A changie fragment.
+  decided: |-
+    - When both changed the colour, the local one wins, as today: the sweep's.
+  not: |-
+    Grid and other view settings.

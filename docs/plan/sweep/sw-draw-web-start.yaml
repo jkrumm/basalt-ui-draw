@@ -17,6 +17,7 @@ facts:
     - Delete the accepted "off" answer in verify; the Worker keeps its switch.
     - For stroke colour and opacity also change text whose containerId is selected.
     - One changie fragment per visible fix (docs/release.md).
+    - On versionchange close the IndexedDB connection and drop the kept promise; on blocked, reject and name the other tab: else a later schema step waits for every old tab without a word.
   acceptance: |-
     - Tests, red before: a rejecting workspace still renders; a second open after a failed one works; label colour follows.
     - make verify passes against the live site; `make check` passes.

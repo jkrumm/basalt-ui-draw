@@ -1,0 +1,29 @@
+title: "Moves by the CLI keep arrows, frames and labels together, and render shows what the editor shows"
+kind: chore
+prio: 20
+after: [sw-draw-cli-truth, sw-draw-gate]
+facts:
+  why: |-
+    Read from the code; each with the smallest patch:
+    - move of both shapes of an arrow with a bend: only its ends follow, the bend stays (packages/basalt-ui-draw/src/core/ops.ts:944). Elbow arrows get slanted ends. `mermaid` writes such arrows.
+    - move of a framed element out of its frame, or update of the frame's size: the element keeps its frame and is clipped away in editor and render (ops.ts:1147).
+    - a label on a rotated shape: render draws it level, the editor turned (packages/basalt-ui-draw/export-page/export-entry.ts:35 restores without repairBindings).
+    - update of an arrow's points leaves width and height stale; width on a line reports "updated" and draws nothing (ops.ts:1035).
+    - the label op replaces a hand-set width (ops.ts:790).
+    - text width counts CJK as 0.6 em (ops.ts:690), so the editor cuts it at both ends. (second reader: confirmed; second round)
+  what: |-
+    packages/basalt-ui-draw/src/core/ops.ts, packages/basalt-ui-draw/src/core/restyle.ts, packages/basalt-ui-draw/export-page/export-entry.ts, packages/basalt-ui-draw/tests/core/ops.test.ts, packages/basalt-ui-draw/tests/cli/render.test.ts, packages/basalt-ui-draw/skill/SKILL.md.
+  change: |-
+    - When both bound shapes move, move the whole arrow and its label by the same step; the same for an arrow bound to one shape at both ends. When one end moves, keep the fields of the old binding.
+    - Clear frameId of an element and its label that end wholly outside their frame; addLabel copies frame and groups of its shape.
+    - repairBindings in the export page; a label gets its shape's angle.
+    - Width and height follow the points; width or height without points is refused on arrows and lines.
+    - The label op keeps a fixed width.
+    - Wide East Asian characters count 1 em; everything else gives the same number as before.
+  acceptance: |-
+    - One test per patch above, red before; the Latin width table is unchanged.
+    - One look at the six scenes in the editor and in render, in the Issue. The eval passes, `make check` passes. A changie fragment per visible fix.
+  decided: |-
+    - Drawings already saved are not rewritten: the sweep's.
+  not: |-
+    New ops.
