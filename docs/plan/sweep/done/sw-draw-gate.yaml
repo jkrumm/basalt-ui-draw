@@ -1,7 +1,9 @@
 title: "CI runs the light and browser steps side by side again, and the browser files share one harness"
 kind: chore
 prio: 30
-seat: {tier: opus, effort: medium, why: "Seat: opus because it touches every browser test and a CI split that an earlier commit lost by accident."}
+seat: { tier: opus, effort: medium, why: "Seat: opus because it touches every browser test and a CI split that an earlier commit lost by accident." }
+issue: 10662
+outcome: done
 facts:
   why: |-
     - Eight browser test files copy the same serve, launch and teardown harness around buildCanvasHost (packages/basalt-ui-draw/tests/browser/canvas-host.ts:11). Each builds the fixture itself and that stays: one shared build would save about 5 s of the CI browser step and can serve a stale build.
