@@ -14,7 +14,7 @@ facts:
     - applyUpdate refuses text and originalText on anything but a text and names the label op or set.name.
     - Add "updated <id>" for changed ids without an outline line, bound labels left out.
     - pull compares revisions instead of hashes; the stored hash then goes.
-    - With autoResize false keep the width and never shrink the height.
+    - With autoResize false keep the width and never shrink the height. Break `text` into lines at that width by measureText (originalText stays unbroken): the editor does not wrap on load and cuts what is wider.
     - Hosted errors point at the hosted drawing.
     - One changie fragment per visible fix (docs/release.md).
     - `new` on an existing name says that it exists, as `mermaid` does (src/cli/commands/files.ts:70); today it says "changed since read, try again", for ever.
