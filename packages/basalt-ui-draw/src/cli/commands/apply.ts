@@ -74,7 +74,7 @@ function unshown(after: DrawingFile, updated: string[], diff: string[]): string[
     .filter((id) => {
       const element = elements.get(id)
       if (element === undefined) return false
-      if (element.type === 'text' && typeof element['containerId'] === 'string') return false
+      if (element.type === 'text' && element['containerId']) return false
       return !diff.some((line) => line.slice(2).startsWith(`${id} ${element.type} `))
     })
     .map((id) => `updated ${id}`)

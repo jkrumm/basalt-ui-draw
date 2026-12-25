@@ -13,7 +13,7 @@ Read this before changing anything under `packages/basalt-ui-draw/`. Paths are f
   - `elysia`: no `react`, `node:` or `bun:`.
   - The root export (`src/index.ts`) re-exports core only.
 - **The CLI** (`src/cli`) is published to run under Node 22, so it uses no `Bun.` API. A content write goes through
-  `saveDrawing`, and every error is one line that ends with the next command to run.
+  `saveDrawing`, and every error is one line that ends with the next command to run; an error of the hosted instance ends with the hosted page instead, since every verb would read the folder.
 - **The remote verbs** (`src/cli/commands/remote.ts`) talk to a hosted instance through the http Workspace. A token comes
   by stdin or env only, is stored 0600 with the origin it is for and is sent nowhere else; plain http only to loopback.
   The sync state (rev per drawing) is under `XDG_STATE_HOME`, never in the folder. Nothing is merged.

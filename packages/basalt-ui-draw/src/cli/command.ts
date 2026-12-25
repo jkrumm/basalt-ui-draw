@@ -7,7 +7,7 @@ export const EXIT = { ok: 0, failure: 1, usage: 2, auth: 3, notFound: 4, network
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT]
 
-/** `message` is the one stderr line, so it ends with the next command to run. */
+/** `message` is the one stderr line, so it ends with the next command to run, or for a hosted error with the page. */
 export class CliError extends Error {
   override readonly name = 'CliError'
   readonly exit: ExitCode
