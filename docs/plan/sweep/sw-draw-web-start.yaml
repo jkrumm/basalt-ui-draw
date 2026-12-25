@@ -10,7 +10,7 @@ facts:
     - make verify accepts "404 x-draw-api: off" although the server is live (scripts/verify-web.sh:49), so a lost variable would pass.
     - Colour and opacity of a labelled box do not reach its label (packages/basalt-ui-draw/src/react/chrome/apply.ts:51), unlike the editor's own panel. Read at e860c14, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    apps/web/src/main.tsx, apps/web/src/components/draw-page.tsx, packages/basalt-ui-draw/src/browser/idb-workspace.ts, packages/basalt-ui-draw/src/react/chrome/apply.ts, scripts/verify-web.sh, AGENTS.md, tests.
+    apps/web/src/main.tsx, apps/web/src/components/draw-page.tsx, packages/basalt-ui-draw/src/browser/idb-workspace.ts, packages/basalt-ui-draw/src/react/chrome/apply.ts, scripts/verify-web.sh, Makefile (the help line of verify), AGENTS.md, tests.
   change: |-
     - try/catch with a log around the whole call: reading localStorage itself can throw.
     - Reset the kept promise when the open fails and on the close event; close() catches.
@@ -18,11 +18,11 @@ facts:
     - Delete the accepted "off" answer in verify; the Worker keeps its switch.
     - For stroke colour and opacity also change text whose containerId is selected.
     - One changie fragment per visible fix (docs/release.md).
-    - On versionchange close the IndexedDB connection and drop the kept promise; on blocked, reject and name the other tab: else a later schema step waits for every old tab without a word.
+    - On versionchange close the IndexedDB connection and drop the kept promise, if it is still the one of that connection: else a later schema step waits for every old tab.
   acceptance: |-
-    - Tests, red before: a rejecting workspace still renders; a second open after a failed one works; label colour follows.
-    - make verify passes against the live site; `make check` passes.
+    - Tests, red before: a rejecting workspace still renders; a second open after a failed one works; label colour follows; a versionchange closes the connection and the next call opens again; Retry on a failed save calls flush.
+    - make verify passes against the live site (it does today too: the diff shows the "off" branch gone); `make check` passes.
   decided: |-
     - navigator.storage.persist() is not asked for: the sweep's.
   not: |-
-    A signed-in user behind a slow /api/config (owner).
+    A signed-in user behind a slow /api/config (owner). A handler for blocked: the version is 1, so it cannot fire; it belongs to the row that raises the version, and must keep the pending open request instead of asking again.

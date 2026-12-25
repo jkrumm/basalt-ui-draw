@@ -17,13 +17,13 @@ facts:
     - When both bound shapes move, move the whole arrow and its label by the same step; the same for an arrow bound to one shape at both ends. When one end moves, keep the fields of the old binding.
     - Clear frameId of an element and its label that end wholly outside their frame; addLabel copies frame and groups of its shape.
     - repairBindings in the export page; a label gets its shape's angle.
-    - Width and height follow the points; width or height without points is refused on arrows and lines.
+    - Width and height follow the points. An update that sets points keeps them as given: place the arrow's label, but do not re-cut the arrow because its computed box changed (ops.ts:1048), or its ends slant. Width or height without points is refused on arrows and lines.
     - The label op keeps a fixed width.
     - Wide East Asian characters count 1 em; everything else gives the same number as before.
   acceptance: |-
-    - One test per patch above, red before; the Latin width table is unchanged.
-    - One look at the six scenes in the editor and in render, in the Issue. The eval passes, `make check` passes. A changie fragment per visible fix.
+    - One test per patch above, red before; also one that a bound arrow keeps an orthogonal route set by points, with the new width and height. The widths the present tests expect for Latin text stay.
+    - One look at the six scenes in the editor and in render, in the Issue. tests/cli/eval.test.ts passes (not the agent eval of docs/eval), `make check` passes. A changie fragment per visible fix.
   decided: |-
     - Drawings already saved are not rewritten: the sweep's.
   not: |-
-    New ops.
+    New ops. A new route for an elbow arrow of which only one end moves: it is cut as today, and the editor routes it again on its next move.
