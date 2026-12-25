@@ -1,6 +1,7 @@
 // The thumbnails of a drawing over the preview routes, keyed by id and rev as the React parts ask for them. The server
 // keys an image by scene hash, so the workspace handed back notes the hash of each rev it reads or saves.
 
+import { base64 } from '../core/base64.js'
 import { sceneHash } from '../core/hash.js'
 import type { DrawingFile } from '../core/format.js'
 import type { PreviewFormat } from '../core/preview.js'
@@ -18,15 +19,6 @@ export interface HttpPreview {
 export interface HttpPreviews {
   get(id: DrawingId, rev: Rev): Promise<HttpPreview | undefined>
   put(id: DrawingId, rev: Rev, blob: Blob, format: PreviewFormat): Promise<void>
-}
-
-/** `btoa` takes a string, and a whole image as arguments of one call overflows the stack. */
-function base64(bytes: Uint8Array): string {
-  let binary = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  }
-  return btoa(binary)
 }
 
 /**

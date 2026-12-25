@@ -9,6 +9,7 @@
 import { parseDrawing, serialiseDrawing } from '../core/format.js'
 import type { DrawingFile } from '../core/format.js'
 import { utf8 } from '../core/utf8.js'
+import { request } from './idb-request.js'
 import { WorkspaceError, assertDrawingId, revOf, validateDrawingId } from '../core/workspace.js'
 import type {
   Change,
@@ -112,13 +113,6 @@ function isQuota(error: unknown): boolean {
 
 function mapError(error: unknown): unknown {
   return isQuota(error) ? new WorkspaceError('quota', 'the browser has no storage left') : error
-}
-
-function request<T>(source: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    source.addEventListener('success', () => resolve(source.result))
-    source.addEventListener('error', () => reject(source.error))
-  })
 }
 
 /** Every value of a cursor, in its direction, at most `limit`. */

@@ -33,6 +33,19 @@ describe('createIdbPreviewStore', () => {
     expect(await store.get('moved/a.excalidraw', 'r2')).toEqual({ url: URL_OF_PNG, format: 2 })
   })
 
+  test('opens again after the database was deleted under it', async () => {
+    const name = `previews-test-${(counter += 1)}`
+    const store = createIdbPreviewStore({ name })
+    await store.put('a.excalidraw', 'r1', png(), 2)
+    await new Promise((resolve) => {
+      indexedDB.deleteDatabase(name).addEventListener('success', resolve)
+    })
+
+    await store.put('a.excalidraw', 'r2', png(), 2)
+
+    expect(await store.get('a.excalidraw', 'r2')).toEqual({ url: URL_OF_PNG, format: 2 })
+  })
+
   test('tells a listener of each new image until it leaves', async () => {
     const store = fresh()
     let told = 0

@@ -2,8 +2,10 @@
 // schema does not move. One row per drawing id, the newest rev alone; a preview is found by rev, which is a digest of
 // the content, so a renamed or moved drawing keeps its picture.
 
+import { base64 } from '../core/base64.js'
 import type { PreviewFormat } from '../core/preview.js'
 import type { DrawingId, Rev } from '../core/workspace.js'
+import { request } from './idb-request.js'
 
 export interface IdbPreviewStoreOptions {
   /** The database name; its own, not the workspace's. */
@@ -33,13 +35,6 @@ interface PreviewRow {
 const STORE = 'previews'
 const BY_REV = 'by-rev'
 
-function done<T>(source: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    source.addEventListener('success', () => resolve(source.result))
-    source.addEventListener('error', () => reject(source.error))
-  })
-}
-
 function committed(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     transaction.addEventListener('complete', () => resolve())
@@ -48,13 +43,7 @@ function committed(transaction: IDBTransaction): Promise<void> {
 }
 
 async function dataUrl(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let binary = ''
-  // a whole image as arguments of one call overflows the stack
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  }
-  return `data:${blob.type};base64,${btoa(binary)}`
+  return `data:${blob.type};base64,${base64(new Uint8Array(await blob.arrayBuffer()))}`
 }
 
 export function createIdbPreviewStore(options: IdbPreviewStoreOptions = {}): IdbPreviewStore {
@@ -68,8 +57,13 @@ export function createIdbPreviewStore(options: IdbPreviewStoreOptions = {}): Idb
       source.addEventListener('upgradeneeded', () => {
         source.result.createObjectStore(STORE, { keyPath: 'id' }).createIndex(BY_REV, 'rev')
       })
-      const database = await done(source)
-      database.addEventListener('versionchange', () => database.close())
+      const database = await request(source)
+      // a deleted or closed database is opened again by the next call
+      database.addEventListener('versionchange', () => {
+        database.close()
+        opening = undefined
+      })
+      database.addEventListener('close', () => (opening = undefined))
       return database
     })().catch((error: unknown) => {
       opening = undefined // the next call tries again
@@ -82,7 +76,7 @@ export function createIdbPreviewStore(options: IdbPreviewStoreOptions = {}): Idb
     async get(_id, rev) {
       const database = await open()
       const index = database.transaction(STORE).objectStore(STORE).index(BY_REV)
-      const row = (await done(index.get(rev))) as PreviewRow | undefined
+      const row = (await request(index.get(rev))) as PreviewRow | undefined
       return row === undefined ? undefined : { url: row.url, format: row.format }
     },
     async put(id, rev, blob, format) {
