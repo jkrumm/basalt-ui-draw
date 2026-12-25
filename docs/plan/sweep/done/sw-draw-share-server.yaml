@@ -1,6 +1,8 @@
 title: "A shared drawing carries only embedded images, and the nightly sweep refuses an empty database"
 kind: bug
 prio: 20
+issue: 10666
+outcome: done
 facts:
   why: |-
     The share page promises to embed nothing foreign, but publicScene copies file entries unchecked (apps/server/src/share/scene.ts:33). The scene sweep deletes every object the database does not name (apps/server/src/store/sweep.ts:55): with an empty or recreated schema that is all of them older than a day, logged at info. Storage calls have no time limit (object-store.ts:42), and a failed history prune is dropped (server-workspace.ts:229). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
