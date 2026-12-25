@@ -1177,9 +1177,15 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   ) {
     placeLabel(run, element, container)
   }
-  // A new box keeps the label centred and the arrows bound to it on its edge, as a move does.
-  if (deepEqual(box, [element.x, element.y, element.width, element.height])) return
   const label = labelOf(run, element)
+  if (fields['frameId'] !== undefined && label !== undefined) {
+    assign(run, label, { frameId: element['frameId'] })
+  }
+  // A new box keeps the label centred and the arrows bound to it on its edge, as a move does.
+  if (deepEqual(box, [element.x, element.y, element.width, element.height])) {
+    if (fields['frameId'] !== undefined) leaveFrames(run)
+    return
+  }
   if (label !== undefined) placeLabel(run, label, element)
   // A route just set is not cut again: the ends of an orthogonal one would slant.
   if (!routed) recutAround(run, new Set([element.id]))

@@ -813,6 +813,22 @@ describe('what keeps together', () => {
     ])
   })
 
+  test('a frame set by an update reaches the label, and holds nothing wholly outside it', () => {
+    const before = run(empty(), [
+      { op: 'add', type: 'frame', id: 'F', x: 0, y: 0, width: 300, height: 300 },
+      { op: 'add', type: 'rectangle', id: 'A', x: 20, y: 20, text: 'a' },
+      { op: 'add', type: 'rectangle', id: 'B', x: 500, y: 500, text: 'b' },
+    ])
+
+    const doc = run(before, [
+      { op: 'update', id: 'A', set: { frameId: 'F' } },
+      { op: 'update', id: 'B', set: { frameId: 'F' } },
+    ])
+
+    const framesOf = doc.elements.filter((e) => e.id !== 'F').map((e) => e['frameId'])
+    expect(framesOf).toEqual(['F', 'F', null, null])
+  })
+
   test('the label operation keeps a width the user chose', () => {
     const doc = run(flow(), [{ op: 'add', type: 'rectangle', id: 'C', x: 0, y: 300, text: 'x' }])
     const label = doc.elements.at(-1) as DrawingElement
