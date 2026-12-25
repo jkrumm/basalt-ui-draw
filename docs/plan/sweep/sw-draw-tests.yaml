@@ -10,7 +10,7 @@ facts:
   change: |-
     - A noEmit config with rootDir "." in the typecheck scripts; fix what it reports. The build configs stay.
     - One support file for sign-in and drawing() in apps/server/tests; every assertion stays.
-    - Delete the two repeats named above and the dead ResizeObserver and matchMedia shims.
+    - Delete the two repeats named above. Both dom.ts files call installDomShims() from basalt-ui/testing right after GlobalRegistrator.register() and lose their own ResizeObserver and matchMedia shims, which happy-dom has; the document.fonts shim goes too when make check passes without it. apps/web/tests/unregister-dom.test.tsx stays green.
     - Await the import in files.test and assert the error toast; canvas.test undoes its global transform.
     - changes.test refuses an unknown project or kind.
   acceptance: |-
