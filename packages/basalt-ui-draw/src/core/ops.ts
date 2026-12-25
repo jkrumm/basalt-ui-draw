@@ -140,6 +140,8 @@ const LABEL_KEYS = [
   ...TEXT_KEYS,
 ] as const
 
+const LABEL_WAY = 'use the label operation'
+const FRAME_WAY = 'use set.name'
 const GAP = 8
 const CHAR_WIDTH = 0.6
 const MAX_INT = 2147483647
@@ -700,6 +702,32 @@ export function measureText(
   }
 }
 
+/** Breaks each line at a space where it can, so that none measures wider than `width`; a longer word is cut. */
+function wrapText(text: string, width: number, fontSize: number): string {
+  const fits = (line: string): boolean => measureText(line, fontSize, 1).width <= width
+  const lines: string[] = []
+  for (const paragraph of text.split('\n')) {
+    let line: string | undefined
+    for (let word of paragraph.split(' ')) {
+      const joined: string = line === undefined ? word : line + ' ' + word
+      if (fits(joined)) {
+        line = joined
+        continue
+      }
+      if (line !== undefined) lines.push(line)
+      while (word.length > 1 && !fits(word)) {
+        let end = 1
+        while (fits(word.slice(0, end + 1))) end += 1
+        lines.push(word.slice(0, end))
+        word = word.slice(end)
+      }
+      line = word
+    }
+    lines.push(line ?? '')
+  }
+  return lines.join('\n')
+}
+
 function baseElement(
   run: Run,
   type: string,
@@ -1015,6 +1043,13 @@ function applyUpdate(run: Run, op: UpdateOp): void {
     const [problem] = fieldProblems(key, value, knows)
     if (problem !== undefined) throw new OpFailure('set.' + key + ' ' + problem)
   }
+  if (element.type !== 'text') {
+    const key = ['text', 'originalText'].find((name) => Object.hasOwn(op.set, name))
+    if (key !== undefined) {
+      const way = element.type === 'frame' || element.type === 'magicframe' ? FRAME_WAY : LABEL_WAY
+      throw new OpFailure('set.' + key + ' on a ' + element.type + ' draws nothing: ' + way)
+    }
+  }
   const fields: Fields = { ...op.set }
   const next = { ...element, ...fields }
   const retextLabel =
@@ -1024,13 +1059,14 @@ function applyUpdate(run: Run, op: UpdateOp): void {
   if (retextLabel) {
     const text = fields['text'] as string
     fields['originalText'] ??= text
-    const size = measureText(
-      text,
-      numberOr(next['fontSize'], 20),
-      numberOr(next['lineHeight'], 1.25),
-    )
-    fields['width'] ??= size.width
-    fields['height'] ??= size.height
+    const fontSize = numberOr(next['fontSize'], 20)
+    const lineHeight = numberOr(next['lineHeight'], 1.25)
+    // A chosen width stays. The editor does not wrap on load and cuts what is wider, so the lines break here.
+    const chosen = next['autoResize'] === false
+    if (chosen) fields['text'] = wrapText(text, numberOr(next['width'], 0), fontSize)
+    const size = measureText(fields['text'] as string, fontSize, lineHeight)
+    fields['width'] ??= chosen ? element.width : size.width
+    fields['height'] ??= chosen ? Math.max(element.height, size.height) : size.height
   }
   const box = [element.x, element.y, element.width, element.height]
   assign(run, element, fields)

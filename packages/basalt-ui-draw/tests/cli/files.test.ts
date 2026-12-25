@@ -32,14 +32,14 @@ describe('new, ls, mv, rm and restore', () => {
     expect(existsSync(fileOf('c.excalidraw'))).toBe(false)
   })
 
-  test('new over an existing drawing is a conflict that leaves it', () => {
+  test('new over an existing drawing says it exists and leaves it', () => {
     folder.run(['new', 'a', '--from', HELLO])
     const before = readFileSync(fileOf('a.excalidraw'), 'utf8')
 
     expect(folder.run(['new', 'a'])).toEqual({
       exit: 1,
       stdout: '',
-      stderr: 'changed since read: run basalt-ui-draw show a.excalidraw and try again\n',
+      stderr: 'a.excalidraw already exists: run basalt-ui-draw show a.excalidraw\n',
     })
     expect(readFileSync(fileOf('a.excalidraw'), 'utf8')).toBe(before)
   })

@@ -673,3 +673,46 @@ describe('applyOps', () => {
     expect(find(doc, 'a1').version).toBe(3)
   })
 })
+
+describe('update of a text', () => {
+  test('text and originalText are refused on anything but a text, naming the way to label it', () => {
+    const doc = run(flow(), [{ op: 'add', type: 'frame', id: 'F', x: 0, y: 300 }])
+
+    for (const [id, way] of [
+      ['B', 'the label operation'],
+      ['AR', 'the label operation'],
+      ['F', 'set.name'],
+    ] as const) {
+      for (const key of ['text', 'originalText']) {
+        const result = applyOps(doc, [{ op: 'update', id, set: { [key]: 'Hi' } }])
+
+        expect(result).toEqual({
+          ok: false,
+          errors: [{ index: 0, message: expect.stringContaining(way) }],
+        })
+      }
+    }
+  })
+
+  test('a text of a chosen width keeps it, breaks its lines there and never shrinks', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'text', id: 'T', x: 0, y: 0, width: 120, height: 200, text: 'one' },
+      { op: 'update', id: 'T', set: { autoResize: false } },
+    ])
+
+    // 20 px font: a character is 12 px, so ten fit in the width.
+    const set = run(doc, [
+      { op: 'update', id: 'T', set: { text: 'alpha beta gamma\nabcdefghijklm' } },
+    ])
+    const text = find(set, 'T')
+
+    expect(text['text']).toBe('alpha beta\ngamma\nabcdefghij\nklm')
+    expect(text['originalText']).toBe('alpha beta gamma\nabcdefghijklm')
+    expect(text.width).toBe(120)
+    expect(text.height).toBe(200)
+
+    const grown = run(set, [{ op: 'update', id: 'T', set: { text: 'a\n'.repeat(9) + 'a' } }])
+    expect(find(grown, 'T').height).toBe(250)
+    expect(find(grown, 'T').width).toBe(120)
+  })
+})

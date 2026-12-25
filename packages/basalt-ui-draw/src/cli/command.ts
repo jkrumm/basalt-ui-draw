@@ -69,6 +69,10 @@ export async function saveDrawing(
 ): Promise<Rev> {
   const result = await workspace.save(id, doc, baseRev)
   if (!result.ok) {
+    // A create that conflicts never read anything: trying again would fail for ever.
+    if (baseRev === null) {
+      throw new CliError(`${id} already exists: run basalt-ui-draw show ${id}`)
+    }
     throw new CliError(`changed since read: run basalt-ui-draw show ${id} and try again`)
   }
   return result.rev

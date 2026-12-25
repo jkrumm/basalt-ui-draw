@@ -67,6 +67,19 @@ function outlineDiff(before: DrawingFile, after: DrawingFile): string[] {
   ]
 }
 
+/** `updated <id>` for a change no outline line shows, such as a style; a bound label shows on its container. */
+function unshown(after: DrawingFile, updated: string[], diff: string[]): string[] {
+  const elements = new Map(after.elements.map((element) => [element.id, element]))
+  return updated
+    .filter((id) => {
+      const element = elements.get(id)
+      if (element === undefined) return false
+      if (element.type === 'text' && typeof element['containerId'] === 'string') return false
+      return !diff.some((line) => line.slice(2).startsWith(`${id} ${element.type} `))
+    })
+    .map((id) => `updated ${id}`)
+}
+
 const apply: Command = {
   name: 'apply',
   usage: '<id> [<patch-file>|-] [--dry-run]',
@@ -83,7 +96,8 @@ const apply: Command = {
 
     if (invocation.flags['dry-run'] === true) {
       const diff = outlineDiff(doc, result.doc)
-      return { plain: diff.join('\n'), json: { rev, ...changed, diff } }
+      const plain = [...diff, ...unshown(result.doc, changed.updated, diff)].join('\n')
+      return { plain, json: { rev, ...changed, diff } }
     }
 
     // A patch that changes nothing writes nothing.

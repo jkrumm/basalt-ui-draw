@@ -73,6 +73,17 @@ describe('apply', () => {
     expect(text()).toBe(before)
   })
 
+  test('--dry-run names a changed element whose outline line does not change, bound labels aside', () => {
+    seed()
+    patch([{ op: 'label', id: 'a', text: 'A' }])
+    const red = { op: 'update', id: 'a', set: { strokeColor: 'red' } }
+
+    expect(patch([red], ['--dry-run']).stdout).toBe('updated a\n')
+    const moved = patch([{ op: 'move', ids: ['a'], dx: 40, dy: 0 }], ['--dry-run']).stdout
+    expect(moved).toStartWith('- a rectangle')
+    expect(moved).not.toContain('updated')
+  })
+
   test('an invalid patch exits 2 with one line naming the operation and the field', () => {
     seed()
     const before = text()

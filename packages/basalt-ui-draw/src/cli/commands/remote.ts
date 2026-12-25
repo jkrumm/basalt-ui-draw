@@ -3,8 +3,8 @@
 // both sides is refused until --force says which copy wins.
 
 import { readFile } from 'node:fs/promises'
-import { WorkspaceError, assertDrawingId, sceneHash } from '../../core/index.js'
-import type { DrawingId, Workspace } from '../../core/index.js'
+import { WorkspaceError, assertDrawingId } from '../../core/index.js'
+import type { DrawingId, Listing, Workspace } from '../../core/index.js'
 import { createHttpWorkspace } from '../../http/index.js'
 import type { FetchLike } from '../../http/index.js'
 import { CliError, EXIT, arg, readInput, saveDrawing } from '../command.js'
@@ -57,24 +57,49 @@ function sender(origin: string): FetchLike {
   }
 }
 
+/** Where the hosted instance shows a drawing; without an id, its list of drawings. */
+function pageOf(url: string, id?: DrawingId): string {
+  return id === undefined ? url : `${url}/d/${encodeURIComponent(id)}`
+}
+
+/**
+ * An error of the hosted side ends with the hosted page: every verb this CLI could name reads the folder.
+ * Missing and malformed ids keep their own next command.
+ */
+function hostedError(url: string, id?: DrawingId): (error: unknown) => never {
+  return (error) => {
+    const kept =
+      error instanceof CliError ||
+      (error instanceof WorkspaceError &&
+        (error.code === 'not-found' || error.code === 'invalid-id'))
+    if (kept || !(error instanceof Error)) throw error
+    throw new CliError(`${error.message}: open ${pageOf(url, id)}`)
+  }
+}
+
 interface Connection {
   url: string
   workspace: Workspace
   /** A route outside the Workspace, such as publishing's; a refusal is thrown. */
-  request(method: string, path: string): Promise<Response>
+  request(method: string, path: string, id: DrawingId): Promise<Response>
 }
 
 async function connect({ url, token }: Remote): Promise<Connection> {
   const headers = { authorization: `Bearer ${token}`, 'user-agent': await userAgent() }
   const send = sender(url)
+  const http = createHttpWorkspace({ baseUrl: url, headers, fetch: send })
   return {
     url,
-    workspace: createHttpWorkspace({ baseUrl: url, headers, fetch: send }),
-    async request(method, path) {
+    workspace: {
+      ...http,
+      read: (id) => http.read(id).catch(hostedError(url, id)),
+      save: (id, doc, baseRev) => http.save(id, doc, baseRev).catch(hostedError(url, id)),
+    },
+    async request(method, path, id) {
       const response = await send(`${url}${path}`, { method, headers })
       if (response.ok) return response
       const exit = response.status === 404 ? EXIT.notFound : EXIT.failure
-      throw new CliError(`${await problemDetail(response)}: run basalt-ui-draw --help`, exit)
+      throw new CliError(`${await problemDetail(response)}: open ${pageOf(url, id)}`, exit)
     },
   }
 }
@@ -131,7 +156,8 @@ const pullOne: Step = async ({ local, hosted, state, force }, id) => {
   const mine = await local.read(id).catch(notFoundAsNull)
   const same = mine?.rev === theirs.rev
   if (!same) {
-    if (mine !== null && !force && sceneHash(mine.doc) !== state.get(id)?.hash) {
+    // The revision, not the scene hash: a change of the background or grid alone is a change too.
+    if (mine !== null && !force && mine.rev !== state.get(id)?.rev) {
       throw new CliError(
         'local copy changed since the last sync: use --force to take the hosted one',
       )
@@ -139,7 +165,7 @@ const pullOne: Step = async ({ local, hosted, state, force }, id) => {
     // The fs Workspace keeps a snapshot of what this replaces.
     await saveDrawing(local, id, theirs.doc, mine?.rev ?? null)
   }
-  await state.set(id, theirs.rev, sceneHash(theirs.doc))
+  await state.set(id, theirs.rev)
   return same ? 'unchanged' : 'pulled'
 }
 
@@ -168,7 +194,7 @@ const pushOne: Step = async ({ local, hosted, state, force, all }, id) => {
       if (!(await hosted.save(id, mine.doc, result.conflict.rev)).ok) throw changed
     }
   }
-  await state.set(id, mine.rev, sceneHash(mine.doc))
+  await state.set(id, mine.rev)
   return pushed ? 'pushed' : 'unchanged'
 }
 
@@ -194,8 +220,9 @@ async function sync(invocation: Invocation, name: 'pull' | 'push', step: Step): 
     all,
   }
 
-  const source = name === 'pull' ? hosted : invocation.workspace
-  const ids = id === undefined ? (await source.list()).drawings.map((entry) => entry.id) : [id]
+  const listed = (): Promise<Listing> =>
+    name === 'pull' ? hosted.list().catch(hostedError(remote.url)) : invocation.workspace.list()
+  const ids = id === undefined ? (await listed()).drawings.map((entry) => entry.id) : [id]
   const drawings: { id: DrawingId; result: string }[] = []
   const refused: string[] = []
   for (const each of ids) {
@@ -254,14 +281,15 @@ const publish: Command = {
 
     // A trashed or moved drawing keeps its link, so revoking does not ask for the drawing.
     if (invocation.flags['revoke'] === true) {
-      const listed = await connection.request('GET', '/api/shares')
+      const listed = await connection.request('GET', '/api/shares', id)
       const { shares } = (await listed.json()) as Shares
       const mine = shares.filter((share) => share.drawingId === id)
       if (mine.length === 0) {
         throw new CliError(`${id} has no link: run basalt-ui-draw publish ${id}`, EXIT.notFound)
       }
       for (const share of mine) {
-        await connection.request('DELETE', `/api/shares/${encodeURIComponent(share.id)}`)
+        const path = `/api/shares/${encodeURIComponent(share.id)}`
+        await connection.request('DELETE', path, id)
       }
       return { plain: `revoked the link of ${id}`, json: { id } }
     }
@@ -272,7 +300,7 @@ const publish: Command = {
         EXIT.notFound,
       )
     }
-    const made = await connection.request('POST', `/api/share?id=${encodeURIComponent(id)}`)
+    const made = await connection.request('POST', `/api/share?id=${encodeURIComponent(id)}`, id)
     const share = (await made.json()) as { id: string }
     const url = `${connection.url}/s/${share.id}`
     return { plain: url, json: { id, url } }

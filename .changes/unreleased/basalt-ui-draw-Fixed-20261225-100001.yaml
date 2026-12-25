@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "`apply --dry-run` now prints `updated <id>` for changes the outline does not show, such as style changes."
+time: 2026-12-25T10:00:01.000000+01:00

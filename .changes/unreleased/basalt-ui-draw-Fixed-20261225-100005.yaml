@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "`new` on a taken name now says the drawing exists, instead of \"changed since read, try again\" each time."
+time: 2026-12-25T10:00:05.000000+01:00

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "An error from the hosted instance now ends with the hosted drawing's address instead of a command that reads the folder."
+time: 2026-12-25T10:00:04.000000+01:00

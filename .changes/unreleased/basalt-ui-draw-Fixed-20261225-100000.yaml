@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "`update` with `set.text` or `set.originalText` on a shape, arrow or frame is now refused and names the label operation or `set.name`, instead of reporting success and drawing nothing."
+time: 2026-12-25T10:00:00.000000+01:00

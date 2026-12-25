@@ -251,6 +251,29 @@ describe('pull and push', () => {
     expect((await run(['history', ID])).stdout.trim()).not.toBe('')
   })
 
+  test('pull refuses a local change of the background or the grid', async () => {
+    await synced()
+    await writeHosted(400)
+    writeLocal({ ...localFile(), appState: { viewBackgroundColor: '#ffc9c9', gridSize: 20 } })
+
+    const result = await run(['pull', ID])
+
+    expect(result.exit).toBe(1)
+    expect(result.stderr).toContain('local copy changed since the last sync')
+    expect(localFile().appState).toMatchObject({ gridSize: 20 })
+  })
+
+  test('an error of the hosted side points at the hosted drawing', async () => {
+    await synced()
+    hosted.read = () => Promise.reject(new WorkspaceError('invalid-file', `${ID} does not parse`))
+
+    expect(await run(['pull', ID])).toEqual({
+      exit: 1,
+      stdout: '',
+      stderr: `${ID} does not parse: open ${origin()}/d/${ID}\n`,
+    })
+  })
+
   test('a drawing removed from the instance is pushed again only with --force', async () => {
     await synced()
     await hosted.trash(ID)
@@ -280,7 +303,7 @@ describe('pull and push', () => {
 
     const result = await run(['push', ID])
     expect(result.exit).toBe(1)
-    expect(result.stderr).toStartWith('an account keeps 1 drawing')
+    expect(result.stderr).toBe(`an account keeps 1 drawing: open ${origin()}/d/${ID}\n`)
   })
 })
 

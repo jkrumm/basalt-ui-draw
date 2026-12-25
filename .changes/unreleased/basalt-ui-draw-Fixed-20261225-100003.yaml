@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "`set.text` on a text with a chosen width now keeps that width, breaks the lines there and never shrinks the height."
+time: 2026-12-25T10:00:03.000000+01:00

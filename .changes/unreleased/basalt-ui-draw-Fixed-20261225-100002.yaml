@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "`pull` no longer replaces a local change of the background or grid without `--force`."
+time: 2026-12-25T10:00:02.000000+01:00

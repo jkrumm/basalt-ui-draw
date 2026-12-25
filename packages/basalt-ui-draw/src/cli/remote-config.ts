@@ -1,5 +1,5 @@
 // What the remote verbs keep outside the folder of drawings: the url and token of `login`, and per folder the
-// rev and scene hash each drawing had at its last sync. Both under the XDG folders, so listings stay clean.
+// revision each drawing had at its last sync. Both under the XDG folders, so listings stay clean.
 
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
@@ -94,13 +94,12 @@ export interface SyncEntry {
   /** The instance it was synced with; an entry of another one does not count. */
   origin: string
   rev: Rev
-  hash: string
 }
 
 export interface SyncState {
   get(id: DrawingId): SyncEntry | undefined
   /** Written at once, so a run that stops halfway keeps what it did. */
-  set(id: DrawingId, rev: Rev, hash: string): Promise<void>
+  set(id: DrawingId, rev: Rev): Promise<void>
 }
 
 export async function openSyncState(root: string, origin: string): Promise<SyncState> {
@@ -112,8 +111,8 @@ export async function openSyncState(root: string, origin: string): Promise<SyncS
       const entry = entries.get(id)
       return entry?.origin === origin ? entry : undefined
     },
-    async set(id, rev, hash) {
-      entries.set(id, { origin, rev, hash })
+    async set(id, rev) {
+      entries.set(id, { origin, rev })
       await writeJson(path, Object.fromEntries(entries))
     },
   }

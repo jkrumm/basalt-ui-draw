@@ -55,7 +55,7 @@ Types are `rectangle`, `ellipse`, `diamond`, `text`, `line`, `arrow` and `frame`
 
 ## Traps
 
-- A text set on a rectangle with `update` draws nothing, because the text is its own element: use the `label` operation.
+- `update` refuses `text` on anything but a text: label a shape or arrow with the `label` operation, name a frame with `set.name`. A text with `autoResize: false` keeps its width; its new text is broken into lines there.
 - Connect shapes with the `connect` operation, not with a loose `arrow`: only it binds both ends, so the arrow follows a move.
 - No diagonal arrows unless you mean them: an arrow runs from centre to centre, so line up the centres of the two shapes.
 - A shape does not grow to fit its label: at the default font size a character is about 12 px wide and a line 25 px high.
