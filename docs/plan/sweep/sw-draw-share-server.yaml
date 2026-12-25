@@ -9,11 +9,11 @@ facts:
   change: |-
     - Keep only file entries whose dataURL is a string starting with data:.
     - The sweep throws, before it deletes any object, when settled objects exist and the revision table has no row at all. Read that before the purge of due trash: the purge can empty the table, and its objects must still go. The share sweep does the same on a share table with no row at all, revoked rows counted.
-    - requestHandler with connection, request and socket limits and throwOnRequestTimeout.
+    - requestHandler with connection (5 s), request (60 s: a save is up to 5 MB) and socket (30 s) limits and throwOnRequestTimeout. createS3ObjectStore takes them as an option, so a test can set short ones.
     - A failed prune is logged without parameters; the save still answers ok.
     - A short Restore section in docs/hosting.md (there is none): the sweeps run inside the server and have no switch of their own, so copy the bucket prefix before restoring an older Postgres dump. The next runs delete every object older than a day that the restored rows do not name.
   acceptance: |-
-    - Tests, red before: a foreign dataURL is dropped; an empty revision table deletes nothing and fails the job. Kept green: a sweep that purges the last drawing still deletes its object.
+    - Tests, red before: a foreign dataURL is dropped; an empty revision table deletes nothing and fails the job, and so does an empty share table; against a local bucket that never answers, put and get reject under Bun within the limits the test sets; a save whose prune fails answers ok and logs once. Kept green: a sweep that purges the last drawing still deletes its object.
     - `make check` passes; after the deploy /api/health answers with the new commit.
   decided: |-
     - Links published before keep their stored scene; publicScene also filters on read if it is called there: the sweep's.
