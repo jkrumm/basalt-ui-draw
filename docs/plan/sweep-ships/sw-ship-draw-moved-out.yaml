@@ -1,0 +1,23 @@
+title: "An element moved out of its frame stays where it was put, and pinning a width breaks no line that fits"
+kind: bug
+prio: 35
+paths:
+  - packages/basalt-ui-draw/src/core/ops.ts
+  - packages/basalt-ui-draw/tests
+facts:
+  why: |-
+    Two regressions of 74bc58bfd and 754d9cd49 (row sw-ship-draw-patch-ends), each run on the tree by a second reader.
+    1. Frames are now left after the last operation. In [move A dy 500, move F dx 100] the frame F still counts A as its child and shifts it too: A ends at 120,520 instead of 20,520, outside the frame.
+    2. autoResize: false without a new width breaks the text again by an estimate of the letters. A text the editor measured with the real font is narrower: "hello" at 45 becomes "hel" and "lo".
+  what: |-
+    packages/basalt-ui-draw/src/core/ops.ts:1168-1190 (applyUpdate, the keys that break a text again), 1325-1356 (applyMove, add), 1434 (leaveFrames at the end).
+  change: |-
+    1. add() skips a child that is reached only through its frame when this patch already moved the child or the frame and the child lies wholly outside at that moment. Its frame is left for the check at the end; an id named in the move still moves.
+    2. autoResize goes out of those keys. A width or font size that really changes still breaks the text.
+  acceptance: |-
+    Tests, red before: the patch above gives 20,520 without the frame; [move A dx 500, move F dx 500] gives 520,20 with it; "hello" at width 45 with autoResize false, with and without the same width, keeps its line and height. Every test of the row before passes unchanged. make check passes.
+  decided: |-
+    The sweep's: the smallest change that closes the fault. A second reader confirmed it by walking the code. Re-check each line before acting; drop a point that no longer holds and say so.
+    This is the third change of these rules: a further rare order of operations is left alone.
+  not: |-
+    The estimate of a text's width.
