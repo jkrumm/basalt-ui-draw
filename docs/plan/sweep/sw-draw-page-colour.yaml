@@ -7,15 +7,18 @@ facts:
     - The hash that decides on a save ignores the page colour (packages/basalt-ui-draw/src/react/save/use-autosave.ts:140). Change only the background: no save, status Saved, no warning, the old colour on the next open.
     - When another writer changed the colour, the open tab keeps its own and writes it back with its next edit (use-autosave.ts:406). (second reader: confirmed; second round)
   what: |-
-    packages/basalt-ui-draw/src/react/save/use-autosave.ts, packages/basalt-ui-draw/src/react/save/stored-form.ts, packages/basalt-ui-draw/tests/react/save.test.tsx, packages/basalt-ui-draw/tests/react/live.test.tsx.
+    packages/basalt-ui-draw/src/react/save/use-autosave.ts, packages/basalt-ui-draw/src/react/save/stored-form.ts, packages/basalt-ui-draw/tests/react/save.test.tsx, packages/basalt-ui-draw/tests/react/live.test.tsx, packages/basalt-ui-draw/tests/react/save-support.tsx, packages/basalt-ui-draw/src/react/AGENTS.md.
   change: |-
     - Inside the autosaver compare the hash plus the page colour in its stored form; default white, a missing value and the transparent one that is shown count as the same.
-    - A remote document with another colour and no local colour change updates the editor's page without an undo step.
-    - The core's sceneHash and the preview keys stay.
+    - A remote document with another colour and no local colour change updates the editor's page (updateScene appState, displayPage of the colour, captureUpdate NEVER). "theirs" in the conflict dialog takes their colour even over a local change.
+    - The colour that transparent stands for (`page`, use-autosave.ts:195, fixed at open today) follows the stored document through every save, pull and resolve, else a remote reset to white is written back as the old colour.
+    - The editor applies an appState update later (React setState): right after it getAppState() still holds the old colour, and resolve("merge") flushes at once. The saver uses the colour it set, not a read-back, until onChange reports it.
+    - A saver reused on reopen (sw-draw-keep-edits) shows its unsaved colour again.
+    - The core's sceneHash and the preview keys stay. src/react/AGENTS.md:15 ("appState never") now says the page colour counts.
   acceptance: |-
-    - Tests, red before: a colour-only change saves once; open and close without a change saves nothing; a remote colour arrives and is not written back.
+    - Tests, red before: a colour-only change saves once; a remote colour arrives in the editor and the next element edit keeps it, also a reset to white on a file opened with another colour, also through "merge" and "theirs". Open and close without a change still saves nothing (green today). The fake engine writes appState; the fake editor applies it on a later tick.
     - `make check` passes. A changie fragment.
   decided: |-
-    - When both changed the colour, the local one wins, as today: the sweep's.
+    - When both changed the colour, the local one wins, as today, except under "theirs": the sweep's.
   not: |-
     Grid and other view settings.
