@@ -11,7 +11,7 @@ facts:
     - sourcesContent: false; the maps and declaration maps stay.
   acceptance: |-
     - npm pack --dry-run: unpacked size before and after, at least 2 MB less.
-    - tests/cli/render.test.ts passes on a machine with Chrome; publint and attw pass; `make check` passes.
+    - tests/cli/render.test.ts passes on a machine with Chrome; in packages/basalt-ui-draw `../../node_modules/.bin/publint` and `../../node_modules/.bin/attw --pack . --profile esm-only --exclude-entrypoints styles.css` pass (plain `bun run verify` is red already on today's code, because the package is ESM only: leave that script and the exports as they are); `make check` passes.
   decided: |-
     - The two wasm literals stay: the sweep's.
   not: |-
