@@ -116,6 +116,29 @@ describe('autosave', () => {
     expect(t.state()).toBe('saved')
   })
 
+  test('a colour-only change saves once, and its undo saves white again', async () => {
+    const t = await open()
+    const pageOf = async (): Promise<unknown> =>
+      (await t.inner.read(ID)).doc.appState?.['viewBackgroundColor']
+    const report = async (viewBackgroundColor: string): Promise<void> => {
+      await act(async () => {
+        t.editor.edit([], { viewBackgroundColor })
+        t.clock.advance(1500)
+      })
+      await settle()
+    }
+    await report('transparent')
+    expect(t.saves()).toBe(0)
+    await report('#ffec99')
+    await report('#ffec99')
+    expect(t.saves()).toBe(1)
+    expect(t.state()).toBe('saved')
+    expect(await pageOf()).toBe('#ffec99')
+    await report('transparent')
+    expect(t.saves()).toBe(2)
+    expect(await pageOf()).toBe('#ffffff')
+  })
+
   test('the save carries the base rev, and the next one the rev the last returned', async () => {
     const seen: (string | null)[] = []
     const returned: string[] = []

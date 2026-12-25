@@ -22,14 +22,18 @@ async function open(
     workspace?: (inner: Workspace) => Workspace
     before?: DrawingElement[]
     engine?: SaveEngine
+    /** The page colour the drawing is opened with. */
+    page?: string
   } = {},
 ) {
-  const { inner, rev, doc } = await seeded()
+  const appState = options.page === undefined ? {} : { viewBackgroundColor: options.page }
+  const { inner, rev, doc } = await seeded({ ...docOf(), appState })
   // stored after the read that opens the drawing and before the editor watches it
   if (options.before !== undefined) await inner.save(ID, docOf(...options.before), rev)
   const spy = spied(inner)
   const workspace = options.workspace?.(spy.workspace) ?? spy.workspace
   const editor = fakeApi()
+  editor.load({ appState: { viewBackgroundColor: options.page ?? 'transparent' } })
   let scenes = 0
   const updateScene = editor.api.updateScene.bind(editor.api)
   editor.api.updateScene = (scene) => {
@@ -50,10 +54,21 @@ async function open(
   /** Another writer adds elements to what is stored. */
   const write = async (...elements: DrawingElement[]): Promise<void> => {
     const current = await inner.read(ID)
-    const next = docOf(...current.doc.elements, ...elements)
+    const next = { ...current.doc, elements: [...current.doc.elements, ...elements] }
     const saved = await inner.save(ID, next, current.rev)
     if (!saved.ok) throw new Error('the other writer must not conflict')
   }
+  /** Another writer changes the page colour alone. */
+  const paint = async (viewBackgroundColor: string): Promise<void> => {
+    const current = await inner.read(ID)
+    const next = { ...current.doc, appState: { viewBackgroundColor } }
+    const saved = await inner.save(ID, next, current.rev)
+    if (!saved.ok) throw new Error('the other writer must not conflict')
+  }
+  const shown = (): unknown =>
+    (editor.api.getAppState() as { viewBackgroundColor?: string }).viewBackgroundColor
+  const storedPage = async (): Promise<unknown> =>
+    (await inner.read(ID)).doc.appState?.['viewBackgroundColor']
   const saves = (): number => spy.calls.filter((call) => call.startsWith('save(')).length
   const state = (): string => into.current?.state.kind ?? 'none'
   const edit = async (elements: DrawingElement[]): Promise<void> => {
@@ -63,7 +78,19 @@ async function open(
     await act(async () => clock.advance(1500))
     await settle()
   }
-  return { inner, editor, write, saves, state, edit, debounce, scenes: () => scenes }
+  return {
+    inner,
+    editor,
+    write,
+    paint,
+    shown,
+    storedPage,
+    saves,
+    state,
+    edit,
+    debounce,
+    scenes: () => scenes,
+  }
 }
 
 describe('live view', () => {
@@ -79,6 +106,36 @@ describe('live view', () => {
     await t.debounce()
     expect(t.saves()).toBe(0)
     expect(within(document.body).getByText('Another writer changed this drawing')).not.toBeNull()
+  })
+
+  test.each([
+    { from: undefined, to: '#ffec99', shown: '#ffec99' },
+    { from: '#ffec99', to: '#ffffff', shown: 'transparent' },
+  ])(
+    "another writer's page colour $to arrives, and the next element edit keeps it",
+    async ({ from, to, shown }) => {
+      const t = await open(from === undefined ? {} : { page: from })
+      await act(async () => t.paint(to))
+      await settle()
+      expect(t.shown()).toBe(shown)
+      expect(t.state()).toBe('saved')
+      await t.debounce()
+      expect(t.saves()).toBe(0)
+      await t.edit([el('mine')])
+      await t.debounce()
+      expect(t.saves()).toBe(1)
+      expect(await t.storedPage()).toBe(to)
+    },
+  )
+
+  test("a colour changed here wins over another writer's", async () => {
+    const t = await open()
+    await act(async () => t.editor.edit([], { viewBackgroundColor: '#a5d8ff' }))
+    await act(async () => t.paint('#ffec99'))
+    await settle()
+    expect(t.shown()).toBe('#a5d8ff')
+    await t.debounce()
+    expect(await t.storedPage()).toBe('#a5d8ff')
   })
 
   test("the editor's own save causes no updateScene", async () => {

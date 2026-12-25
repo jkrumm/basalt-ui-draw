@@ -8,6 +8,7 @@ import {
   Host,
   ID,
   ManualClock,
+  docOf,
   el,
   fakeApi,
   fakeEngine,
@@ -56,6 +57,73 @@ async function conflicted(engine: SaveEngine = fakeEngine().engine) {
   const saves = (): number => spy.calls.filter((call) => call.startsWith('save(')).length
   return { inner, editor, into, saves, clock, remoteRev: theirs.rev }
 }
+
+/** A drawing opened on a coloured page that another writer reset to white, with a local element in the editor. */
+async function repainted(local: string) {
+  const page = (viewBackgroundColor: string) => ({ ...docOf(), appState: { viewBackgroundColor } })
+  const { inner, rev, doc } = await seeded(page('#ffec99'))
+  const editor = fakeApi()
+  editor.load({ appState: { viewBackgroundColor: '#ffec99' } })
+  const clock = new ManualClock()
+  const into: { current: UseAutosave | null } = { current: null }
+  render(
+    <Host
+      workspace={inner}
+      api={editor.api}
+      initial={{ doc, rev }}
+      clock={clock}
+      engine={fakeEngine().engine}
+      toasts
+      into={into}
+    />,
+  )
+  await settle()
+  const theirs = await inner.save(ID, page('#ffffff'), rev)
+  if (!theirs.ok) throw new Error('the second writer must not conflict')
+  await act(async () => {
+    editor.edit([el('local')], { viewBackgroundColor: local })
+    clock.advance(1500)
+  })
+  await settle()
+  const answer = async (name: string): Promise<void> => {
+    await act(async () => fireEvent.click(within(document.body).getByRole('button', { name })))
+    await settle()
+  }
+  const shown = (): unknown =>
+    (editor.api.getAppState() as { viewBackgroundColor?: string }).viewBackgroundColor
+  const storedPage = async (): Promise<unknown> =>
+    (await inner.read(ID)).doc.appState?.['viewBackgroundColor']
+  const edit = async (): Promise<void> => {
+    await act(async () => {
+      editor.edit([...editor.elements(), el('next')])
+      clock.advance(1500)
+    })
+    await settle()
+  }
+  return { answer, shown, storedPage, edit, into }
+}
+
+describe('a conflict over the page colour', () => {
+  test.each([
+    { choice: 'Merge', local: '#ffec99' },
+    { choice: 'Take theirs', local: '#ffec99' },
+    { choice: 'Take theirs', local: '#a5d8ff' },
+  ])('$choice takes their white over $local', async ({ choice, local }) => {
+    const t = await repainted(local)
+    await t.answer(choice)
+    expect(t.shown()).toBe('transparent')
+    await t.edit()
+    expect(t.into.current?.state.kind).toBe('saved')
+    expect(await t.storedPage()).toBe('#ffffff')
+  })
+
+  test('Merge keeps a colour changed here', async () => {
+    const t = await repainted('#a5d8ff')
+    await t.answer('Merge')
+    expect(t.shown()).toBe('#a5d8ff')
+    expect(await t.storedPage()).toBe('#a5d8ff')
+  })
+})
 
 const ids = (elements: readonly { id: string }[]): string[] => elements.map((e) => e.id).toSorted()
 const dialog = () => within(document.body)

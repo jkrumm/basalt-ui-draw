@@ -1,5 +1,5 @@
 // Autosave of one open drawing. Excalidraw's onChange fires on every render (excalidraw issue 3014), so a change is
-// told by the scene hash of the elements and files alone: scroll, zoom and selection never save. Every save names
+// told by the scene hash of the elements and files plus the page colour: scroll, zoom and selection never save. Every save names
 // the rev the edit started from (D7); a mismatch is a conflict the user answers in the dialog, or that `pull` answers by
 // merging when a change of the drawing is reported.
 
@@ -24,7 +24,13 @@ import { loadEngine } from '../canvas/engine.js'
 import type { Engine } from '../canvas/engine.js'
 import type { PreviewStore } from '../DrawProvider.js'
 import { useDraw } from '../DrawProvider.js'
-import { storedAppState, storedPageOf } from '../theme/page.js'
+import {
+  displayPage,
+  isDefaultPage,
+  storedAppState,
+  storedPageOf,
+  SURFACE_PAGE,
+} from '../theme/page.js'
 import { createLabelLayouts } from './label-layout.js'
 import { storePreview } from './preview.js'
 import { keepStoredForm } from './stored-form.js'
@@ -165,6 +171,12 @@ export function hashOf(
   })
 }
 
+/** A page colour as a change is told by it: the default, a missing one and the shown transparent are one. */
+const pageKey = (colour: unknown): string =>
+  isDefaultPage(colour) || colour === SURFACE_PAGE ? 'default' : String(colour)
+
+const docPageKey = (doc: DrawingFile): string => pageKey(doc.appState?.['viewBackgroundColor'])
+
 /** The other writer's elements as this editor holds them; the images it lacks are added to it. */
 function adopt(editor: SaveApi, engine: SaveEngine, doc: DrawingFile) {
   const known = editor.getFiles()
@@ -205,8 +217,18 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS
   const getEngine = options.engine ?? (loadEngine as () => Promise<SaveEngine>)
   const clock = options.clock ?? realClock
-  /** What a transparent page stores again: the colour the file opened with. */
-  const page = storedPageOf(initial.doc)
+  /** What a transparent page stores again: the page of the last stored revision that is shown transparent. */
+  let page = storedPageOf({})
+  const adoptPage = (doc: DrawingFile): void => {
+    const colour = storedPageOf(doc)
+    if (displayPage(colour) === SURFACE_PAGE) page = colour
+  }
+  adoptPage(initial.doc)
+  /**
+   * The page colour put into the editor, which applies it later: until it reports it, a read-back that still
+   * holds one of the colours it had before counts as `to`.
+   */
+  let shownPage: { to: string; before: Set<unknown> } | null = null
 
   /** Where the labels of the stored revisions sit; an undo in the editor lays them out anew. */
   const labels = createLabelLayouts()
@@ -219,7 +241,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
   let baseRev: Rev = initial.rev
   /** The document `baseRev` names: a save writes over it in its own form (`keepStoredForm`). */
   let stored = initial.doc
-  let savedHash = hashOf(initial.doc.elements, initial.doc.files)
+  let savedHash = `${hashOf(initial.doc.elements, initial.doc.files)} ${docPageKey(initial.doc)}`
   /** The elements of the revision `baseRev` names, deleted ones left out. */
   let baseIds = visibleIds(initial.doc.elements)
   let state: SaveState = { kind: 'saved' }
@@ -258,13 +280,46 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     }, debounceMs)
   }
 
+  const withShownPage = (appState: AppState): AppState => {
+    if (shownPage === null) return appState
+    if (shownPage.before.has(appState.viewBackgroundColor)) {
+      return { ...appState, viewBackgroundColor: shownPage.to }
+    }
+    shownPage = null
+    return appState
+  }
+
+  const storedColour = (appState: AppState): string =>
+    pageKey(storedAppState(appState, page).viewBackgroundColor)
+
+  /** What a change is told by: the scene hash and the page colour. */
+  const keyOf = (
+    elements: Parameters<typeof hashOf>[0],
+    appState: AppState,
+    files: BinaryFiles,
+  ): string => `${hashOf(elements, files)} ${storedColour(appState)}`
+
+  /** The page of `doc` goes into the editor, outside its undo history. */
+  const showPage = (editor: SaveApi, engine: SaveEngine, doc: DrawingFile): void => {
+    const to = displayPage(storedPageOf(doc))
+    const before = new Set(shownPage?.before)
+    if (shownPage !== null) before.add(shownPage.to)
+    before.add(editor.getAppState().viewBackgroundColor)
+    before.delete(to)
+    shownPage = { to, before }
+    editor.updateScene({
+      appState: { viewBackgroundColor: to },
+      captureUpdate: engine.CaptureUpdateAction.NEVER,
+    })
+  }
+
   /** The live editor, else the last scene it reported. */
   const snapshot = (): Snapshot | null => {
     if (api === null) return latest
     try {
       return {
         elements: api.getSceneElementsIncludingDeleted(),
-        appState: api.getAppState(),
+        appState: withShownPage(api.getAppState()),
         files: api.getFiles(),
       }
     } catch {
@@ -282,13 +337,14 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
 
   const onChange = (
     elements: readonly ExcalidrawElement[],
-    appState: AppState,
+    reported: AppState,
     files: BinaryFiles,
   ): void => {
-    restoreLabels(appState)
+    restoreLabels(reported)
+    const appState = withShownPage(reported)
     latest = { elements, appState, files }
     if (pending !== null) return // the dialog or a pull decides; the changes stay in the editor
-    const hash = hashOf(elements, files)
+    const hash = keyOf(elements, appState, files)
     if (inFlight !== null) {
       // exactly one more save follows the one in flight, also when the scene went back to what was saved before it
       if (hash !== inFlightHash) queued = true
@@ -345,6 +401,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
       if (result.ok) {
         baseRev = result.rev
         stored = doc
+        adoptPage(doc)
         labels.remember(doc.elements)
         savedHash = hash
         baseIds = visibleIds(doc.elements)
@@ -371,7 +428,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (state.kind === 'saved') return // nothing changed since: a page hide must not rewrite an untouched drawing
     const scene = snapshot()
     if (scene === null) return
-    const hash = hashOf(scene.elements, scene.files)
+    const hash = keyOf(scene.elements, scene.appState, scene.files)
     if (hash === savedHash) {
       if (state.kind === 'unsaved' || state.kind === 'error') set({ kind: 'saved' })
       return
@@ -402,17 +459,24 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     if (pending !== other || api !== editor) return // a pull answered it meanwhile, or the editor closed
     const remote = adopt(editor, engine, other.doc)
     if (choice !== 'mine') labels.remember(other.doc.elements)
+    // their colour: always with "theirs", with "merge" when this editor did not change its own
+    const colour = storedColour(withShownPage(editor.getAppState()))
+    const takesPage =
+      colour !== docPageKey(other.doc) &&
+      (choice === 'theirs' || (choice === 'merge' && colour === docPageKey(stored)))
     // the base moves only once the scene holds the answer: a throwing merge leaves the conflict waiting
     if (choice === 'merge') mergeInto(editor, engine, remote, baseIds)
     if (choice === 'theirs') {
       editor.updateScene({ elements: remote, captureUpdate: engine.CaptureUpdateAction.NEVER })
     }
+    adoptPage(other.doc)
+    if (takesPage) showPage(editor, engine, other.doc)
     latest = snapshot() // the editor reports it only later, and may close before
     pending = null
     baseRev = other.rev // the next save builds on the other writer's, so nothing of theirs is lost silently
     stored = other.doc
     baseIds = visibleIds(other.doc.elements)
-    savedHash = hashOf(remote, other.doc.files)
+    savedHash = `${hashOf(remote, other.doc.files)} ${docPageKey(other.doc)}`
 
     if (choice === 'theirs') {
       set({ kind: 'saved', at: clock.now() })
@@ -444,14 +508,18 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
     // nothing awaits from here on, so no save can start between the merge and the new base
     const remote = adopt(editor, engine, other.doc)
     labels.remember(other.doc.elements) // before the merge: the editor reports it with these labels
+    const colour = storedColour(withShownPage(editor.getAppState()))
+    const takesPage = colour === docPageKey(stored) && colour !== docPageKey(other.doc)
     mergeInto(editor, engine, remote, baseIds) // first: a throwing merge must leave the base on what the scene holds
+    adoptPage(other.doc)
+    if (takesPage) showPage(editor, engine, other.doc)
     latest = snapshot()
     pending = null
     baseRev = other.rev
     stored = other.doc
     baseIds = visibleIds(other.doc.elements)
-    savedHash = hashOf(remote, other.doc.files)
-    if (hashOf(editor.getSceneElementsIncludingDeleted(), editor.getFiles()) === savedHash) {
+    savedHash = `${hashOf(remote, other.doc.files)} ${docPageKey(other.doc)}`
+    if (latest !== null && keyOf(latest.elements, latest.appState, latest.files) === savedHash) {
       clearTimer()
       set({ kind: 'saved', at: clock.now() })
     } else {
@@ -469,6 +537,7 @@ export function createAutosaver(options: AutosaverOptions): Autosaver {
 
   const attach = (editor: SaveApi): (() => void) => {
     api = editor
+    shownPage = null // another editor starts from the document it is handed
     void getEngine().then(
       (engine) => (loaded = engine),
       () => undefined, // a save reports an editor that does not load

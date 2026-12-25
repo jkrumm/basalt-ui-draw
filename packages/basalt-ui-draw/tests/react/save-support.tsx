@@ -72,9 +72,16 @@ export function fakeApi(initial: readonly DrawingElement[] = []): FakeApi {
     getSceneElementsIncludingDeleted: () => elements,
     getAppState: () => appState,
     getFiles: () => files,
-    updateScene(scene: { elements?: readonly DrawingElement[] }) {
+    updateScene(scene: { elements?: readonly DrawingElement[]; appState?: object }) {
       if (scene.elements !== undefined) elements = scene.elements
-      emit()
+      // the real editor applies app state with React's setState: a read-back right after holds the old one
+      if (scene.appState !== undefined) {
+        setTimeout(() => {
+          appState = { ...appState, ...scene.appState }
+          emit()
+        }, 0)
+      }
+      if (scene.elements !== undefined) emit()
     },
     addFiles(added: { id: string }[]) {
       for (const file of added) files[file.id] = file
@@ -226,11 +233,18 @@ export function fakeEngine(): FakeEngine {
   let fail = false
   let exported = 0
   const engine = {
-    serializeAsJSON: (elements: readonly DrawingElement[], _appState: object, files: object) =>
-      JSON.stringify(docOf(...elements), null, 2).replace(
-        '"files": {}',
-        `"files": ${JSON.stringify(files)}`,
-      ),
+    serializeAsJSON: (
+      elements: readonly DrawingElement[],
+      appState: { viewBackgroundColor?: string },
+      files: object,
+    ) => {
+      const { viewBackgroundColor } = appState
+      return JSON.stringify({
+        ...docOf(...elements),
+        appState: viewBackgroundColor === undefined ? {} : { viewBackgroundColor },
+        files,
+      })
+    },
     restoreElements: (elements: readonly DrawingElement[]) => elements,
     reconcileElements: reconcile,
     // draws one pixel of the page: clear when the export is told to leave the page unpainted, else the page colour

@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: A change of the page colour alone is saved, and another writer's page colour arrives in an open drawing instead of being written back with the next edit.
+time: 2026-12-25T12:40:00.000000+01:00

@@ -12,7 +12,9 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   `tests/browser/canvas-browser.test.ts` builds `fixtures/canvas-host`, so it needs Chrome.
 - **Save** (`src/react/save`): `createAutosaver` holds the logic and the `useAutosave` hook wires it; both take the editor
   module as a function (`engine`) and a `Clock`, so `tests/react/save-support.tsx` runs them on a fake API, a fake
-  engine and a clock the test moves. A scene is told by `hashOf` (visible elements, files an image uses; `appState` never).
+  engine and a clock the test moves. A change is told by `hashOf` (visible elements, files an image uses) plus the page colour; no other
+  `appState` counts. The editor applies an app state later, so a saver that sets the page reads its own colour until
+  `onChange` reports it.
   The installed editor has no `exportToBlob`: the preview is `exportScene({ type: 'png' })`. An unmounted editor's API
   throws nothing and answers an empty scene, and one that has not initialised is empty too: the saver lets go of it on
   `onExcalidrawAPI(null)`, and saves the last scene `onChange` gave.
@@ -68,7 +70,8 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
 - **The default page** (`theme/page.ts`): a drawing whose stored page is `#ffffff` (any case) or absent is handed to the editor as
   `transparent`, and `.excalidraw` paints `--basalt-surface` behind it, so dark mode shows the pane's colour, not #121212.
   Display only: whatever reads the scene back maps it with `storedAppState` (the autosaver's save and its preview, the
-  export dialog), so the file, its `rev` and the scene hash do not move. A new place that reads `getAppState()` for
+  export dialog), so the file, its `rev` and the change key do not move. The autosaver's `transparent` stands for the last stored page
+  that is shown transparent. A new place that reads `getAppState()` for
   a file or a picture does the same; `isDefaultPage` is the one predicate.
 - **A preview** (`preview/PreviewImage.tsx`, `save/preview.ts`): a save stores it with no page fill when the drawing stores the default page,
   and `PreviewImage` is the one part that shows one (card, table cell, revision panel): the `bg-surface` box, and in the dark scheme
