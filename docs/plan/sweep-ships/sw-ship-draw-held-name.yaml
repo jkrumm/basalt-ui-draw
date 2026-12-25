@@ -1,0 +1,22 @@
+title: "A new drawing opens empty, also when it takes the name of a trashed one"
+kind: bug
+prio: 35
+paths:
+  - packages/basalt-ui-draw/src/react/actions.ts
+  - apps/web/src/lib/new-drawing.ts
+facts:
+  why: |-
+    Since 96074bf64 (row sw-draw-keep-edits) unsaved edits are held by drawing id. A trashed drawing that gets one more stroke keeps its entry, and its name is free again. "New drawing" gives out that name, DrawDocument takes the held entry instead of reading the new file, shows the old scene, and the next pull merges it into the new file and saves it. Before the change it opened empty. A second reader walked it by reading; nothing was run. Re-check each line before acting.
+  what: |-
+    packages/basalt-ui-draw/src/react/actions.ts:172-179 (create), apps/web/src/lib/new-drawing.ts:21 (saveAsNew) and its caller in draw-page.tsx, packages/basalt-ui-draw/src/react/DrawDocument.tsx:76 (for reading).
+  change: |-
+    1. create() skips a name whose id session.documents still holds.
+    2. saveAsNew counts those ids as taken; the caller passes them in.
+    Do not drop the held entry: its strokes are needed for a restore.
+  acceptance: |-
+    - New test, red before: trash the open drawing "Untitled", draw a stroke, switch away, create: the new one is "Untitled 2", empty in the store, and the held entry is still there. The same through saveAsNew.
+    - make check passes.
+  decided: |-
+    The sweep's: the smallest change that closes the fault.
+  not: |-
+    The rule when a held entry is dropped (documents.ts, DrawTabs, moveDocument).
