@@ -4,6 +4,8 @@ prio: 35
 paths:
   - packages/basalt-ui-draw/src/react/actions.ts
   - apps/web/src/lib/new-drawing.ts
+issue: 11053
+outcome: done
 facts:
   why: |-
     Since 96074bf64 (row sw-draw-keep-edits) unsaved edits are held by drawing id. A trashed drawing that gets one more stroke keeps its entry, and its name is free again. "New drawing" gives out that name, DrawDocument takes the held entry instead of reading the new file, shows the old scene, and the next pull merges it into the new file and saves it. Before the change it opened empty. A second reader walked it by reading; nothing was run. Re-check each line before acting.
