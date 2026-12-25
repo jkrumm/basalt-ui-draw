@@ -209,6 +209,54 @@ describe('a drawing closed before it is saved', () => {
     dropDocument(documentsOf(inner), NAME) // its page-close warning would outlive the test
   })
 
+  test.each([
+    {
+      how: 'a rename',
+      held: 'Untitled.excalidraw',
+      other: 'Other.excalidraw',
+      act: (actions: DrawActions) => actions.rename('Other.excalidraw', 'Untitled'),
+    },
+    {
+      how: 'a move of its folder',
+      held: 'dst/x/Untitled.excalidraw',
+      other: 'x/Untitled.excalidraw',
+      act: (actions: DrawActions) => actions.move(['x'], 'dst'),
+    },
+  ])('keeps its name from $how after it was trashed', async ({ held, other, act: change }) => {
+    const { inner } = await seeded()
+    await inner.save(held, docOf(el('old')), null)
+    await inner.save(other, docOf(el('other')), null)
+    let actions: DrawActions | undefined
+    function Probe(): null {
+      actions = useDrawActions()
+      return null
+    }
+    const page = (id: string) => (
+      <DrawProvider workspace={inner} storage={storage}>
+        <Probe />
+        <DrawDocument key={id} id={id} />
+      </DrawProvider>
+    )
+    const view = render(page(held))
+    await waitFor(() => expect(view.queryByTestId('editor')).not.toBeNull())
+    await act(async () => editor.initialize())
+    await settle()
+
+    await act(async () => actions!.trash([held]))
+    await act(async () => editor.current.edit([el('old'), el('stroke')]))
+    view.rerender(page(ID))
+    await settle()
+    const entry = documentsOf(inner).get(held)
+    const before = await inner.read(other)
+    await act(() => change(actions!))
+
+    expect(await inner.read(other)).toEqual(before)
+    expect((await inner.list()).drawings.map((drawing) => drawing.id)).not.toContain(held)
+    expect(entry).toBeDefined()
+    expect(documentsOf(inner).get(held)).toBe(entry!)
+    dropDocument(documentsOf(inner), held) // its page-close warning would outlive the test
+  })
+
   test('inside the delay stores the edit, and never an empty drawing', async () => {
     const t = await opened()
     await t.edit(el('new'))

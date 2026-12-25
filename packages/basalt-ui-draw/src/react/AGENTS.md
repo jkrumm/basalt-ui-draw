@@ -20,7 +20,7 @@ Read this before changing anything under `src/react/`, with the package's `AGENT
   An entry stays until its drawing is saved, and `DrawDocument` opens such a drawing with the entry's saver and no read
   (the connection may be gone); that saver takes the editor from `onInitialize` on. A move or a trash saves first and
   skips what does not save; `moveDocument` takes the entry to the new id before the `moved` event. A new
-  drawing never takes a held id (`create`, and a host's own naming), as a trashed drawing's entry outlives its name.
+  drawing, and a renamed or moved one, never takes a held id (`create`, `relocate`, and a host's own naming), as a trashed drawing's entry outlives its name.
   While an entry is unsaved its saver keeps the `beforeunload` warning, so drop one with `dropDocument`, never with
   `documents.delete`.
 - **A save keeps the stored form** (`save/stored-form.ts`): a page setting the editor starts to export is added to

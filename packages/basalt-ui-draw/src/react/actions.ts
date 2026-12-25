@@ -134,6 +134,12 @@ export function createDrawActions(draw: DrawContextValue): DrawActions {
     const done = new Map<DrawingId, DrawingId>()
     for (const { from, to } of pairs) {
       try {
+        // a trashed drawing with unsaved changes frees its name; taking it would show and save them as this one's
+        if (session.documents.has(to)) {
+          throw new Error(
+            'a drawing with that name, perhaps in the trash, is open or has unsaved changes',
+          )
+        }
         await store(from)
         await workspace.move(from, to)
         done.set(from, to)

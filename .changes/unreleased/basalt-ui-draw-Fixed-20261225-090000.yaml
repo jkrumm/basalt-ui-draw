@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Fixed
+body: "Renaming or moving a drawing onto the name of a trashed drawing with unsaved changes is now refused with a message, so the two no longer get mixed. The unsaved changes stay for restoring the trashed drawing."
+time: 2026-12-25T09:00:00.000000+01:00
