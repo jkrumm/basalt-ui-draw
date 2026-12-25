@@ -14,7 +14,7 @@ facts:
   change: |-
     - One git cat-file --batch-check fed by stdin.
     - Reset the kept setup on failure and rethrow; watch and close catch.
-    - Allow a move when source and target are the same file and differ only in case.
+    - Allow a move when source and target are the same file and only the case of the file's own name differs. A changed case in a folder part stays "exists": the file's rename leaves the folder's name as it is.
     - Kill the browser when connect fails.
     - Keep the shown list on a failed re-read; log both dropped errors with console.error, never rethrow in watch.ts: it runs inside a server.
     - One changie fragment per visible fix (docs/release.md).

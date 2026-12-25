@@ -14,7 +14,8 @@ facts:
     - Token create and revoke refetch the list also after a failure (apps/web/src/components/account-page.tsx:123, 240), as shares do; the form's message does not wait for it.
   acceptance: |-
     - /health and /api/health answer the same body as before (contract test).
-    - The test that a throwing purger keeps the account passes. `make check` passes.
+    - Tests, red before: a failed token revoke and a failed create each read the token list again; the create form shows its message while that read still hangs.
+    - `git grep signedInQuery -- apps` finds nothing. The test that a throwing purger keeps the account passes. `make check` passes.
   decided: |-
     - The server keeps /api/me: verify and tests use it: the sweep's.
   not: |-
