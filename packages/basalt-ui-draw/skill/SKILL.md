@@ -57,7 +57,7 @@ Types are `rectangle`, `ellipse`, `diamond`, `text`, `line`, `arrow` and `frame`
 
 - `update` refuses `text` on anything but a text: label a shape or arrow with the `label` operation, name a frame with `set.name`, add a text element beside anything else. A text with `autoResize: false` keeps its width; its lines are broken there when its text, width or font size changes.
 - `move` of both ends of an arrow takes the arrow along, route and all. New `points` of an arrow or line are kept as given; `width` and `height` follow them and are refused alone.
-- What a patch leaves wholly outside its frame leaves the frame; where it lies between two operations does not count.
+- What a patch leaves wholly outside its frame leaves the frame; where it lies between two operations does not count. `move` of a frame carries what it holds, except what the patch already left wholly outside it and the move does not name.
 - Connect shapes with the `connect` operation, not with a loose `arrow`: only it binds both ends, so the arrow follows a move.
 - No diagonal arrows unless you mean them: an arrow runs from centre to centre, so line up the centres of the two shapes.
 - A shape does not grow to fit its label: at the default font size a character is about 12 px wide and a line 25 px high.
