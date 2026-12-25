@@ -1,7 +1,9 @@
 title: "Delete the finished spike code"
 kind: chore
 prio: 0
-after: [sw-draw-web-start]
+after: [ sw-draw-web-start ]
+issue: 11012
+outcome: done
 facts:
   why: |-
     The five spikes are answered, documented in docs/spikes and imported by nothing. Their lockfiles still turn the weekly scan red (commit b265543 patched three of them), and about 15 commits are bumps under spikes/. Read at e860c14, each claim judged by a second reader; re-check each line before acting.
