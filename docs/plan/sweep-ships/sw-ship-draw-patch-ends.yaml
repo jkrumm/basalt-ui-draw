@@ -1,0 +1,31 @@
+title: "A patch is judged by its end, and the CLI's edits and advice hold for every kind of element"
+kind: bug
+prio: 35
+paths:
+  - packages/basalt-ui-draw/src/core/ops.ts
+  - packages/basalt-ui-draw/src/cli/commands/remote.ts
+  - packages/basalt-ui-draw/tests
+facts:
+  why: |-
+    Rests of the rows sw-draw-cli-geometry and sw-draw-cli-truth, each run on the tree by a second reader.
+    1. An element that lies outside its frame between two operations of one patch loses the frame for good, though the patch ends with it inside: move the child down, then grow the frame; or move the frame by update, then the child. The next move of the frame leaves it behind. New with dc32a826f.
+    2. A label of fixed width that gets fewer lines keeps its old height and sits above the middle.
+    3. update x, y or width of a shape collapses an arrow bound to it at both ends; move does not.
+    4. set.text on a line or image names the label operation, which refuses it.
+    5. A fixed width set without a new text, or with the same one, breaks no lines.
+    6. A first push refused by a quota links to the page of a drawing that is not there.
+  what: |-
+    packages/basalt-ui-draw/src/core/ops.ts:853-857 (retextFields), 1069, 1185 and 1313 (leaveFrames), 1136 (LABEL_WAY), 1156-1163, 1191 (recut); src/cli/commands/remote.ts:76-96, tests/cli/remote.test.ts:306.
+  change: |-
+    1. Collect the ids touched at the three places and run leaveFrames once after the last operation, for elements that are in that set or whose frame is. Not from the list of changed elements: a new colour must not clear a frame.
+    2. The measured height for a bound label; the larger of both for a free text only.
+    3. An arrow bound at both ends to the updated shape is shifted by the change of x and y, with its label, and not cut again.
+    4. The label advice only for kinds that carry a label; for the others: add a text element.
+    5. A fixed-width element is broken again when the operation sets text, width, fontSize or autoResize, from its original text when the text is unchanged. An unchanged text never becomes the original.
+    6. A quota error links to the origin.
+  acceptance: |-
+    One test each, red before; for 1 the three orders named and a frame set first, then the move into it. The existing tests of single operations pass unchanged, but for the pinned address of point 6. make check passes.
+  decided: |-
+    The sweep's: the smallest change that closes the fault. A second reader confirmed it by walking the code. Re-check each line before acting; drop a point that no longer holds and say so.
+  not: |-
+    The editor in the browser and the drawing format.
