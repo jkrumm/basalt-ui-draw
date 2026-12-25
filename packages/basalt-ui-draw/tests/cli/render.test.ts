@@ -25,12 +25,6 @@ const withoutBrowser = !BROWSERS.some((path) => existsSync(path))
 /** Starting and closing a browser takes seconds; the official CLI takes ten to close Google Chrome. */
 const SLOW = 120_000
 
-/** `check` and `mermaid` run on Playwright's headless shell, which closes at once. One `check` runs without this, on the browser the CLI finds by itself. */
-let env: { EXCALIDRAW_BROWSER_PATH: string }
-beforeAll(async () => {
-  env = { EXCALIDRAW_BROWSER_PATH: await shellPath() }
-}, SLOW)
-
 describe('the arguments of render, check and mermaid', () => {
   test('a wrong flag is a usage error before a browser starts', () => {
     copy('two-boxes.excalidraw')
@@ -188,6 +182,12 @@ describe('the command that brings the optional peers', () => {
 })
 
 describe('with a browser', () => {
+  /** Playwright's headless shell closes at once. The `check` above runs without this, on the browser the CLI finds by itself. */
+  let shell: { EXCALIDRAW_BROWSER_PATH: string }
+  beforeAll(async () => {
+    shell = { EXCALIDRAW_BROWSER_PATH: await shellPath() }
+  }, SLOW)
+
   test.skipIf(withoutBrowser)(
     'render writes a PNG, and an SVG that carries its fonts',
     () => {
@@ -275,12 +275,12 @@ describe('with a browser', () => {
       copy('two-boxes.excalidraw')
       copy('unbound-arrow.excalidraw')
 
-      expect(folder.run(['check', 'two-boxes.excalidraw'], { env })).toEqual({
+      expect(folder.run(['check', 'two-boxes.excalidraw'], { env: shell })).toEqual({
         exit: 0,
         stdout: '',
         stderr: '',
       })
-      const unbound = folder.run(['check', 'unbound-arrow.excalidraw'], { env })
+      const unbound = folder.run(['check', 'unbound-arrow.excalidraw'], { env: shell })
       expect(unbound.exit).toBe(1)
       expect(unbound.stdout).toStartWith('unbound-arrow.excalidraw:ar1: unbound_arrow_end: ')
     },
@@ -290,7 +290,9 @@ describe('with a browser', () => {
   test(
     'mermaid creates a drawing from a definition, and refuses one it cannot read',
     () => {
-      const made = folder.run(['mermaid', 'flow', '--from', join(FIXTURES, 'flow.mmd')], { env })
+      const made = folder.run(['mermaid', 'flow', '--from', join(FIXTURES, 'flow.mmd')], {
+        env: shell,
+      })
 
       expect(made).toEqual({ exit: 0, stdout: 'created flow.excalidraw\n', stderr: '' })
       const outline = folder.run(['show', 'flow.excalidraw']).stdout
@@ -298,7 +300,7 @@ describe('with a browser', () => {
       expect(outline).toContain('"End"')
 
       writeFileSync(fileOf('bad.mmd'), 'nonsense')
-      const bad = folder.run(['mermaid', 'bad', '--from', fileOf('bad.mmd')], { env })
+      const bad = folder.run(['mermaid', 'bad', '--from', fileOf('bad.mmd')], { env: shell })
       expect(bad.exit).toBe(1)
       expect(bad.stderr.trim().split('\n')).toHaveLength(1)
       expect(existsSync(fileOf('bad.excalidraw'))).toBe(false)
