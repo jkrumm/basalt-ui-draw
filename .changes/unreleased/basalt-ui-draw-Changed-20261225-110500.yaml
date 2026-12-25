@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Changed
+body: "The npm package installs 2.4 MB smaller: the export page no longer bundles the editor's translations, and source maps no longer embed the sources."
+time: 2026-12-25T11:05:00.000000+01:00

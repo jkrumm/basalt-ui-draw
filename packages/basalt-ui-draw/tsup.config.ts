@@ -15,5 +15,7 @@ export default defineConfig({
   // The `with { type: 'json' }` of a JSON import must survive: Node's loader refuses one without it.
   esbuildOptions(options) {
     options.supported = { ...options.supported, 'import-attributes': true }
+    // The maps keep their `sources` paths; the package ships src/, so the sources need not ride along in them.
+    options.sourcesContent = false
   },
 })
