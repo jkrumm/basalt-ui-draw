@@ -1,44 +1,25 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Browser, Page } from 'playwright-core'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import type { Page } from 'playwright-core'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // Builds fixtures/canvas-host with its fonts copied, serves it, and checks in headless Chrome that the editor's
 // colour variables are basalt's in light and in dark, and that the stored look sets what a new shape is drawn with.
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'theme-host-'))
-  await buildCanvasHost(outDir)
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
+  host = await serveHost(buildCanvasHost)
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 type Scheme = 'light' | 'dark'
 
 async function openCanvas(scheme: Scheme, stored?: string): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
   // the look is stored before the host runs; the host has no scheme provider, so the scheme is set on html
   // while the canvas is not mounted yet, as an app does when it applies the stored choice at load
   if (stored !== undefined) {
@@ -47,7 +28,7 @@ async function openCanvas(scheme: Scheme, stored?: string): Promise<Page> {
       content: `localStorage.setItem('basalt:draw:look', ${JSON.stringify(envelope)})`,
     })
   }
-  await page.goto(origin)
+  await page.goto(host.origin)
   await page.evaluate((value) => document.documentElement.setAttribute('data-theme', value), scheme)
   await page.click('#canvas')
   await page.locator('.excalidraw').first().waitFor()
@@ -109,8 +90,8 @@ describe('the editor in basalt colours', () => {
 
 describe('a stored page colour', () => {
   const openDocument = async (query: string) => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    await page.goto(`${origin}/?document${query}`)
+    const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
+    await page.goto(`${host.origin}/?document${query}`)
     await page.waitForFunction(
       () => Boolean((window as unknown as { canvasApi?: unknown }).canvasApi),
       null,
@@ -199,8 +180,8 @@ describe('the stored look', () => {
 describe('the default page on the surface of the pane', () => {
   /** Opens a document in the dark scheme; a pixel of its empty canvas and the colour of the pane around it. */
   async function read(query: string) {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    await page.goto(`${origin}/?document${query}`)
+    const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
+    await page.goto(`${host.origin}/?document${query}`)
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
     await page.waitForFunction(
       () => Boolean((window as unknown as { canvasApi?: unknown }).canvasApi),

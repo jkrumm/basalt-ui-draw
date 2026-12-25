@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { Browser, BrowserContext, Page } from 'playwright-core'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import type { BrowserContext, Page } from 'playwright-core'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // Builds fixtures/canvas-host and drives its files page in headless Chrome: a dropped drawing leaves the open scene
 // alone, a pasted image is stored at 1600 px, and the export dialog writes its three formats.
@@ -12,35 +11,19 @@ import { launchChrome } from './chrome.js'
 const PACKAGE_DIR = resolve(import.meta.dir, '../..')
 const DRAWING = readFileSync(join(PACKAGE_DIR, 'tests/fixtures/flow.excalidraw'), 'utf8')
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 let context: BrowserContext
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'files-host-'))
-  await buildCanvasHost(outDir)
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
-  context = await browser.newContext({
+  host = await serveHost(buildCanvasHost)
+  context = await host.browser.newContext({
     viewport: { width: 1280, height: 800 },
     permissions: ['clipboard-read', 'clipboard-write'],
   })
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 interface Element {
@@ -60,7 +43,7 @@ async function open(query = ''): Promise<{ page: Page; errors: string[] }> {
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(String(error)))
-  await page.goto(`${origin}/?files${query}`)
+  await page.goto(`${host.origin}/?files${query}`)
   await page.waitForFunction(
     () => (window as unknown as FilesWindow).canvasApi !== undefined,
     null,
@@ -190,7 +173,7 @@ describe('the export dialog', () => {
       page.getByRole('button', { name: 'Download' }).click(),
     ])
     // The browser is reached over a socket, so a download has no local path until it is saved.
-    const saved = join(outDir, file.suggestedFilename())
+    const saved = join(host.outDir, file.suggestedFilename())
     await file.saveAs(saved)
     return { name: file.suggestedFilename(), bytes: readFileSync(saved) }
   }

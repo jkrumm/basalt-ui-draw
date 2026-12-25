@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { Browser, Page } from 'playwright-core'
-import { launchChrome } from './chrome.js'
+import type { Page } from 'playwright-core'
+import { run, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // The test reads src as text, never imports it: a module of basalt-ui loaded before the React tests register their DOM
 // would see no document for the rest of the run.
@@ -15,56 +15,22 @@ import { launchChrome } from './chrome.js'
 const PACKAGE_DIR = resolve(import.meta.dir, '../..')
 const FIXTURE = join(PACKAGE_DIR, 'fixtures/notecard-host')
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 
-async function run(cmd: string[], cwd: string): Promise<void> {
-  const proc = Bun.spawn(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' })
-  const [code, out, err] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ])
-  if (code !== 0) throw new Error(`${cmd.join(' ')} failed (${code})\n${out}\n${err}`)
+async function buildNoteCardHost(outDir: string): Promise<void> {
+  const vite = join(PACKAGE_DIR, 'node_modules/vite/bin/vite.js')
+  // The files of this folder build the same fixtures at once, each into its own folder.
+  await run(['bun', vite, 'build', '--outDir', outDir, '--emptyOutDir', '--bypass-lock'], FIXTURE)
+  const fonts = join(PACKAGE_DIR, 'scripts/copy-fonts.mjs')
+  await run(['bun', fonts, join(outDir, 'draw-assets')], PACKAGE_DIR)
 }
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'notecard-host-'))
-  await run(
-    [
-      'bun',
-      join(PACKAGE_DIR, 'node_modules/vite/bin/vite.js'),
-      'build',
-      '--outDir',
-      outDir,
-      '--emptyOutDir',
-      // The files of this folder build the same fixtures at once, each into its own folder.
-      '--bypass-lock',
-    ],
-    FIXTURE,
-  )
-  await run(
-    ['bun', join(PACKAGE_DIR, 'scripts/copy-fonts.mjs'), join(outDir, 'draw-assets')],
-    PACKAGE_DIR,
-  )
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
+  host = await serveHost(buildNoteCardHost)
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 interface NoteCardWindow {
@@ -79,12 +45,12 @@ interface NoteCardWindow {
 }
 
 async function open(query: string): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(String(error)))
   // the embed's own page is not under test, and the run needs no network
   await page.route(/youtube\.com/, (route) => route.abort())
-  await page.goto(`${origin}/${query}`)
+  await page.goto(`${host.origin}/${query}`)
   await page.waitForFunction(() => (window as unknown as NoteCardWindow).notecard.ready, null, {
     timeout: 30_000,
   })

@@ -1,10 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Browser, Locator, Page } from 'playwright-core'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import type { Locator, Page } from 'playwright-core'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // fixtures/canvas-host in headless Chrome as a phone (390 by 844, touch, a coarse pointer): a drawing opens to read
 // behind an Edit button, the controls are 44 px, a focused field of the editor does not make iOS zoom and a drag on
@@ -12,30 +9,14 @@ import { launchChrome } from './chrome.js'
 
 const FLOOR = 44
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'phone-host-'))
-  await buildCanvasHost(outDir)
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
+  host = await serveHost(buildCanvasHost)
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 interface PhoneApi {
@@ -44,13 +25,13 @@ interface PhoneApi {
 const api = 'window.canvasApi'
 
 async function openPhone(query: string): Promise<Page> {
-  const context = await browser.newContext({
+  const context = await host.browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
   })
   const page = await context.newPage()
-  await page.goto(`${origin}/?document${query}`)
+  await page.goto(`${host.origin}/?document${query}`)
   await page.locator('.excalidraw').first().waitFor()
   await page.waitForFunction(`${api} && ${api}.getAppState().isLoading === false`, null, {
     timeout: 30_000,

@@ -1,38 +1,19 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Browser, Page } from 'playwright-core'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import type { Page } from 'playwright-core'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // fixtures/canvas-host in headless Chrome: a drawing with 3 rectangles beside its history. A restore must show on
 // the canvas that is open, also when that canvas holds a deletion of its own.
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'history-host-'))
-  await buildCanvasHost(outDir)
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
+  host = await serveHost(buildCanvasHost)
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 const api = 'window.canvasApi'
@@ -45,10 +26,10 @@ const stored = (page: Page, count: number) =>
   })
 
 async function open(): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(`${origin}/?history`)
+  await page.goto(`${host.origin}/?history`)
   await page.waitForFunction(`${api} && ${api}.getAppState().isLoading === false`, null, {
     timeout: 60_000,
   })

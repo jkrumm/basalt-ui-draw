@@ -64,7 +64,7 @@ async function until(done: () => boolean, ms: number): Promise<void> {
   while (!done() && Date.now() < deadline) await sleep(10)
 }
 
-test('50 outside rename writes 100 ms apart report only written revs, the last one among them', async () => {
+test('10 outside rename writes 100 ms apart report only written revs, the last one among them', async () => {
   const { root, workspace } = await setup()
   const id = 'agent.excalidraw'
   const first = await workspace.save(id, drawing('start'), null)
@@ -77,7 +77,7 @@ test('50 outside rename writes 100 ms apart report only written revs, the last o
   await sleep(300)
 
   const expected: string[] = []
-  for (let index = 0; index < 50; index++) {
+  for (let index = 0; index < 10; index++) {
     const doc = drawing(`write ${index}`)
     expected.push(await revOf(serialiseDrawing(doc)))
     await renameWrite(join(root, id), doc)

@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { Browser, Page } from 'playwright-core'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import type { Page } from 'playwright-core'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // Builds fixtures/canvas-host (Vite, Tailwind 4, basalt-ui) with its fonts copied, serves it, and drives
 // headless Chrome through the three targets of the canvas: html and body left as found, the lazy chunk within
@@ -19,10 +18,7 @@ interface ManifestEntry {
   isEntry?: boolean
 }
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 /** Files the entry page loads by itself: its script, its static imports and their styles. */
 const eager = new Set<string>()
 
@@ -41,39 +37,26 @@ function eagerFiles(manifest: Record<string, ManifestEntry>): void {
 }
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'canvas-host-'))
-  await buildCanvasHost(outDir)
+  host = await serveHost(buildCanvasHost)
   eagerFiles(
-    JSON.parse(readFileSync(join(outDir, '.vite/manifest.json'), 'utf8')) as Record<
+    JSON.parse(readFileSync(join(host.outDir, '.vite/manifest.json'), 'utf8')) as Record<
       string,
       ManifestEntry
     >,
   )
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 async function open(path: string): Promise<{ page: Page; requests: string[]; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
   const requests: string[] = []
   const errors: string[] = []
   page.on('request', (request) => requests.push(new URL(request.url()).pathname))
   page.on('pageerror', (error) => errors.push(String(error)))
-  await page.goto(origin + path)
+  await page.goto(host.origin + path)
   await page.waitForLoadState('networkidle')
   return { page, requests, errors }
 }
@@ -107,7 +90,7 @@ function differing(before: Snapshot, after: Snapshot): string[] {
 }
 
 const gzipSize = (path: string): number =>
-  Bun.gzipSync(readFileSync(join(outDir, path)), { level: 9 }).length
+  Bun.gzipSync(readFileSync(join(host.outDir, path)), { level: 9 }).length
 
 describe('canvas in a basalt-ui host', () => {
   test('budgets.json is the spike numbers times 1.05, rounded up to the next KB', () => {
@@ -214,10 +197,10 @@ const write = (page: Page, id: string, x: number): Promise<boolean> =>
 
 describe('live view on the real editor', () => {
   test("an agent's write shows within 2 s, also mid-stroke and before the editor was ready, and both sides are saved", async () => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+    const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(String(error)))
-    await page.goto(origin + '/?document')
+    await page.goto(host.origin + '/?document')
     await page.waitForFunction(() => 'agentWrite' in window)
     expect(await write(page, 'early', 100)).toBe(true)
     await shows(page, 'early', 30_000)
@@ -276,8 +259,8 @@ const onScreen = (page: Page) =>
 
 describe('a drawing opens on the real editor', () => {
   test('at 100 % and in view when it already fits', async () => {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-    await page.goto(origin + '/?document&chrome&small')
+    const page = await host.browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.goto(host.origin + '/?document&chrome&small')
     await page.waitForFunction(() => {
       const api = (window as unknown as FitWindow).canvasApi
       return api !== undefined && api.getAppState().scrollX !== 0
@@ -295,8 +278,8 @@ describe('a drawing opens on the real editor', () => {
     [390, 844],
   ] as const) {
     test(`with all of its elements in view at ${width} px`, async () => {
-      const page = await browser.newPage({ viewport: { width, height } })
-      await page.goto(origin + '/?document&chrome&far')
+      const page = await host.browser.newPage({ viewport: { width, height } })
+      await page.goto(host.origin + '/?document&chrome&far')
       await page.waitForFunction(() => {
         const api = (window as unknown as FitWindow).canvasApi
         return api !== undefined && api.getAppState().zoom.value < 1

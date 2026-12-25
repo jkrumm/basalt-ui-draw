@@ -1,39 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Browser, Page } from 'playwright-core'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import type { Page } from 'playwright-core'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // Builds fixtures/canvas-host and checks in headless Chrome what only the real editor can show: the shipped shapes
 // are in the library the chrome opens, a shape the user adds survives a reload, the settings reach the editor and a
 // template opens as a drawing. `DRAW_SHOTS=<dir>` writes a screenshot of each step there.
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'library-host-'))
-  await buildCanvasHost(outDir)
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
+  host = await serveHost(buildCanvasHost)
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 interface CanvasApi {
@@ -65,8 +47,8 @@ const loaded = async (page: Page): Promise<void> => {
 }
 
 async function open(): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-  await page.goto(`${origin}/?library`)
+  const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await page.goto(`${host.origin}/?library`)
   await loaded(page)
   return page
 }
@@ -124,8 +106,11 @@ describe('the library', () => {
 
   test('its empty hint is readable, in light and dark', async () => {
     for (const colorScheme of ['light', 'dark'] as const) {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme })
-      await page.goto(`${origin}/?library`)
+      const page = await host.browser.newPage({
+        viewport: { width: 1280, height: 800 },
+        colorScheme,
+      })
+      await page.goto(`${host.origin}/?library`)
       await loaded(page)
       await menuItem(page, 'Shape library')
       const hint = page.locator('.library-menu-items__no-items__hint')

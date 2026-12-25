@@ -16,16 +16,23 @@ browser: ## Install Playwright's headless shell for the installed playwright-cor
 # these targets bare: a slot run around them would swallow their step names. `light` and `browsers` are declared in
 # project.yaml `steps`, so the factory may run them on a step host, which returns an exit code and no file. `build` writes the
 # package's dist that both steps read (their `carry`), so it is declared nowhere and stays on this host.
-slot = $(if $(shell command -v factory 2>/dev/null),factory slot run --name "basalt-ui-draw $(1)" --,)
+has_factory := $(shell command -v factory 2>/dev/null)
+slot = $(if $(has_factory),factory slot run --name "basalt-ui-draw $(1)" --,)
 
 typegen: install browser build ## Install from the lockfile, install the browser and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
 
 build: ## Build the package's dist and .d.ts. Needs make install first
 	$(call slot,build) bun run build
 
+# With slots the two steps run one after the other. Without factory they run side by side in one job, as release.yml needs that
+# job's run; each step's output is printed whole when it ends, where make can (4.0 or later).
 check: check-unwrapped typegen check-cheap ## Run all local validation: typegen, then the generated-file and fmt checks, the light step and the browser step. Non-zero on failure
+ifeq ($(has_factory),)
+	make --no-print-directory -j2 $(if $(filter output-sync,$(.FEATURES)),-Otarget) light browsers
+else
 	$(call slot,light) make --no-print-directory light
 	$(call slot,browsers) make --no-print-directory browsers
+endif
 
 check-fast: check-unwrapped install build check-cheap ## check without the browser step, for a rerun after a rebase
 	$(call slot,light) make --no-print-directory light

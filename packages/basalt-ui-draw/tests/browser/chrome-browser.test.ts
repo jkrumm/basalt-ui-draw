@@ -1,41 +1,22 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Browser, Page } from 'playwright-core'
+import type { Page } from 'playwright-core'
 import { drawPalette } from '../../src/react/theme/palette.js'
 import { WAIT_MS } from '../setup/budget'
-import { buildCanvasHost } from './canvas-host.js'
-import { launchChrome } from './chrome.js'
+import { buildCanvasHost, serveHost } from './canvas-host.js'
+import type { Host } from './canvas-host.js'
 
 // Builds fixtures/canvas-host with its fonts copied, serves it, and checks in headless Chrome that the chrome is
 // basalt's: the main menu holds exactly the kept items, the welcome screen shows while the drawing is empty, the
 // three slots show what a host passes, the toolbar sets the editor's tool and the panel restyles what is selected.
 
-let outDir: string
-let origin: string
-let server: ReturnType<typeof Bun.serve>
-let browser: Browser
+let host: Host
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), 'chrome-host-'))
-  await buildCanvasHost(outDir)
-  server = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname
-      const file = Bun.file(join(outDir, path === '/' ? 'index.html' : path))
-      return (await file.exists()) ? new Response(file) : new Response('not found', { status: 404 })
-    },
-  })
-  origin = `http://localhost:${server.port}`
-  browser = await launchChrome()
+  host = await serveHost(buildCanvasHost)
 }, 180_000)
 
 afterAll(async () => {
-  await browser?.close()
-  await server?.stop(true)
-  if (outDir) rmSync(outDir, { recursive: true, force: true })
+  await host?.close()
 }, 30_000)
 
 interface Element {
@@ -61,8 +42,8 @@ declare global {
 }
 
 async function openChrome(extras = false): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-  await page.goto(`${origin}/?bare&chrome${extras ? '&extras' : ''}`)
+  const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
+  await page.goto(`${host.origin}/?bare&chrome${extras ? '&extras' : ''}`)
   await page.locator('.excalidraw').first().waitFor()
   await page.waitForFunction(() => Boolean(window.canvasApi), null, { timeout: 30_000 })
   await page.waitForFunction(() => window.canvasApi.getAppState().isLoading === false)
