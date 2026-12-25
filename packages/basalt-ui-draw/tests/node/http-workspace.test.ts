@@ -647,16 +647,23 @@ describe('a silent or abandoned stream', () => {
       const timers = manualTimers()
       try {
         let watches = 0
+        const answers: Promise<Response>[] = []
         const client = createHttpWorkspace({
           baseUrl: BASE_URL,
           fetch: () => {
             watches++
-            return first()
+            const answer = first()
+            answers.push(answer)
+            return answer
           },
         })
         client.watch('a.excalidraw', () => undefined)
         await until(() => watches === 1 && timers.pending() === 1, 'the idle timer')
-        expect(timers.delays).toEqual([30_000])
+        if (name === 'a body that never yields') {
+          const response = await answers[0]
+          await until(() => response?.body?.locked === true, 'the read')
+        }
+        expect(new Set(timers.delays)).toEqual(new Set([30_000]))
 
         timers.fire()
         await until(() => timers.delays.includes(1000), 'the reconnect timer')
@@ -670,6 +677,31 @@ describe('a silent or abandoned stream', () => {
       }
     })
   }
+
+  test('a silent stream of a fetch that honours the signal resolves', async () => {
+    let reading = false
+    const stream = openEventStream(`${BASE_URL}/s`, {
+      idleMs: 20,
+      fetch: async (_input, init) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              init?.signal?.addEventListener('abort', () =>
+                controller.error(new DOMException('aborted', 'AbortError')),
+              )
+            },
+            pull() {
+              reading = true
+            },
+          }),
+        ),
+      signal: new AbortController().signal,
+      onEvent: () => undefined,
+    })
+
+    await expect(stream).resolves.toBeUndefined()
+    expect(reading).toBe(true)
+  })
 
   test('heartbeats alone, over more than one idle limit, keep the one connection', async () => {
     const body = openBody()

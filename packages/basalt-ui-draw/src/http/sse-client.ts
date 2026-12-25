@@ -98,6 +98,7 @@ export async function openEventStream(url: string, options: OpenEventStreamOptio
   const connection = new AbortController()
   const end = (): void => connection.abort()
   let timer: ReturnType<typeof setTimeout> | undefined
+  let reading = false
   const heard = (): void => {
     clearTimeout(timer)
     if (idleMs > 0 && !connection.signal.aborted) timer = setTimeout(end, idleMs)
@@ -127,6 +128,7 @@ export async function openEventStream(url: string, options: OpenEventStreamOptio
     const feed = frameParser(options.onEvent)
     // oxlint-disable-next-line basalt/data-primitive -- this is the fetch reader itself, UI-free and without basalt-ui, so the Transport adapter of an app can wrap it; no basalt-ui gap
     const reader = response.body.getReader()
+    reading = true
     // A host's fetch may not pass the signal on, so an abort ends the read here too.
     const cancel = (): void => void reader.cancel().catch(() => undefined)
     connection.signal.addEventListener('abort', cancel, { once: true })
@@ -142,7 +144,8 @@ export async function openEventStream(url: string, options: OpenEventStreamOptio
       cancel()
     }
   } catch (error) {
-    if (!signal.aborted) throw error
+    // A fetch that honours the signal errors the read of a stream that fell silent: that is its end, no failure.
+    if (!signal.aborted && !(reading && connection.signal.aborted)) throw error
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', end)
