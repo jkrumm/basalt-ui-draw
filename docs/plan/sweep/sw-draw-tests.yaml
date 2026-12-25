@@ -4,13 +4,13 @@ prio: 0
 after: [sw-draw-gate, sw-draw-keep-edits, sw-draw-node-store]
 facts:
   why: |-
-    No tsconfig covers the package's tests, scripts or tests/ (packages/basalt-ui-draw/tsconfig.json:15), so two browser tests declare the same window field with different types. Four server test files copy the sign-in setup (apps/server/tests/auth.server.test.ts:108). Cannot fail: files.test.tsx:106 (checked before the import ends), provider.test.tsx:224. Repeats: chrome-browser.test.ts:112-129 (covered by library-browser.test.ts:162 and the background test), the /trash block of apps/web/tests/mounts.test.tsx:424 (covered by trash.test.tsx:49). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
+    No tsconfig covers the package's tests, scripts or tests/ (packages/basalt-ui-draw/tsconfig.json:15), so two browser tests declare the same window field with different types. Four server test files copy the sign-in setup (apps/server/tests/auth.server.test.ts:108). Cannot fail: files.test.tsx:106 (checked before the import ends), provider.test.tsx:224. Repeats: in chrome-browser.test.ts 'find on canvas opens the editor search in the sidebar' (covered by library-browser.test.ts 'the canvas search opens in the same sidebar') and 'the look item switches the stored look' (covered by 'switching the look keeps the page background the user chose', which stays), the /trash block of apps/web/tests/mounts.test.tsx:424 (covered by trash.test.tsx:49). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
   what: |-
     packages/basalt-ui-draw/package.json, packages/basalt-ui-draw/tsconfig.tests.json (new), package.json, packages/basalt-ui-draw/tests/setup/dom.ts, tests/react/files.test.tsx, tests/react/provider.test.tsx, tests/react/canvas.test.tsx, tests/browser/chrome-browser.test.ts, apps/web/tests/setup/dom.ts, apps/web/tests/mounts.test.tsx, apps/server/tests, tests/changes.test.ts.
   change: |-
     - A noEmit config with rootDir "." in the typecheck scripts; fix what it reports. The build configs stay.
     - One support file for sign-in and drawing() in apps/server/tests; every assertion stays.
-    - Delete the two repeats named above. Both dom.ts files call installDomShims() from basalt-ui/testing right after GlobalRegistrator.register() and lose their own ResizeObserver and matchMedia shims, which happy-dom has; the document.fonts shim goes too when make check passes without it. apps/web/tests/unregister-dom.test.tsx stays green.
+    - Delete the repeats named above, by test name, never by line. Both dom.ts files call installDomShims() from basalt-ui/testing right after GlobalRegistrator.register() and lose their own ResizeObserver and matchMedia shims, which happy-dom has; the document.fonts shim goes too when make check passes without it. apps/web/tests/unregister-dom.test.tsx stays green.
     - Await the import in files.test and assert the error toast; canvas.test undoes its global transform.
     - changes.test refuses an unknown project or kind.
   acceptance: |-
