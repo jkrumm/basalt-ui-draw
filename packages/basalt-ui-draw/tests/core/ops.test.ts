@@ -1026,4 +1026,17 @@ describe('a patch is judged by its end', () => {
     expect(small['text']).toBe('alpha beta gamma')
     expect(find(resent, 'T')).toEqual(find(fixed, 'T'))
   })
+
+  test('a text without an original keeps its words over two new widths', () => {
+    const doc = run(empty(), [
+      { op: 'add', type: 'text', id: 'T', x: 0, y: 0, text: 'alpha beta gamma' },
+    ])
+    const bare = structuredClone(doc)
+    for (const element of bare.elements) delete element['originalText']
+
+    const narrow = run(bare, [{ op: 'update', id: 'T', set: { autoResize: false, width: 120 } }])
+    const wide = find(run(narrow, [{ op: 'update', id: 'T', set: { width: 400 } }]), 'T')
+
+    expect(wide['text']).toBe('alpha beta gamma')
+  })
 })

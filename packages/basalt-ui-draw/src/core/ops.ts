@@ -1178,10 +1178,11 @@ function applyUpdate(run: Run, op: UpdateOp): void {
     )
   const retextLabel = newText || rewrap
   if (retextLabel) {
-    if (newText) fields['originalText'] ??= fields['text']
-    const source = newText
+    // Stored before the lines break, so a text that carried no original keeps its words.
+    fields['originalText'] ??= newText
       ? fields['text']
-      : (fields['originalText'] ?? element['originalText'] ?? element['text'])
+      : (element['originalText'] ?? element['text'])
+    const source = newText ? fields['text'] : fields['originalText']
     const sized = retextFields(next, String(source))
     fields['text'] = sized['text']
     fields['width'] ??= sized['width']
