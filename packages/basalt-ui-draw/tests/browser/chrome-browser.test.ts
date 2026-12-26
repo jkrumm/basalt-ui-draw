@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import type { Page } from 'playwright-core'
 import { drawPalette } from '../../src/react/theme/palette.js'
-import { WAIT_MS } from '../setup/budget'
 import { buildCanvasHost, serveHost } from './canvas-host.js'
 import type { CanvasElement, Host } from './canvas-host.js'
 

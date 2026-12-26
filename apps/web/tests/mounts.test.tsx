@@ -166,7 +166,6 @@ afterAll(async () => {
 
 const { DrawProvider } = await import('basalt-ui-draw/react')
 const { DrawPage } = await import('../src/components/draw-page')
-const { TrashPage } = await import('../src/components/trash-page')
 const { HomePage } = await import('../src/components/home-page')
 const { browserDetails } = await import('../src/lib/details')
 const { saveAsNew } = await import('../src/lib/new-drawing')
