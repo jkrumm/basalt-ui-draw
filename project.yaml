@@ -19,8 +19,9 @@ ship:
 ciWorkflow: check.yml
 # No `ci: true`: a push deploys while check.yml still runs, so the lead runs the full gate before the push.
 checks: { fast: make check-fast, full: make check }
-# Both slot their own parts (Makefile `slot`). `carry` is the package's dist, built on this host before the step.
+# Each slots itself (Makefile `slot`). `build` writes the package's dist and `returns` brings it back; the other two `carry` it.
 steps:
+  build: { make: dist, remote: true, returns: [packages/basalt-ui-draw/dist] }
   light: { make: light, needs: [git], remote: true, carry: [packages/basalt-ui-draw/dist] }
   browsers:
     {

@@ -1,4 +1,4 @@
-.PHONY: help install browser typegen check check-fast check-unwrapped check-cheap light browsers build image release release-dry deploy verify version
+.PHONY: help install browser typegen check check-fast check-unwrapped check-cheap light browsers build image release release-dry deploy verify version dist
 .DEFAULT_GOAL := help
 
 help: ## Show targets
@@ -13,16 +13,20 @@ browser: ## Install Playwright's headless shell for the installed playwright-cor
 	cd packages/basalt-ui-draw && bun -e "import { chromium } from 'playwright-core'; await (await chromium.launch()).close()"
 
 # Each heavy part runs in its own host test slot when `factory` is installed (CI has none and runs the bare command), so run
-# these targets bare: a slot run around them would swallow their step names. `light` and `browsers` are declared in
-# project.yaml `steps`, so the factory may run them on a step host, which returns an exit code and no file. `build` writes the
-# package's dist that both steps read (their `carry`), so it is declared nowhere and stays on this host.
+# these targets bare: a slot run around them would swallow their step names. All three are declared in project.yaml `steps`,
+# so the factory may run them on a step host. `build` runs `dist`, the package's dist that the other two read (their
+# `carry`); a step host sends back only what the step `returns`.
 has_factory := $(shell command -v factory 2>/dev/null)
 slot = $(if $(has_factory),factory slot run --name "basalt-ui-draw $(1)" --,)
 
 typegen: install browser build ## Install from the lockfile, install the browser and emit the gitignored artifacts typecheck needs: the package's dist and .d.ts
 
 build: ## Build the package's dist and .d.ts. Needs make install first
-	$(call slot,build) bun run build
+	$(call slot,build) make --no-print-directory dist
+
+# The `build` step itself. `make` by name, never $(MAKE), as for the two steps below.
+dist:
+	bun run build
 
 # With slots the two steps run one after the other. Without factory they run side by side in one job, as release.yml needs that
 # job's run; each step's output is printed whole when it ends, where make can (4.0 or later).
