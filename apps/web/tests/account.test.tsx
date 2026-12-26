@@ -68,7 +68,9 @@ const ui = () => within(document.body)
 async function openRevoke(row: string): Promise<void> {
   const cells = await waitFor(() => ui().getByRole('row', { name: new RegExp(row) }))
   await act(async () => {
-    fireEvent.click(within(cells).getByRole('button', { name: 'Row actions' }))
+    fireEvent.click(
+      within(cells).getByRole('button', { name: new RegExp(`^Actions for .*${row}`) }),
+    )
   })
   await act(async () => {
     fireEvent.click(await waitFor(() => ui().getByRole('menuitem', { name: 'Revoke' })))
