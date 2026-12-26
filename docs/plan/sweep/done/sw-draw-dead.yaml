@@ -1,7 +1,9 @@
 title: "One owner for sign-in state, health routes and account deletion"
 kind: chore
 prio: 0
-after: [sw-ship-draw-held-name, sw-draw-share-server, sw-draw-web-start, sw-draw-tests]
+after: [ sw-ship-draw-held-name, sw-draw-share-server, sw-draw-web-start, sw-draw-tests ]
+issue: 11808
+outcome: done
 facts:
   why: |-
     draw-page asks /api/me whether someone is signed in although the session query settled it (apps/web/src/components/draw-page.tsx:57, src/queries/share.ts:28); after a slow config the two disagree. health.ts copies basalt-server's healthRoutes (apps/server/src/http/health.ts:6). The account purger registry is a global list with one registrar (apps/server/src/account/purge.ts:7). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
