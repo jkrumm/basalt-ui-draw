@@ -1,7 +1,9 @@
 title: "Test files are typechecked, and tests that repeat or cannot fail go"
 kind: chore
 prio: 0
-after: [sw-draw-gate, sw-draw-keep-edits, sw-draw-node-store]
+after: [ sw-draw-gate, sw-draw-keep-edits, sw-draw-node-store ]
+issue: 11485
+outcome: done
 facts:
   why: |-
     No tsconfig covers the package's tests, scripts or tests/ (packages/basalt-ui-draw/tsconfig.json:15), so two browser tests declare the same window field with different types. Four server test files copy the sign-in setup (apps/server/tests/auth.server.test.ts:108). Cannot fail: files.test.tsx:106 (checked before the import ends), provider.test.tsx:224. Repeats: in chrome-browser.test.ts 'find on canvas opens the editor search in the sidebar' (covered by library-browser.test.ts 'the canvas search opens in the same sidebar') and 'the look item switches the stored look' (covered by 'switching the look keeps the page background the user chose', which stays), the /trash block of apps/web/tests/mounts.test.tsx:424 (covered by trash.test.tsx:49). Read at e860c14, each claim judged by a second reader; re-check each line before acting.
