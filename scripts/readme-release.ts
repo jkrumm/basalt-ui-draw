@@ -1,6 +1,6 @@
 /**
  * The README's docker line names the newest release. `stampReadme` rewrites the version of the image in a README;
- * the release step (scripts/release.sh) commits it to master once npm serves the version, and scripts/release-pack.sh
+ * the release step (scripts/publish-readme.sh) commits it to master once npm serves the version, and scripts/release-pack.sh
  * stamps the copy that goes into the tarball.
  *
  * usage: bun scripts/readme-release.ts <x.y.z> [README path]   (default: README.md of the repo)

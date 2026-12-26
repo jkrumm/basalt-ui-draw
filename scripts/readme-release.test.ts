@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { stampReadme } from './readme-release'
@@ -24,11 +24,13 @@ describe('stampReadme', () => {
   })
 })
 
-describe('publish_readme', () => {
+describe('publish-readme.sh', () => {
   const dirs: string[] = []
   afterEach(() => {
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
+
+  const script = resolve(import.meta.dir, 'publish-readme.sh')
 
   const sh = (cwd: string, script: string) => {
     const done = Bun.spawnSync(['bash', '-c', script], { cwd, env: process.env, stderr: 'pipe' })
@@ -48,15 +50,10 @@ describe('publish_readme', () => {
     )
     writeFileSync(join(clone, 'README.md'), README)
     sh(clone, 'git add . && git commit -qm init && git push -q origin HEAD:master')
-    cpSync(resolve(import.meta.dir, 'readme-release.ts'), join(clone, 'readme-release.ts'))
     return { origin, clone }
   }
 
-  const publish = (clone: string, version: string) =>
-    sh(
-      clone,
-      `source ${resolve(import.meta.dir, 'release.sh')}; SCRIPT_DIR=${clone}; publish_readme ${version}`,
-    )
+  const publish = (clone: string, version: string) => sh(clone, `bash ${script} ${version}`)
 
   test('fails when the README names no image, and pushes nothing', () => {
     const { origin, clone } = setup()

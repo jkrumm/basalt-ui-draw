@@ -49,7 +49,7 @@ needs `status` ok, the version to be an ancestor of `origin/master` with no serv
 
 The npm package ships by `make release PKG=basalt-ui-draw`, never by a merge: [docs/release.md](docs/release.md). Nobody
 dispatches `release.yml` or `publish.yml` by hand. A user-visible change of the package adds a changie fragment
-(`bunx changie new --projects basalt-ui-draw`). The first release is 0.1.0; while the major is 0 a breaking commit
+(`bunx changie new --projects basalt-ui-draw`). While the major is 0 a breaking commit
 bumps the minor.
 
 ## Gotchas

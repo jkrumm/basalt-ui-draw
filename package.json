@@ -28,7 +28,7 @@
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.4",
-    "basalt-config": "^2.0.0",
+    "basalt-config": "2.1.0",
     "basalt-ui": "3.60.0",
     "changie": "1.27.0",
     "happy-dom": "21.0.4",

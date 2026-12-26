@@ -11,7 +11,7 @@
         "@testing-library/dom": "10.4.2",
         "@testing-library/react": "16.3.3",
         "@types/react": "19.3.4",
-        "basalt-config": "^2.0.0",
+        "basalt-config": "2.1.0",
         "basalt-ui": "3.60.0",
         "changie": "1.27.0",
         "happy-dom": "21.0.4",
@@ -51,7 +51,7 @@
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
-        "basalt-config": "2.0.0",
+        "basalt-config": "2.1.0",
         "drizzle-kit": "0.31.11",
         "typescript": "7.0.2",
       },
@@ -80,7 +80,7 @@
         "@types/react-dom": "19.3.0",
         "@types/scheduler": "^0.28.0",
         "@vitejs/plugin-react": "6.3.1",
-        "basalt-config": "2.0.0",
+        "basalt-config": "2.1.0",
         "postcss-html": "2.0.1",
         "scheduler": "^0.28.0",
         "stylelint": "18.2.0",
@@ -120,7 +120,7 @@
         "@tailwindcss/vite": "4.3.5",
         "@types/bun": "1.5.0",
         "@vitejs/plugin-react": "6.3.1",
-        "basalt-config": "2.0.0",
+        "basalt-config": "2.1.0",
         "elysia": "2.0.0-rc.5",
         "fake-indexeddb": "6.2.9",
         "lucide-react": "1.93.0",
@@ -1059,7 +1059,7 @@
 
     "bail": ["bail@2.0.2", "", {}, "sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw=="],
 
-    "basalt-config": ["basalt-config@2.0.0", "", {}, "sha512-N38tctUe8uonH4QBYR/13v/g5rij1QIHLHl2M9rYD7zupdeb2WC83OxncjO/WsR7/krV7a6iwmTDW7lZpMYwkA=="],
+    "basalt-config": ["basalt-config@2.1.0", "", { "bin": { "basalt-release": "src/release/cli.ts", "basalt-public-scan": "src/public-scan.ts" } }, "sha512-PsqrmC7SB9YME6KoSxBSEPnxfOZKDGO9XRUpWZ3cSXUM1aooYS35urFh0qmcJ4zwaQJ05pBQqN8W4fVlkOVpfA=="],
 
     "basalt-server": ["basalt-server@4.5.0", "", { "dependencies": { "@opentelemetry/api": "1.10.0" }, "peerDependencies": { "@effect/opentelemetry": "4.2.0", "@effect/sql-pg": "4.2.0", "@elysia/openapi": "2.0.0-rc.1", "@opentelemetry/context-async-hooks": "3.1.2", "@opentelemetry/core": "3.1.2", "@opentelemetry/exporter-logs-otlp-proto": "0.302.0", "@opentelemetry/exporter-metrics-otlp-proto": "0.302.0", "@opentelemetry/exporter-trace-otlp-proto": "0.302.0", "@opentelemetry/resources": "3.1.2", "@opentelemetry/sdk-logs": "3.1.2", "@opentelemetry/sdk-metrics": "3.1.2", "@opentelemetry/sdk-trace": "3.1.2", "basalt-config": "^2.0.0", "drizzle-orm": "1.0.0-rc.6", "effect": "4.2.0", "elysia": "2.0.0-rc.5", "typebox": "1.4.7" }, "optionalPeers": ["@effect/opentelemetry", "@effect/sql-pg", "@elysia/openapi", "@opentelemetry/context-async-hooks", "@opentelemetry/core", "@opentelemetry/exporter-logs-otlp-proto", "@opentelemetry/exporter-metrics-otlp-proto", "@opentelemetry/exporter-trace-otlp-proto", "@opentelemetry/resources", "@opentelemetry/sdk-logs", "@opentelemetry/sdk-metrics", "@opentelemetry/sdk-trace", "drizzle-orm", "effect", "elysia", "typebox"], "bin": { "basalt-server": "src/cli.ts" } }, "sha512-leH8L1PJd7fjMVcE7ycM1Z//KzTrVXQhH6j+XX6qbWl5c1CbeeGV42yt8oKT3/dvjKTSshRgCfKGIjqQiA2Niw=="],
 

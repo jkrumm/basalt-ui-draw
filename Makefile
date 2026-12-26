@@ -79,8 +79,9 @@ verify: ## Check the live app: / and a deep link answer, the web commit is curre
 	@bash scripts/verify-web.sh "$(SITE)"
 
 # PKG has no default: a release names its package (docs/release.md).
-release-dry: ## Preview the next release of PKG=<package> from origin/master; changes nothing
-	@bash scripts/release.sh dry "$(PKG)"
+# The release tool is basalt-config's basalt-release; it installs nothing, so the frozen install comes first.
+release-dry: install ## Preview the next release of PKG=<package> from origin/master; changes nothing
+	@bun run basalt-release dry "$(PKG)"
 
-release: ## Release PKG=<package>: preview, confirm the version, publish from CI, wait for npm
-	@bash scripts/release.sh release "$(PKG)"
+release: install ## Release PKG=<package>: preview, confirm the version, publish from CI, wait for npm
+	@bun run basalt-release release "$(PKG)" --after-publish "bash scripts/publish-readme.sh"

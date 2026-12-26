@@ -13,19 +13,19 @@ version, the commits that ask for it and the notes. It changes no file.
 `npm` and `jq`, and a finished green `check` run on the head of master; without one it refuses before it dispatches
 the release. Publishing an existing tag again (below) needs none.
 
-The codes are those of `scripts/release.sh`; `make` shows a failing recipe as `Error N` and exits 2 itself.
+Both targets run basalt-config's `basalt-release`, after a frozen install. The codes are its own; `make` shows a failing recipe as `Error N` and exits 2 itself.
 
 | Exit | Meaning |
 |-|-|
 | 0 | npm serves the version, or nothing is due |
 | 1 | refused or failed; the line above says why |
-| 2 | no `PKG` |
+| 2 | no `PKG` or an unknown flag |
 | 3 | published, and npm still serves the previous version: wait, do not release again |
 
 ## Version
 
-From the conventional commits that touch `packages/<dir>` (test files aside) since the package's last tag: `!` or
-`BREAKING CHANGE:` is a major, `feat` a minor, `fix`, `perf` and a revert a patch. The first release is 0.1.0, and while the
+From the conventional commits that touch `packages/<dir>` (test files and its `test/` and `tests/` aside) since the package's last tag: `!` or
+`BREAKING CHANGE:` is a major, `feat` a minor, `fix`, `perf`, a revert and a moved `toolPins` entry a patch. While the
 major is 0 a breaking commit bumps the minor. The tree holds `0.0.0`: the tag is the version, written into the manifest by `scripts/release-pack.sh`.
 
 ## Notes
@@ -42,9 +42,9 @@ A lead without one, and a release without a lead, keep the bare heading and the 
 ## README
 
 The README's docker line runs the released version. Once the publish run has succeeded (npm serves the version, or is still propagating it: exit 3), `make release`
-commits `docs: the README runs <version>` to master (`scripts/readme-release.ts`, a push from your machine, so `check`
+commits `docs: the README runs <version>` to master (`scripts/publish-readme.sh`, a push from your machine, so `check`
 runs on it), and `release-pack.sh` stamps the README copy that goes into the tarball. If the push fails, `make release` says so:
-run `bun scripts/readme-release.ts <version>` and commit it.
+run `bash scripts/publish-readme.sh <version>` again.
 
 ## Container image
 
