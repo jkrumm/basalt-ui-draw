@@ -6,6 +6,36 @@ import { launchChrome } from './chrome.js'
 
 const PACKAGE_DIR = resolve(import.meta.dir, '../..')
 
+export interface CanvasElement {
+  id: string
+  type: string
+  isDeleted: boolean
+  strokeColor: string
+  roughness: number
+  strokeWidth: number
+  version: number
+  versionNonce: number
+}
+
+/** What fixtures/canvas-host puts on the window: one declaration for every file that reads it. */
+interface CanvasApi {
+  getSceneElements(): CanvasElement[]
+  getAppState(): {
+    activeTool: { type: string }
+    isLoading: boolean
+    gridModeEnabled: boolean
+    gridSize: number
+    objectsSnapModeEnabled: boolean
+  }
+  updateScene(scene: unknown): void
+}
+declare global {
+  interface Window {
+    canvasApi: CanvasApi
+    hostItemRan?: boolean
+  }
+}
+
 export interface Host {
   /** The folder the build wrote and the server serves. */
   outDir: string

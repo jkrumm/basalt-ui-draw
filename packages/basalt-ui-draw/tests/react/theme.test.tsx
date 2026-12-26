@@ -171,7 +171,9 @@ describe('the default page', () => {
     expect(shown('#FFFFFF')).toBe('transparent')
     expect(shown('#fff5e6')).toBe('#fff5e6')
     // a new drawing has no data at all; a deferred source is not read
-    expect(displayData(undefined)).toEqual({ appState: { viewBackgroundColor: 'transparent' } })
+    expect(displayData<object | undefined>(undefined)).toEqual({
+      appState: { viewBackgroundColor: 'transparent' },
+    })
     // a deferred source resolves to the mapped data
     const page = (data: unknown) => (data as { appState: { viewBackgroundColor: string } }).appState
     expect(
@@ -263,8 +265,8 @@ describe('the default page', () => {
 describe('the constants of a look', () => {
   test("are the installed editor's font ids, and the palette's stroke", async () => {
     const { FONT_FAMILY } = await import('@excalidraw/excalidraw')
-    expect(LOOKS.clean.fontFamily).toBe(FONT_FAMILY.Nunito)
-    expect(LOOKS['hand-drawn'].fontFamily).toBe(FONT_FAMILY.Excalifont)
+    expect<number>(LOOKS.clean.fontFamily).toBe(FONT_FAMILY.Nunito)
+    expect<number>(LOOKS['hand-drawn'].fontFamily).toBe(FONT_FAMILY.Excalifont)
     expect(CLEAN_STROKE).toBe(BP.black)
     expect(DEFAULT_STYLE.strokeColor).toBe('#1e1e1e')
   })

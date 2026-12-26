@@ -7,7 +7,6 @@ import { createHealth } from 'basalt-server/lifecycle'
 import { startTestDatabase } from 'basalt-server/test'
 import type { TestDatabase } from 'basalt-server/test'
 import type { DrawingFile } from 'basalt-ui-draw/core'
-import { makeSignature } from 'better-auth/crypto'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
 import { accountPurgers } from '../src/account/index.ts'
@@ -24,10 +23,7 @@ import { createServerPreviews } from '../src/store/previews.ts'
 import { usage } from '../src/store/quota.ts'
 import { createServerWorkspace } from '../src/store/server-workspace.ts'
 import { createTokenService } from '../src/tokens/service.ts'
-
-const ORIGIN = 'https://draw.example.com'
-const SECRET = 'test-secret-of-enough-length-0123456789'
-const FROM_GITHUB = { method: 'oauth', oauth: { providerId: 'github' } } as const
+import { ORIGIN, SECRET, signIn } from './support.ts'
 
 const variables = {
   DRAW_MODE: 'hosted',
@@ -110,20 +106,8 @@ const call = (path: string, init: Init = {}) =>
   hostedApp().handle(new Request(`${ORIGIN}${path}`, init))
 
 async function signedIn(login: string) {
-  const context = await auth.$context
-  const user = await context.internalAdapter.createUser(
-    { name: login, email: `${login}@example.com`, githubLogin: login },
-    FROM_GITHUB,
-  )
-  await context.internalAdapter.createAccount({
-    userId: user.id,
-    providerId: 'github',
-    accountId: `github-${login}`,
-  })
-  const session = await context.internalAdapter.createSession(user.id)
-  const value = `${session.token}.${await makeSignature(session.token, SECRET)}`
-  const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(value)}`
-  return { id: user.id, headers: { cookie, origin: ORIGIN } }
+  const { id, cookie } = await signIn(auth, login)
+  return { id, headers: { cookie, origin: ORIGIN } }
 }
 
 const TABLES = ['user', 'session', 'account', 'drawing', 'revision', 'access_token', 'share']

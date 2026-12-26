@@ -7,7 +7,6 @@ import { startTestDatabase } from 'basalt-server/test'
 import type { TestDatabase } from 'basalt-server/test'
 import { createMemoryWorkspace } from 'basalt-ui-draw/core'
 import type { Workspace } from 'basalt-ui-draw/core'
-import { makeSignature } from 'better-auth/crypto'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { eq, sql } from 'drizzle-orm'
 import { createAllowlist, createAuth } from '../src/auth/service.ts'
@@ -20,10 +19,7 @@ import type { ShareService } from '../src/share/service.ts'
 import { usage } from '../src/store/quota.ts'
 import { createTokenService, purgeAccount } from '../src/tokens/service.ts'
 import type { TokenService } from '../src/tokens/service.ts'
-
-const ORIGIN = 'https://draw.example.com'
-const SECRET = 'test-secret-of-enough-length-0123456789'
-const FROM_GITHUB = { method: 'oauth', oauth: { providerId: 'github' } } as const
+import { ORIGIN, SECRET, signIn } from './support.ts'
 
 let database: TestDatabase
 let store: Database
@@ -82,17 +78,7 @@ type Init = { method?: string; headers?: Record<string, string>; body?: string }
 
 const call = (path: string, init: Init = {}) => app.handle(new Request(`${ORIGIN}${path}`, init))
 
-async function signedIn(login: string) {
-  const context = await auth.$context
-  const user = await context.internalAdapter.createUser(
-    { name: login, email: `${login}@example.com`, githubLogin: login },
-    FROM_GITHUB,
-  )
-  const session = await context.internalAdapter.createSession(user.id)
-  const value = `${session.token}.${await makeSignature(session.token, SECRET)}`
-  const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(value)}`
-  return { id: user.id, cookie }
-}
+const signedIn = (login: string) => signIn(auth, login)
 
 const create = (cookie: string, body: unknown, headers: Record<string, string> = {}) =>
   call('/api/account/tokens', {

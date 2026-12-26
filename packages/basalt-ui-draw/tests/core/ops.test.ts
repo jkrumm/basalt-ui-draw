@@ -284,7 +284,7 @@ describe('connect', () => {
     ])
     const arrow = find(doc, 'AR')
     expect(arrow).toMatchObject({ x: 260.25, y: 140, width: 0.5, height: 0 })
-    expect(arrow.points).toEqual([
+    expect(arrow['points']).toEqual([
       [0, 0],
       [0.5, 0],
     ])
@@ -302,7 +302,7 @@ describe('connect', () => {
     ])
     const arrow = find(doc, 'AR')
     expect(arrow).toMatchObject({ x: 192.5, y: 140, width: 25, height: 0 })
-    expect(arrow.points).toEqual([
+    expect(arrow['points']).toEqual([
       [0, 0],
       [25, 0],
     ])
@@ -650,7 +650,7 @@ describe('applyOps', () => {
       const old = find(before, id)
       expect(now.version).toBe(old.version + 1)
       expect(now.versionNonce).not.toBe(old.versionNonce)
-      expect(now.updated).toBe(1_800_000_000_000)
+      expect(now['updated']).toBe(1_800_000_000_000)
     }
   })
 

@@ -18,21 +18,6 @@ afterAll(async () => {
   await host?.close()
 }, 30_000)
 
-interface CanvasApi {
-  getSceneElements(): { id: string; isDeleted: boolean }[]
-  getAppState(): {
-    isLoading: boolean
-    gridModeEnabled: boolean
-    gridSize: number
-    objectsSnapModeEnabled: boolean
-  }
-}
-declare global {
-  interface Window {
-    canvasApi: CanvasApi
-  }
-}
-
 const shot = async (page: Page, name: string): Promise<void> => {
   const dir = process.env['DRAW_SHOTS']
   if (dir !== undefined) await page.screenshot({ path: join(dir, `${name}.png`) })

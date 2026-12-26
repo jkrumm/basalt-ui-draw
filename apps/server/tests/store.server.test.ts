@@ -24,6 +24,7 @@ import {
 } from '../src/store/quota.ts'
 import { HISTORY_KEPT, createServerWorkspace } from '../src/store/server-workspace.ts'
 import { sweep } from '../src/store/sweep.ts'
+import { drawing } from './support.ts'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -64,27 +65,6 @@ function account(accountId: string = randomUUID()) {
     },
     sweep: () => sweep({ db: store.db, objects, clock }),
     keys: async (prefix = '') => (await objects.list(prefix)).map((object) => object.key),
-  }
-}
-
-function drawing(text: string): DrawingFile {
-  return {
-    type: 'excalidraw',
-    version: 2,
-    elements: [
-      {
-        id: 'a',
-        type: 'text',
-        x: 0,
-        y: 0,
-        width: 10,
-        height: 10,
-        version: 1,
-        versionNonce: text.length,
-        isDeleted: false,
-        text,
-      },
-    ],
   }
 }
 

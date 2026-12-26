@@ -40,6 +40,7 @@ const appState = (selected: string[]) =>
     currentItemStrokeWidthKey: 'bold',
     currentItemStrokeStyle: 'dashed',
     currentItemRoughness: 1,
+    viewModeEnabled: false,
     currentItemOpacity: 50,
   }) as Parameters<typeof readChromeState>[1]
 
@@ -74,6 +75,7 @@ describe('readChromeState', () => {
     expect(readChromeState([element('a')], appState([]))).toEqual({
       tool: 'selection',
       selected: 0,
+      viewMode: false,
       strokeColor: '#222222',
       backgroundColor: 'transparent',
       strokeWidth: 4,

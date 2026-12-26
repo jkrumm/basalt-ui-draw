@@ -181,7 +181,7 @@ const reconcile = (
 
 /** A 1 x 1 PNG of one RGBA pixel: what the fake engine draws, so a test can read a pixel back. */
 function pngOf(pixel: readonly [number, number, number, number]): Blob {
-  const chunk = (type: string, data: Uint8Array): Uint8Array => {
+  const chunk = (type: string, data: Uint8Array): Uint8Array<ArrayBuffer> => {
     const body = new Uint8Array(4 + data.length)
     body.set(new TextEncoder().encode(type))
     body.set(data, 4)

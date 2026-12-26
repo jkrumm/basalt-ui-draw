@@ -5,7 +5,6 @@
 import { createHealth } from 'basalt-server/lifecycle'
 import { startTestDatabase } from 'basalt-server/test'
 import type { TestDatabase } from 'basalt-server/test'
-import { makeSignature } from 'better-auth/crypto'
 import { getAuthTables } from 'better-auth/db'
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { getTableColumns, sql } from 'drizzle-orm'
@@ -18,11 +17,8 @@ import { createHostedApp } from '../src/http/app.ts'
 import type { ShareService } from '../src/share/service.ts'
 import { usage } from '../src/store/quota.ts'
 import { createTokenService } from '../src/tokens/service.ts'
+import { FROM_GITHUB, ORIGIN, SECRET, signIn } from './support.ts'
 
-const ORIGIN = 'https://draw.example.com'
-const SECRET = 'test-secret-of-enough-length-0123456789'
-/** What `createUser` is told about where a user comes from; only a `validateUserInfo` option would read it. */
-const FROM_GITHUB = { method: 'oauth', oauth: { providerId: 'github' } } as const
 const LISTED = ['Listed', 'renamed', 'purged', 'kept', 'removed', 'delete-early']
 
 let database: TestDatabase
@@ -104,23 +100,7 @@ async function rowsOf(id: string) {
   return { ...rows[0] }
 }
 
-/** A user with a GitHub account and a session, made through Better Auth's own adapter, and its cookie. */
-async function signedIn(login: string) {
-  const context = await auth.$context
-  const user = await context.internalAdapter.createUser(
-    { name: login, email: `${login}@example.com`, githubLogin: login },
-    FROM_GITHUB,
-  )
-  await context.internalAdapter.createAccount({
-    userId: user.id,
-    providerId: 'github',
-    accountId: `github-${login}`,
-  })
-  const session = await context.internalAdapter.createSession(user.id)
-  const value = `${session.token}.${await makeSignature(session.token, SECRET)}`
-  const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(value)}`
-  return { id: user.id, token: session.token, cookie }
-}
+const signedIn = (login: string) => signIn(auth, login)
 
 /** GitHub's answers for one profile, then the callback the browser comes back to. */
 async function signInWithGitHub(profile: { id: number; login: string; email: string | null }) {

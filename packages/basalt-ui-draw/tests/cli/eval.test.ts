@@ -17,7 +17,7 @@ const tasks = JSON.parse(readFileSync(join(PACKAGE, 'docs/eval/tasks.json'), 'ut
 
 function run(...args: string[]): { exit: number; lines: string[] } {
   const child = Bun.spawnSync([process.execPath, SCRIPT, ...args])
-  return { exit: child.exitCode, lines: child.stdout.toString().trim().split('\n') }
+  return { exit: child.exitCode ?? -1, lines: child.stdout.toString().trim().split('\n') }
 }
 
 describe('the drawing eval', () => {

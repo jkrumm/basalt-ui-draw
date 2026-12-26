@@ -7,7 +7,6 @@ import { startTestDatabase } from 'basalt-server/test'
 import type { TestDatabase } from 'basalt-server/test'
 import { parseDrawing } from 'basalt-ui-draw/core'
 import type { DrawingFile } from 'basalt-ui-draw/core'
-import { makeSignature } from 'better-auth/crypto'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
 import { purgeAccount, registerPurger } from '../src/account/purge.ts'
@@ -24,10 +23,8 @@ import { createFakeObjectStore } from '../src/store/object-store.ts'
 import { usage } from '../src/store/quota.ts'
 import { createServerWorkspace } from '../src/store/server-workspace.ts'
 import { createTokenService } from '../src/tokens/service.ts'
+import { ORIGIN, SECRET, drawing, signIn } from './support.ts'
 
-const ORIGIN = 'https://draw.example.com'
-const SECRET = 'test-secret-of-enough-length-0123456789'
-const FROM_GITHUB = { method: 'oauth', oauth: { providerId: 'github' } } as const
 const HOUR = 3_600_000
 
 let database: TestDatabase
@@ -84,40 +81,11 @@ type Init = { method?: string; headers?: Record<string, string>; body?: string }
 const call = (path: string, init: Init = {}) => app.handle(new Request(`${ORIGIN}${path}`, init))
 
 async function signedIn(login: string) {
-  const context = await auth.$context
-  const user = await context.internalAdapter.createUser(
-    { name: login, email: `${login}@example.com`, githubLogin: login },
-    FROM_GITHUB,
-  )
-  const session = await context.internalAdapter.createSession(user.id)
-  const value = `${session.token}.${await makeSignature(session.token, SECRET)}`
-  const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(value)}`
-  const headers = { cookie, origin: ORIGIN }
-  return { id: user.id, headers, workspace: workspaceOf(user.id) }
+  const { id, cookie } = await signIn(auth, login)
+  return { id, headers: { cookie, origin: ORIGIN }, workspace: workspaceOf(id) }
 }
 
 type Account = Awaited<ReturnType<typeof signedIn>>
-
-function drawing(text: string): DrawingFile {
-  return {
-    type: 'excalidraw',
-    version: 2,
-    elements: [
-      {
-        id: 'a',
-        type: 'text',
-        x: 0,
-        y: 0,
-        width: 10,
-        height: 10,
-        version: 1,
-        versionNonce: 1,
-        isDeleted: false,
-        text,
-      },
-    ],
-  }
-}
 
 async function saved(account: Account, path: string, text: string) {
   const current = await account.workspace.read(path).catch(() => null)

@@ -59,7 +59,7 @@ describe('NoteCard', () => {
     const host = fakeHost()
     const opened: unknown[] = []
     const realOpen = window.open
-    window.open = ((...args: unknown[]) => void opened.push(args)) as typeof window.open
+    window.open = ((...args: unknown[]) => void opened.push(args)) as unknown as typeof window.open
     try {
       render(<NoteCard noteId="hello" host={host} />)
       fireEvent.click(await ui().findByRole('button', { name: 'Greeting' }))

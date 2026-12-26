@@ -92,7 +92,7 @@ test('10 outside rename writes 100 ms apart report only written revs, the last o
   // A late event loop can let two writes land before one read: the watcher then reports only the later rev.
   // Every reported rev is a write, and the last write is always reported.
   expect(revs.filter((rev) => rev === null || !expected.includes(rev))).toEqual([])
-  expect(revs).toContain(expected[expected.length - 1])
+  expect(revs).toContain(expected[expected.length - 1]!)
 })
 
 test('the store reports its own save at once and a file event of it adds nothing', async () => {

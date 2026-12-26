@@ -2,6 +2,7 @@ import '../setup/dom'
 import { afterEach, describe, expect, mock, test } from 'bun:test'
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { ToastHost } from 'basalt-ui/page'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { useRef } from 'react'
@@ -99,9 +100,14 @@ describe('useDropImport', () => {
     expect(imported).toEqual([])
   })
 
-  test('a broken drawing is still claimed, so it cannot replace the open scene', () => {
+  test('a broken drawing is still claimed, so it cannot replace the open scene', async () => {
+    render(<ToastHost />)
     const { imported, seen } = host()
     expect(drop(new File(['not json'], 'broken.excalidraw'))).toBe(false)
+    const body = within(document.body)
+    expect(
+      (await body.findAllByText(/Could not import broken\.excalidraw/)).length,
+    ).toBeGreaterThan(0)
     expect(seen).toEqual([])
     expect(imported).toEqual([])
   })

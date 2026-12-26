@@ -71,15 +71,15 @@ describe('importObsidianMarkdown', () => {
   test('a text element with empty text takes its Text Elements entry', () => {
     const label = importOk(PLAIN).doc.elements.find((element) => element.id === 'label1')
 
-    expect(label?.text).toBe('Hello')
-    expect(label?.originalText).toBe('Hello')
+    expect(label?.['text']).toBe('Hello')
+    expect(label?.['originalText']).toBe('Hello')
   })
 
   test('an entry that spans lines takes all of them up to the line that ends in its id', () => {
     const text = PLAIN.replace('Hello ^label1', 'Hello\nthere ^label1')
     const label = importOk(text).doc.elements.find((element) => element.id === 'label1')
 
-    expect(label?.text).toBe('Hello\nthere')
+    expect(label?.['text']).toBe('Hello\nthere')
   })
 
   test('a drawing with an image in files gets no warning for it', () => {

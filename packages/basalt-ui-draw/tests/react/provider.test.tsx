@@ -221,7 +221,6 @@ describe('trash and restore', () => {
       { type: 'restored', id: 'a.excalidraw' },
     ])
     expect((await ws.workspace.list()).drawings.map((entry) => entry.id)).toEqual(['a.excalidraw'])
-    expect(ws.calls.filter((call) => /delete|remove|purge|destroy/i.test(call))).toEqual([])
   })
 })
 

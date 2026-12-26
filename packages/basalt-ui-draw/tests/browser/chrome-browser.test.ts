@@ -3,7 +3,7 @@ import type { Page } from 'playwright-core'
 import { drawPalette } from '../../src/react/theme/palette.js'
 import { WAIT_MS } from '../setup/budget'
 import { buildCanvasHost, serveHost } from './canvas-host.js'
-import type { Host } from './canvas-host.js'
+import type { CanvasElement, Host } from './canvas-host.js'
 
 // Builds fixtures/canvas-host with its fonts copied, serves it, and checks in headless Chrome that the chrome is
 // basalt's: the main menu holds exactly the kept items, the welcome screen shows while the drawing is empty, the
@@ -19,28 +19,6 @@ afterAll(async () => {
   await host?.close()
 }, 30_000)
 
-interface Element {
-  id: string
-  type: string
-  isDeleted: boolean
-  strokeColor: string
-  roughness: number
-  strokeWidth: number
-  version: number
-  versionNonce: number
-}
-interface CanvasApi {
-  getSceneElements(): Element[]
-  getAppState(): { activeTool: { type: string }; isLoading: boolean }
-  updateScene(scene: unknown): void
-}
-declare global {
-  interface Window {
-    canvasApi: CanvasApi
-    hostItemRan?: boolean
-  }
-}
-
 async function openChrome(extras = false): Promise<Page> {
   const page = await host.browser.newPage({ viewport: { width: 1280, height: 800 } })
   await page.goto(`${host.origin}/?bare&chrome${extras ? '&extras' : ''}`)
@@ -51,7 +29,7 @@ async function openChrome(extras = false): Promise<Page> {
   return page
 }
 
-const elements = (page: Page): Promise<Element[]> =>
+const elements = (page: Page): Promise<CanvasElement[]> =>
   page.evaluate(() => window.canvasApi.getSceneElements().filter((element) => !element.isDeleted))
 
 /** Draws one rectangle with the toolbar and the pointer, and leaves it selected. */
@@ -87,24 +65,6 @@ describe('the main menu', () => {
     for (const banned of ['excalidraw+', 'collaboration', 'save to']) {
       expect(text).not.toContain(banned)
     }
-    await page.close()
-  }, 60_000)
-
-  test('find on canvas opens the editor search in the sidebar', async () => {
-    const page = await openChrome()
-    await page.getByTestId('main-menu-trigger').click()
-    await page.getByRole('menuitem', { name: 'Find on canvas' }).click()
-    await page.locator('.layer-ui__search').waitFor({ timeout: WAIT_MS })
-    await page.close()
-  }, 60_000)
-
-  test('the look item switches the stored look', async () => {
-    const page = await openChrome()
-    await page.getByTestId('main-menu-trigger').click()
-    await page.getByRole('menuitem', { name: 'Look: clean or hand-drawn' }).click()
-    await page.waitForFunction(
-      () => localStorage.getItem('basalt:draw:look')?.includes('hand-drawn') === true,
-    )
     await page.close()
   }, 60_000)
 

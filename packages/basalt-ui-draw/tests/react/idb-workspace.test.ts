@@ -145,7 +145,7 @@ test('history keeps at most historyLimit snapshots and survives the trash', asyn
     rev = expectOk(await store.save('h.excalidraw', drawing(label), rev))
     revs.push(rev)
   }
-  const expected = [revs[3], revs[2], revs[1]]
+  const expected = [revs[3]!, revs[2]!, revs[1]!]
   expect((await store.history('h.excalidraw')).map((entry) => entry.rev)).toEqual(expected)
   await store.trash('h.excalidraw')
   await store.restore('h.excalidraw')

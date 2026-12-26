@@ -117,7 +117,7 @@ describe('restyle clean', () => {
   })
 
   test('the editor stroke becomes basalt black, every other colour stays', () => {
-    expect(byId(doc, 'box').strokeColor).toBe(CLEAN_STROKE)
+    expect(byId(doc, 'box')['strokeColor']).toBe(CLEAN_STROKE)
     expect(byId(doc, 'arrow')['strokeColor']).toBe('#e03131')
     expect(byId(doc, 'code')['strokeColor']).toBe('#2f9e44')
     expect(byId(doc, 'box')['strokeWidth']).toBe(1)
@@ -173,7 +173,7 @@ describe('restyle hand-drawn', () => {
     expect(live(result.doc).filter((el) => el['roughness'] !== 1)).toEqual([])
     expect(byId(result.doc, 'label')['fontFamily']).toBe(LOOKS['hand-drawn'].fontFamily)
     expect(byId(result.doc, 'code')['fontFamily']).toBe(3)
-    expect(byId(result.doc, 'box').strokeColor).toBe(CLEAN_STROKE)
+    expect(byId(result.doc, 'box')['strokeColor']).toBe(CLEAN_STROKE)
   })
 
   test('a second run touches nothing', () => {

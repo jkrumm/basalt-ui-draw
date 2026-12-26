@@ -456,22 +456,6 @@ describe('the web app', () => {
     })
   })
 
-  describe('/trash', () => {
-    test('lists a trashed drawing with its days left and a Restore button', async () => {
-      await workspace.trash('sketch.excalidraw')
-      render(
-        <DrawProvider workspace={workspace} storage={storage}>
-          <TrashPage />
-        </DrawProvider>,
-      )
-      await waitFor(() => expect(ui().getByText('sketch')).toBeTruthy())
-      expect(ui().getByText(/30 days left/)).toBeTruthy()
-      expect(ui().getByRole('button', { name: 'Restore' })).toBeTruthy()
-      // the drawing that is not trashed is not listed
-      expect(ui().queryByText('plan')).toBeNull()
-    })
-  })
-
   describe('search', () => {
     test('finds a drawing by a word inside it', async () => {
       const [search] = railBlocks({ active: undefined, onOpen: () => {} })

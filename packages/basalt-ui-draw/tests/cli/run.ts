@@ -29,7 +29,11 @@ export function cli(
     env: { ...process.env, BASALT_UI_DRAW_ROOT: '', ...options.env },
     stdin: new TextEncoder().encode(options.stdin ?? ''),
   })
-  return { exit: child.exitCode, stdout: child.stdout.toString(), stderr: child.stderr.toString() }
+  return {
+    exit: child.exitCode ?? -1,
+    stdout: child.stdout.toString(),
+    stderr: child.stderr.toString(),
+  }
 }
 
 /** A fresh folder of drawings for each test of the file that calls this. */

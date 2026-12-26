@@ -72,7 +72,7 @@
   },
   "scripts": {
     "build": "tsup && tsc --emitDeclarationOnly --declarationMap && bun scripts/copy-assets.mjs && bun scripts/build-export-page.mjs",
-    "typecheck": "bun check --no-script && bun check --no-script -p tsconfig.core.json && bun check --no-script -p tsconfig.export.json",
+    "typecheck": "bun check --no-script && bun check --no-script -p tsconfig.core.json && bun check --no-script -p tsconfig.export.json && bun check --no-script -p tsconfig.tests.json",
     "test": "bun test",
     "verify": "publint && attw --pack ."
   },

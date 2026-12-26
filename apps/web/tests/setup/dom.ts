@@ -4,8 +4,7 @@
  * package's browser tests, which drive a real browser and break under happy-dom's replaced globals (`fetch`, `WebSocket`);
  * so the DOM lives for one file only. The package's own React tests register theirs on import.
  *
- * Trimmed from `packages/basalt-ui-draw/tests/setup/dom.ts`: happy-dom ships no `ResizeObserver`, `matchMedia` or
- * `document.fonts`, which basalt-ui's shell and Base UI touch on mount.
+ * Trimmed from `packages/basalt-ui-draw/tests/setup/dom.ts`.
  */
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { unstable_IdlePriority, unstable_scheduleCallback } from 'scheduler'
@@ -16,35 +15,11 @@ export function registerDom(): void {
   if (GlobalRegistrator.isRegistered) return
   GlobalRegistrator.register()
 
-  if (typeof window.ResizeObserver === 'undefined') {
-    class ResizeObserverShim {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-    }
-    window.ResizeObserver = ResizeObserverShim as unknown as typeof ResizeObserver
-  }
+  shimDom()
+}
 
-  if (typeof window.matchMedia === 'undefined') {
-    window.matchMedia = (query: string): MediaQueryList =>
-      ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList
-  }
-
-  if (typeof document.fonts === 'undefined') {
-    Object.defineProperty(document, 'fonts', {
-      configurable: true,
-      value: { addEventListener: () => {}, removeEventListener: () => {} },
-    })
-  }
+function shimDom(): void {
+  installDomShims()
 
   // happy-dom lays nothing out, so a windowed list (basalt-ui's `Tree`) measures 0 px and draws no row: give its
   // scroller a height, and only it.
@@ -60,7 +35,10 @@ export function registerDom(): void {
   }
 }
 
-registerDom()
+GlobalRegistrator.register()
+// after the registration: the module may read `window` when it is evaluated
+const { installDomShims } = await import('basalt-ui/testing')
+shimDom()
 
 const { cleanup, configure } = await import('@testing-library/react')
 
