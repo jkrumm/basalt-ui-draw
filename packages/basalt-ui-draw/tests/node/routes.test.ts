@@ -142,7 +142,6 @@ describe('drawings', () => {
     const { save, call } = setup()
     const revs: string[] = []
     for (const n of [0, 1, 2]) {
-      // oxlint-disable-next-line no-await-in-loop -- each save is based on the one before
       const response = await save('h.excalidraw', variant(n), revs.at(-1))
       revs.push(((await response.json()) as { rev: string }).rev)
     }
@@ -306,7 +305,6 @@ describe('/watch', () => {
           buffer = buffer.slice(end + 2)
           return frame
         }
-        // oxlint-disable-next-line no-await-in-loop -- one chunk after the other
         const { done, value } = await reader.read()
         if (done) throw new Error('the stream ended')
         buffer += decoder.decode(value, { stream: true })

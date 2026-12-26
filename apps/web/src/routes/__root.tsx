@@ -7,6 +7,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Outlet, createRootRouteWithContext, useNavigate, useParams } from '@tanstack/react-router'
 import { notify } from 'basalt-ui'
+import { ToastHost } from 'basalt-ui/page'
 import { AppShell, CommandPalette, defineCommands } from 'basalt-ui/shell'
 import type { Account } from 'basalt-ui/shell'
 import {
@@ -60,14 +61,9 @@ function RootLayout() {
   const details = local ? localDetails : undefined
   const previews = local ? localPreviews : undefined
   return (
-    <DrawProvider
-      workspace={workspace}
-      storage={storage}
-      details={details}
-      previews={previews}
-      toasts
-    >
+    <DrawProvider workspace={workspace} storage={storage} details={details} previews={previews}>
       <Shell user={user} />
+      <ToastHost />
     </DrawProvider>
   )
 }
