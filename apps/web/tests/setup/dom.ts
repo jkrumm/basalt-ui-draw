@@ -35,10 +35,12 @@ function shimDom(): void {
   }
 }
 
-GlobalRegistrator.register()
+// the package's React tests register on import and keep the DOM, so this file may find one
+const fresh = !GlobalRegistrator.isRegistered
+if (fresh) GlobalRegistrator.register()
 // after the registration: the module may read `window` when it is evaluated
 const { installDomShims } = await import('basalt-ui/testing')
-shimDom()
+if (fresh) shimDom()
 
 const { cleanup, configure } = await import('@testing-library/react')
 
