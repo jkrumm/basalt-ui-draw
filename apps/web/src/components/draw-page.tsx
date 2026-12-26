@@ -37,7 +37,7 @@ import { useQuery } from '@tanstack/react-query'
 import { History, Share2, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { saveAsNew } from '../lib/new-drawing'
-import { signedInQuery } from '../queries/share'
+import { sessionQuery } from '../queries/session'
 import { ShareDialog } from './ShareDialog'
 
 export interface DrawPageProps {
@@ -54,7 +54,7 @@ export function DrawPage({ id, onOpen }: DrawPageProps) {
   const [history, setHistory] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [save, setSave] = useState<SaveState>({ kind: 'closed' })
-  const signedIn = useQuery(signedInQuery).data === true
+  const signedIn = Boolean(useQuery(sessionQuery).data)
   const { trash } = useDrawActions()
   const { session } = useDraw()
   useEffect(() => recordOpened(id), [id])

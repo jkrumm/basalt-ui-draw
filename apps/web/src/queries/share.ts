@@ -14,38 +14,25 @@ export type Share = {
   updatedAt: string
 }
 
-const isJson = (response: Response) =>
-  response.headers.get('content-type')?.includes('application/json') === true
-
 /** The server's own words for a refusal, or the status. */
-export async function refusal(response: Response): Promise<Error> {
+async function refusal(response: Response): Promise<Error> {
   const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
   const detail =
     typeof body?.detail === 'string' ? body.detail : `The server answered ${response.status}.`
   return Object.assign(new Error(detail), { status: response.status })
 }
 
-/** Whether someone is signed in: only then is there anything to publish from. */
-export const signedInQuery = queryOptions({
-  queryKey: ['signed-in'],
-  // A dev server answers every unknown path with the page, hence the content type.
-  queryFn: async () => {
-    try {
-      const response = await fetch('/api/me')
-      return response.ok && isJson(response)
-    } catch {
-      return false
-    }
-  },
-  staleTime: 5 * 60_000,
-  retry: false,
-})
+/** A call that must succeed: any other answer throws the server's refusal. */
+export async function answer(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(path, init)
+  if (!response.ok) throw await refusal(response)
+  return response
+}
 
 export const sharesQuery = queryOptions({
   queryKey: ['shares'],
   queryFn: async (): Promise<Share[]> => {
-    const response = await fetch('/api/shares')
-    if (!response.ok) throw await refusal(response)
+    const response = await answer('/api/shares')
     return ((await response.json()) as { shares: Share[] }).shares
   },
   staleTime: 0,
@@ -68,20 +55,17 @@ export const snapshotQuery = (id: string) =>
   })
 
 export async function publish(drawingId: DrawingId): Promise<void> {
-  const response = await fetch(`/api/share?id=${encodeURIComponent(drawingId)}`, { method: 'POST' })
-  if (!response.ok) throw await refusal(response)
+  await answer(`/api/share?id=${encodeURIComponent(drawingId)}`, { method: 'POST' })
 }
 
 export async function stopSharing(shareId: string): Promise<void> {
-  const response = await fetch(`/api/shares/${encodeURIComponent(shareId)}`, { method: 'DELETE' })
-  if (!response.ok) throw await refusal(response)
+  await answer(`/api/shares/${encodeURIComponent(shareId)}`, { method: 'DELETE' })
 }
 
 export async function report(shareId: string, reason: string): Promise<void> {
-  const response = await fetch(`/api/s/${encodeURIComponent(shareId)}/report`, {
+  await answer(`/api/s/${encodeURIComponent(shareId)}/report`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ reason }),
   })
-  if (!response.ok) throw await refusal(response)
 }

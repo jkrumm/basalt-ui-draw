@@ -5,8 +5,7 @@
 import { problemResponse } from 'basalt-server/elysia'
 import type { Lifecycle } from 'basalt-server/lifecycle'
 import type { Log } from 'basalt-server/telemetry'
-import { accountPurgers } from '../account/index.ts'
-import { purgeAccount, registerPurger } from '../account/purge.ts'
+import { purgeAccount } from '../account/index.ts'
 import { userOf } from '../auth/guard.ts'
 import { createAllowlist, createAuth } from '../auth/service.ts'
 import type { HostedEnv } from '../core/env.ts'
@@ -65,7 +64,6 @@ export async function bootHosted(
   }
   const objects = createS3ObjectStore(env.s3)
   const store = { db: database.db, objects }
-  for (const purger of accountPurgers(store)) registerPurger(purger)
   const isAllowed = createAllowlist(env.signupMode, env.signupAllowlist)
   const auth = createAuth({
     db: database.db,
@@ -76,7 +74,7 @@ export async function bootHosted(
     isAllowed,
     trustedProxyHeaders: env.trustedProxyHeaders,
     trustedProxies: env.trustedProxies,
-    purgeAccount,
+    purgeAccount: (accountId) => purgeAccount(store, accountId),
     log,
   })
   // A wrong option fails the boot, not the first sign-in.

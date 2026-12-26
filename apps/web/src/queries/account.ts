@@ -1,6 +1,6 @@
 /** The signed-in account's own routes: what it keeps and its access tokens. */
 import { queryOptions } from '@tanstack/react-query'
-import { refusal } from './share'
+import { answer } from './share'
 
 export type Usage = {
   drawings: number
@@ -17,12 +17,6 @@ export type Token = {
   scope: Scope
   createdAt: string
   lastUsedAt: string | null
-}
-
-async function answer(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(path, init)
-  if (!response.ok) throw await refusal(response)
-  return response
 }
 
 export const usageQuery = queryOptions({

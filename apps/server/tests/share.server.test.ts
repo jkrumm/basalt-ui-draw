@@ -9,14 +9,14 @@ import { parseDrawing } from 'basalt-ui-draw/core'
 import type { DrawingFile } from 'basalt-ui-draw/core'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
-import { purgeAccount, registerPurger } from '../src/account/purge.ts'
+import { purgeAccount } from '../src/account/index.ts'
 import { userOf } from '../src/auth/guard.ts'
 import { createAllowlist, createAuth } from '../src/auth/service.ts'
 import { createDatabase } from '../src/db/client.ts'
 import type { Database } from '../src/db/client.ts'
 import { createHostedApp } from '../src/http/app.ts'
 import { TITLE_HEADER } from '../src/share/index.ts'
-import { MAX_REPORTS, MAX_SHARES, createShareService, purgeShares } from '../src/share/service.ts'
+import { MAX_REPORTS, MAX_SHARES, createShareService } from '../src/share/service.ts'
 import { publicScene } from '../src/share/scene.ts'
 import { sweepShares } from '../src/share/sweep.ts'
 import { createFakeObjectStore } from '../src/store/object-store.ts'
@@ -52,7 +52,7 @@ beforeAll(async () => {
     isAllowed: createAllowlist('open', []),
     trustedProxyHeaders: [],
     trustedProxies: [],
-    purgeAccount,
+    purgeAccount: (accountId) => purgeAccount({ db: store.db, objects }, accountId),
     log: { warn: () => {}, error: () => {} },
   })
   app = createHostedApp({
@@ -370,8 +370,7 @@ test("the purger removes the account's rows, reports and objects, and no other's
   const stays = await published(kept, 'a.excalidraw')
   await report(removed.id)
 
-  registerPurger((accountId) => purgeShares({ db: store.db, objects }, accountId))
-  await purgeAccount(gone.id)
+  await purgeAccount({ db: store.db, objects }, gone.id)
 
   const rows = await store.db.execute(
     sql`select count(*)::int as n from basalt_ui_draw.share where account_id = ${gone.id}`,

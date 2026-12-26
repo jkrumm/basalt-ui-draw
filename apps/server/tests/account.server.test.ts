@@ -1,7 +1,6 @@
 /**
  * The account's own routes and its deletion against a real Postgres, through the hosted app: the drawings are the
- * server's own store, the bucket is the in-memory fake, and the purgers are the ones hosted mode registers. They are
- * handed to this app's auth, not registered: the registry is per process and `auth.server.test.ts` needs it empty.
+ * server's own store, the bucket is the in-memory fake, and the purge is the one hosted mode runs.
  */
 import { createHealth } from 'basalt-server/lifecycle'
 import { startTestDatabase } from 'basalt-server/test'
@@ -9,7 +8,7 @@ import type { TestDatabase } from 'basalt-server/test'
 import type { DrawingFile } from 'basalt-ui-draw/core'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
-import { accountPurgers } from '../src/account/index.ts'
+import { purgeAccount } from '../src/account/index.ts'
 import { userOf } from '../src/auth/guard.ts'
 import { createAllowlist, createAuth } from '../src/auth/service.ts'
 import { parseEnv } from '../src/core/env.ts'
@@ -51,7 +50,6 @@ beforeAll(async () => {
   database = await startTestDatabase()
   store = createDatabase(database.url, 3)
   await store.migrate()
-  const purgers = accountPurgers({ db: store.db, objects })
   auth = createAuth({
     db: store.db,
     baseUrl: ORIGIN,
@@ -61,9 +59,7 @@ beforeAll(async () => {
     isAllowed: createAllowlist('open', []),
     trustedProxyHeaders: [],
     trustedProxies: [],
-    purgeAccount: async (accountId) => {
-      for (const purge of purgers) await purge(accountId)
-    },
+    purgeAccount: (accountId) => purgeAccount({ db: store.db, objects }, accountId),
     log: { warn: () => {}, error: () => {} },
   })
 })

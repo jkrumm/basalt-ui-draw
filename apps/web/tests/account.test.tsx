@@ -38,16 +38,26 @@ const token = {
 const real = globalThis.fetch
 let shares = [link]
 const deleted: string[] = []
+/** Token writes answer 500 while set; `held` keeps a later read of the list from ever answering. */
+let failing: 'no' | 'yes' | 'held' = 'no'
+let tokenReads = 0
 
 beforeAll(() => {
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (failing !== 'no' && init?.method !== undefined) {
+      return Response.json({ detail: 'The token was not changed.' }, { status: 500 })
+    }
     if (init?.method === 'DELETE') {
       deleted.push(input)
       shares = []
       return new Response(null, { status: 204 })
     }
     if (input === '/api/shares') return Response.json({ shares })
-    if (input === '/api/account/tokens') return Response.json({ tokens: [token] })
+    if (input === '/api/account/tokens') {
+      tokenReads += 1
+      if (failing === 'held' && tokenReads > 1) return new Promise<Response>(() => {})
+      return Response.json({ tokens: [token] })
+    }
     return Response.json({
       drawings: 1,
       bytes: 1,
@@ -61,7 +71,11 @@ afterAll(async () => {
   await unregisterDom()
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  failing = 'no'
+  tokenReads = 0
+})
 
 const ui = () => within(document.body)
 
@@ -106,5 +120,33 @@ describe('/account', () => {
     await openRevoke('laptop')
     const dialog = await waitFor(() => ui().getByRole('alertdialog'))
     expect(dialog.textContent).toContain('Published links stay live')
+  })
+
+  test('a failed token revoke reads the list again', async () => {
+    failing = 'yes'
+    mount()
+    await openRevoke('laptop')
+    const dialog = await waitFor(() => ui().getByRole('alertdialog'))
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }))
+    })
+    await waitFor(() => expect(tokenReads).toBe(2))
+  })
+
+  test('a failed token create reads the list again and says why before the read ends', async () => {
+    failing = 'held'
+    mount()
+    await waitFor(() => ui().getByRole('row', { name: /laptop/ }))
+    await act(async () => {
+      fireEvent.click(ui().getAllByRole('button', { name: 'New token' })[0] as HTMLElement)
+    })
+    const dialog = await waitFor(() => ui().getByRole('dialog'))
+    const name = within(dialog).getByRole('textbox', { name: 'Name' }) as HTMLInputElement
+    name.value = 'ci'
+    await act(async () => {
+      fireEvent.submit(name.closest('form') as HTMLFormElement)
+    })
+    await waitFor(() => expect(within(dialog).getByText('The token was not changed.')).toBeTruthy())
+    expect(tokenReads).toBe(2)
   })
 })

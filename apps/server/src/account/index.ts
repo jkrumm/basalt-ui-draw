@@ -10,18 +10,14 @@ import type { ObjectStore } from '../store/object-store.ts'
 import { purgeAccount as purgeStore } from '../store/quota.ts'
 import type { Usage } from '../store/quota.ts'
 import { purgeAccount as purgeTokens } from '../tokens/service.ts'
-import type { Purger } from './purge.ts'
 
-/** One purger per store of an account's data; hosted mode registers each at boot. */
-export function accountPurgers(store: {
-  readonly db: Database['db']
-  readonly objects: ObjectStore
-}): Purger[] {
-  return [
-    (accountId) => purgeStore(store, accountId),
-    (accountId) => purgeTokens(store.db, accountId),
-    (accountId) => purgeShares(store, accountId),
-  ]
+type AccountStore = { readonly db: Database['db']; readonly objects: ObjectStore }
+
+/** Removes everything the account owns besides its sign-in rows; a throw keeps the account. */
+export async function purgeAccount(store: AccountStore, accountId: string): Promise<void> {
+  await purgeStore(store, accountId)
+  await purgeTokens(store.db, accountId)
+  await purgeShares(store, accountId)
 }
 
 const AccountUsage = t.Object({

@@ -2,7 +2,7 @@
  * The Elysia root: the span, the error answer, the guard, the routes. Everything arrives as an argument. Local and
  * hosted mode differ in the guard, in whose drawings a request sees, and in the account routes.
  */
-import { problemFromError, requestSpan } from 'basalt-server/elysia'
+import { healthRoutes, problemFromError, requestSpan } from 'basalt-server/elysia'
 import type { Health } from 'basalt-server/lifecycle'
 import type { PreviewStore, Workspace } from 'basalt-ui-draw/core'
 import { drawRoutes } from 'basalt-ui-draw/elysia'
@@ -21,7 +21,6 @@ import type { TokenService } from '../tokens/service.ts'
 import { edgeGuard } from './edge-guard.ts'
 import { localGuard } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
-import { HEALTH_PATHS, healthRoutes } from './health.ts'
 import { openApiRoutes } from './openapi.ts'
 import { webRoutes } from './web.ts'
 
@@ -54,6 +53,12 @@ export type HostedAppDeps = CommonDeps &
     readonly legal?: LegalUrls
   }
 
+const HEALTH_PATHS = ['/health', '/api/health']
+
+/** The package's health route, at the root for a probe and under `/api` for a caller. */
+const bothHealthRoutes = (health: Health) =>
+  new Elysia().use(healthRoutes(health)).group('/api', (api) => api.use(healthRoutes(health)))
+
 // First: the span wraps the whole request. Health is probed every few seconds and traced never.
 const root = (report: CommonDeps['report']) =>
   new Elysia()
@@ -73,7 +78,7 @@ const folderConfig = () =>
 export function createApp(deps: AppDeps) {
   const app = root(deps.report)
     .use(localGuard(deps))
-    .use(healthRoutes(deps.health))
+    .use(bothHealthRoutes(deps.health))
     .use(folderConfig())
     .use(
       drawRoutes({
@@ -91,7 +96,7 @@ export function createHostedApp(deps: HostedAppDeps) {
   const app = root(deps.report)
     .use(deps.edgeSecret === undefined ? new Elysia() : edgeGuard(deps.edgeSecret))
     .use(sessionGuard(deps))
-    .use(healthRoutes(deps.health))
+    .use(bothHealthRoutes(deps.health))
     .use(authRoutes(deps))
     .use(tokenRoutes(deps.tokens))
     .use(accountRoutes(deps.usageOf))

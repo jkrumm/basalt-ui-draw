@@ -8,7 +8,6 @@ import type { TestDatabase } from 'basalt-server/test'
 import { getAuthTables } from 'better-auth/db'
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { getTableColumns, sql } from 'drizzle-orm'
-import { purgeAccount, registerPurger } from '../src/account/purge.ts'
 import { createAllowlist, createAuth } from '../src/auth/service.ts'
 import * as schema from '../src/db/auth-schema.ts'
 import { createDatabase } from '../src/db/client.ts'
@@ -27,6 +26,7 @@ const reported: string[] = []
 let store: Database
 let auth: ReturnType<typeof createAuth>
 let app: ReturnType<typeof createHostedApp>
+let purge: (accountId: string) => Promise<void> = async () => {}
 const allowed = new Set(LISTED)
 const isAllowed = (login: string) => createAllowlist('allowlist', [...allowed])(login)
 
@@ -45,7 +45,7 @@ beforeAll(async () => {
     isAllowed,
     trustedProxyHeaders: [],
     trustedProxies: [],
-    purgeAccount,
+    purgeAccount: (accountId) => purge(accountId),
     log: {
       warn: () => {},
       error: (message, attributes) => reported.push(`${message} ${String(attributes?.['error'])}`),
@@ -294,25 +294,13 @@ test('a renamed GitHub account is followed at its next sign-in', async () => {
   allowed.delete('new-name')
 })
 
-// Runs first of the deletions: no purger is registered in this process yet.
-test('with no purger registered an account is not deleted', async () => {
-  const { id, cookie } = await signedIn('delete-early')
-  const response = await post('/api/auth/delete-user', {}, { cookie })
-  expect([response.status, response.headers.get('content-type')]).toEqual([
-    500,
-    'application/problem+json',
-  ])
-  expect(reported.join()).toContain('no purger registered')
-  expect(await rowsOf(id)).toEqual({ user: 1, session: 1, account: 1 })
-})
-
 test('deleting an account calls the purger and removes its rows; a throwing purger keeps them', async () => {
   const purged: string[] = []
   let failing = true
-  registerPurger(async (accountId) => {
+  purge = async (accountId) => {
     if (failing) throw new Error('the store is down')
     purged.push(accountId)
-  })
+  }
   const { id, cookie } = await signedIn('purged')
 
   expect((await post('/api/auth/delete-user', {}, { cookie })).status).toBe(500)

@@ -120,7 +120,8 @@ function Tokens({ onNewToken }: { onNewToken: () => void }) {
   const [revoking, setRevoking] = useState<Token | null>(null)
   const revoke = useMutation({
     mutationFn: revokeToken,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey }),
+    // A failed revoke refetches too: the token may already be gone.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey }),
     onError: (error) => void notify('error', { message: error.message }),
   })
   const table = useDataTable({
@@ -237,7 +238,8 @@ function NewTokenDialog({ onClose }: { onClose: () => void }) {
   const [chosen] = useControl(scope)
   const create = useMutation({
     mutationFn: createToken,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey }),
+    // A failed create refetches too: the token may be there. Not awaited, so the message does not wait.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey }),
   })
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()

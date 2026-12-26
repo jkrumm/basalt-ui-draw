@@ -37,8 +37,8 @@ in Postgres, and each revision's scene as an immutable object in an S3-compatibl
 - `githubLogin` decides who may come in, and Better Auth keeps a mapped profile value only for a writable field: its
   client routes are closed in `disabledPaths` instead. A new route that writes a user belongs there.
 - Better Auth's routes are registered as `GET` and `POST`: an `.all` route loses a `GET` to the web build's `/*`.
-- An account is deleted only after every purger of `src/account/purge.ts` ran, and never while none is registered: a
-  store of user data registers one at boot.
+- An account is deleted only after `purgeAccount` (`src/account/index.ts`) removed its data: a new store of user data
+  is purged there.
 - Without `TRUSTED_PROXY_HEADERS` every client shares one rate-limit bucket per path.
 - `EDGE_SECRET` (32+ characters) is required in hosted mode: `src/http/edge-guard.ts` runs before the session guard and
   answers 403 `edge_required` to every path but `/health` unless `x-draw-edge` matches. `createHostedApp` skips it only
