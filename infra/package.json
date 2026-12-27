@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "alchemy": "alchemy",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "bun test"
   },
   "devDependencies": {

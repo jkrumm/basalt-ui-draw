@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "bun src/main.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "doctor": "basalt-server doctor . --entry src/main.ts",
     "spec": "WRITE_OPENAPI=1 bun test tests/app.test.ts -t openapi"
   },
