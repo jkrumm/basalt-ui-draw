@@ -11,39 +11,14 @@ import type { Host } from './canvas-host.js'
 
 const PACKAGE_DIR = resolve(import.meta.dir, '../..')
 
-interface ManifestEntry {
-  file: string
-  css?: string[]
-  imports?: string[]
-  isEntry?: boolean
-}
-
 let host: Host
-/** Files the entry page loads by itself: its script, its static imports and their styles. */
+/** Files the entry page loads by itself: the scripts, preloads and styles of the built index.html. */
 const eager = new Set<string>()
-
-function eagerFiles(manifest: Record<string, ManifestEntry>): void {
-  const seen = new Set<string>()
-  const visit = (key: string): void => {
-    if (seen.has(key)) return
-    seen.add(key)
-    const entry = manifest[key]
-    if (entry === undefined) return
-    eager.add('/' + entry.file)
-    for (const css of entry.css ?? []) eager.add('/' + css)
-    for (const next of entry.imports ?? []) visit(next)
-  }
-  visit('index.html')
-}
 
 beforeAll(async () => {
   host = await serveHost(buildCanvasHost)
-  eagerFiles(
-    JSON.parse(readFileSync(join(host.outDir, '.vite/manifest.json'), 'utf8')) as Record<
-      string,
-      ManifestEntry
-    >,
-  )
+  const html = readFileSync(join(host.outDir, 'index.html'), 'utf8')
+  for (const [, path] of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) eager.add(path!)
 }, 180_000)
 
 afterAll(async () => {

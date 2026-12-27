@@ -7,6 +7,4 @@ import { defineConfig } from 'vite'
 // basalt() writes .basalt/sources.css, the Tailwind sources of the basalt parts the chrome imports.
 // oxlint-disable-next-line import/no-default-export -- Vite reads its config from the default export
 export default defineConfig({
-  plugins: [react(), tailwindcss(), basalt()],
-  build: { manifest: true },
-})
+  plugins: [react(), tailwindcss(), basalt()],})
