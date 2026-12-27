@@ -62,7 +62,8 @@ export function permitted({ licence, name }: { licence: string; name: string }):
   if (expression.includes('(')) return false
   return expression.split(/\s+OR\s+/).some((side) =>
     side.split(/\s+AND\s+/).every((id) => {
-      if ((PERMITTED as readonly string[]).includes(id)) return true
+      // SPDX identifiers match case-insensitively: `@pierre/*` writes `apache-2.0`.
+      if (PERMITTED.some((one) => one.toLowerCase() === id.toLowerCase())) return true
       return id === 'OFL-1.1' && isFont(name)
     }),
   )

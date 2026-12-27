@@ -38,6 +38,7 @@ describe('licences', () => {
   test('both sides of an AND are needed', () => {
     expect(permitted({ licence: 'MIT AND GPL-3.0', name: 'x' })).toBe(false)
     expect(permitted({ licence: 'MIT AND ISC', name: 'x' })).toBe(true)
+    expect(permitted({ licence: 'apache-2.0', name: 'x' })).toBe(true)
   })
 
   test('a shipped font without a licence text fails, and so does a text for a font that is gone', () => {

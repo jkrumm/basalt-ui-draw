@@ -1,5 +1,5 @@
 import { linkOptions, useNavigate } from '@tanstack/react-router'
-import { filterSlot, spec } from 'basalt-ui/controls'
+import { filter, filters } from 'basalt-ui/controls'
 import { Page, PageBar } from 'basalt-ui/page'
 import { navTarget } from 'basalt-ui/router'
 import { DrawHome } from 'basalt-ui-draw/react'
@@ -29,12 +29,12 @@ export function HomePage({ view }: { view: DrawHomeView }) {
 }
 
 function HomeBar({ onOpen }: { onOpen: (id: string) => void }) {
-  const { filter, sort, view, controls } = useHomeBar()
+  const { filter: query, sort, view, controls } = useHomeBar()
   return (
     <PageBar
-      search={{ state: filter, label: 'Filter by name', placeholder: 'Filter by name' }}
+      search={{ state: query, label: 'Filter by name', placeholder: 'Filter by name' }}
       // the table's column headers sort a list
-      {...(controls.view === 'grid' && { controls: filterSlot([spec(sort, 'Sort by')]) })}
+      {...(controls.view === 'grid' && { controls: filters([filter(sort, 'Sort by')]) })}
       layout={{
         state: view,
         label: 'View',

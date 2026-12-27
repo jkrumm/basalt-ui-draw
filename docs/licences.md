@@ -82,6 +82,11 @@ checked by `make check`; platform builds are checked and not listed. The editor 
 | @opentelemetry/sdk-metrics | Apache-2.0 |
 | @opentelemetry/sdk-trace | Apache-2.0 |
 | @opentelemetry/semantic-conventions | Apache-2.0 |
+| @pierre/diffs | apache-2.0 |
+| @pierre/highlights | apache-2.0 |
+| @pierre/patches | apache-2.0 |
+| @pierre/theme | apache-2.0 |
+| @pierre/theming | apache-2.0 |
 | @radix-ui/number | MIT |
 | @radix-ui/primitive | MIT |
 | @radix-ui/react-accessible-icon | MIT |
@@ -254,6 +259,7 @@ checked by `make check`; platform builds are checked and not listed. The editor 
 | detect-node-es | MIT |
 | deuri | MIT |
 | devlop | MIT |
+| diff | BSD-3-Clause |
 | drizzle-orm | Apache-2.0 |
 | elysia | MIT |
 | es6-promise-pool | MIT |
@@ -296,6 +302,7 @@ checked by `make check`; platform builds are checked and not listed. The editor 
 | lodash.debounce | MIT |
 | lodash.throttle | MIT |
 | longest-streak | MIT |
+| lru_map | MIT |
 | lucide-react | ISC |
 | lz-string | MIT |
 | markdown-table | MIT |
