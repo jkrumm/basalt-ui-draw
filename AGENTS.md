@@ -13,6 +13,7 @@ end of this file; `basalt-ui sync` owns it and CI gates it with `sync --check`. 
 
 Run `make check` (everything) and `make check-fast` (no browser step) bare, never under a `factory slot run` of your own:
 each takes its own slots, named `build`, `light` and `browsers`.
+`make install` and `make typegen` run bare too, as the install needs no slot: a lead's slot run around any of the four is refused.
 
 `make check` runs `make typegen` (`make install`, then `make browser`: the headless-shell install `playwright-core install --only-shell chromium` and a launch of it, which fails on a missing or partial browser; then `make build`), the generated-file checks and `fmt:check`
 (`bun fmt`), then the step `make light`: `lint:basalt` (`bun lint` plus `basalt-ui lint`, `doctor` and `sync --check` from the local bin; after a

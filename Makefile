@@ -4,7 +4,8 @@
 help: ## Show targets
 	@awk 'BEGIN{FS=":.*##"; printf "Targets:\n"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-install: ## Install from the lockfile
+# Run bare: a slot is for a step with work to size, and a wrapped install only queues for one.
+install: check-unwrapped ## Install from the lockfile
 	bun install --frozen-lockfile
 
 # CI runs this beside a cache of the browser directory, keyed on playwright-core's version. The launch fails on a missing or partial browser.
@@ -43,7 +44,7 @@ check-fast: check-unwrapped install build check-cheap ## check without the brows
 
 check-unwrapped:
 	@if [ "$$FACTORY_SLOT_ACTIVE" = 1 ] && [ "$$FACTORY_ROLE" = lead ]; then \
-		echo "make check and check-fast take their own test slots: run them bare, not under \`factory slot run\`" >&2; exit 2; fi
+		echo "make install, typegen, check and check-fast run bare, not under \`factory slot run\`: the heavy steps take their own slots and the install needs none" >&2; exit 2; fi
 
 check-cheap:
 	bun packages/basalt-ui-draw/scripts/gen-library.ts --check
