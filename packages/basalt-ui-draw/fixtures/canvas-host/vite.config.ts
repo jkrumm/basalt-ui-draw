@@ -8,4 +8,5 @@ import { defineConfig } from 'vite'
 // oxlint-disable-next-line import/no-default-export -- Vite reads its config from the default export
 export default defineConfig({
   plugins: [react(), tailwindcss(), basalt()],
+  build: { manifest: true },
 })

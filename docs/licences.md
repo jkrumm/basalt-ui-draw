@@ -192,6 +192,8 @@ checked by `make check`; platform builds are checked and not listed. The editor 
 | @types/ms | MIT |
 | @types/react | MIT |
 | @types/unist | MIT |
+| @ui-sdk/core | Apache-2.0 |
+| @ui-sdk/react | Apache-2.0 |
 | @ungap/structured-clone | ISC |
 | anymatch | ISC |
 | aria-hidden | MIT |
