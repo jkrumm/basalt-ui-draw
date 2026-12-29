@@ -1,4 +1,4 @@
 project: basalt-ui-draw
 kind: Changed
-body: "The peer range of basalt-ui is ^3.68.0: a selected document tab is marked data-selected, no longer data-active."
+body: "A selected document tab is marked data-selected, no longer data-active."
 time: 2026-12-28T14:00:00.000000+01:00

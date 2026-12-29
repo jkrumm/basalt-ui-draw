@@ -151,7 +151,12 @@ function RenameDialog({ drawing, onClose, onRename }: RenameDialogProps): ReactE
     <Dialog open={drawing !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent title="Rename drawing" size="sm">
         <form className="flex flex-col gap-4" onSubmit={submit}>
-          <Input name="name" aria-label="Name" autoComplete="off" defaultValue={drawing?.name} />
+          <Input
+            name="name"
+            aria-label="Name"
+            autoComplete="off"
+            defaultValue={drawing?.name ?? ''}
+          />
           <div className="flex justify-end">
             <Button type="submit" variant="primary">
               <Pencil />

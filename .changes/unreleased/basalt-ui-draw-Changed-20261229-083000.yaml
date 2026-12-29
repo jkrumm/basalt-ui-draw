@@ -1,0 +1,4 @@
+project: basalt-ui-draw
+kind: Changed
+body: "basalt-ui-draw now sets its basalt-ui peer range to ^3.75.0, so upgrade basalt-ui with this release to get menus that open at their trigger in the browser's top layer."
+time: 2026-12-29T08:30:00.000000+01:00

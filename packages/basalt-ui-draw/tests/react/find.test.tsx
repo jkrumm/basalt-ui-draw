@@ -84,13 +84,12 @@ function gated(inner: Workspace, on: 'list' | 'read'): { workspace: Workspace; r
 const ui = () => within(document.body)
 
 async function type(input: HTMLElement, value: string): Promise<void> {
-  // React's change polyfill (happy-dom has no oninput) watches an input only once it has the focus.
+  // basalt-ui's Input reports onValueChange from the native input event; a change event does not reach it.
   await act(async () => {
     input.focus()
   })
   await act(async () => {
-    fireEvent.change(input, { target: { value } })
-    fireEvent.keyUp(input, { key: 'x', code: 'KeyX' })
+    fireEvent.input(input, { target: { value } })
   })
 }
 

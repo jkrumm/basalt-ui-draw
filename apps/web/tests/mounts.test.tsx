@@ -465,11 +465,10 @@ describe('the web app', () => {
         </DrawProvider>,
       )
       const box = ui().getByRole('searchbox')
-      // React's change polyfill (happy-dom has no oninput) watches an input only once it has the focus
+      // basalt-ui's Input reports onValueChange from the native input event; a change event does not reach it
       await act(async () => box.focus())
       await act(async () => {
-        fireEvent.change(box, { target: { value: 'roadmap' } })
-        fireEvent.keyUp(box, { key: 'x', code: 'KeyX' })
+        fireEvent.input(box, { target: { value: 'roadmap' } })
       })
       await waitFor(() => expect(ui().getByRole('list', { name: 'Search results' })).toBeTruthy(), {
         timeout: WAIT_MS,
