@@ -17,7 +17,7 @@ export const SHARES = 'shares/'
 export const MAX_SHARES = 50
 export const MAX_REPORTS = 20
 /** 16 bytes in base64url */
-export const SHARE_ID = /^[A-Za-z0-9_-]{22}$/
+const SHARE_ID = /^[A-Za-z0-9_-]{22}$/
 
 export type Share = {
   readonly id: string

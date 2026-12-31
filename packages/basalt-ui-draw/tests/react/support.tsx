@@ -37,7 +37,7 @@ export async function seed(workspace: Workspace, ids: readonly string[]): Promis
 }
 
 /** One storage for the whole test file: basalt-ui keeps a tree's state per key, so the first one wins. */
-export function memoryStorage(): StorageLike & { clear(): void } {
+function memoryStorage(): StorageLike & { clear(): void } {
   const map = new Map<string, string>()
   return {
     getItem: (key) => map.get(key) ?? null,

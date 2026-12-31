@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": [
+    "packages/basalt-ui-draw/export-page/export-entry.ts",
+    "packages/basalt-ui-draw/fixtures/*/src/main.tsx",
+    "packages/basalt-ui-draw/scripts/*.{ts,mjs}",
+    "packages/basalt-ui-draw/src/{tokens,basalt.tokens}.css",
+    "scripts/*.ts",
+    "tests/*.test.ts"
+  ]
+}

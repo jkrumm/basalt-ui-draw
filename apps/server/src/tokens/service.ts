@@ -8,11 +8,11 @@ import { user } from '../db/auth-schema.ts'
 import type { Database } from '../db/client.ts'
 import { accessToken } from '../db/token-schema.ts'
 
-export const TOKEN_PREFIX = 'bud_'
+const TOKEN_PREFIX = 'bud_'
 /** Live tokens per account */
 export const MAX_TOKENS = 20
 /** A token's last use is written at most this often */
-export const TOUCH_MS = 60_000
+const TOUCH_MS = 60_000
 const SECRET_BYTES = 32
 const SHOWN_PREFIX = 8
 

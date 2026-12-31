@@ -6,7 +6,7 @@
 import { matchToken, parseTokens, problemResponse } from 'basalt-server/elysia'
 import { Elysia } from 'elysia'
 
-export const EDGE_HEADER = 'x-draw-edge'
+const EDGE_HEADER = 'x-draw-edge'
 /** The container's probe, which never passes the Worker */
 const OPEN_PATHS = new Set(['/health'])
 

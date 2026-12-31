@@ -8,7 +8,7 @@ export interface Env {
   EDGE_SECRET?: string
 }
 
-export const apiOff = (): Response =>
+const apiOff = (): Response =>
   new Response(
     JSON.stringify({
       type: 'about:blank',
