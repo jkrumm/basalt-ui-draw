@@ -438,6 +438,9 @@ describe('the web app', () => {
       const save = spyOn(workspace, 'save').mockRejectedValueOnce(new Error('the disk is full'))
       mountPage()
       await ui().findByLabelText('Drawing tools')
+      // the tools show with the commit that gives the saver the editor; the effect that listens runs after it,
+      // and on a loaded host the wait above can end first: a stroke before it reaches nobody
+      await act(async () => {})
       act(() => drawn())
       const retry = await ui().findByRole('button', { name: 'Retry' }, { timeout: WAIT_MS })
       expect(save).toHaveBeenCalledTimes(1)
