@@ -35,6 +35,6 @@
     "scheduler": "^0.28.0",
     "stylelint": "18.3.0",
     "typescript": "7.0.2",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }
